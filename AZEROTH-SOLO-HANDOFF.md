@@ -640,3 +640,13 @@ installed on the PC with models in `E:\.ollama` (unused).
   the hilt is held; ZeldaQuestExtraTake takes nothing but the hilt. Its texts (story.py -> 001) say so.
 - Cape back to S0: CAPE_STRAIGHT 0.0. patch-Z 101bd9bb (out47; backup patch-Z.MPQ.before-s0).
 - mangosd 24723aab (backup mangosd.before-shardquest.exe); 001_companions.sql backup *.before-shardquest.
+
+## Ideas the user wants later (not to build yet)
+
+- Spell bounce (Link vs Ganondorf): swing the sword just before a flying ball spell (Fireball, Frostbolt,
+  Shadow Bolt...: missile speed > 0) lands, facing its caster, to send it back (the core's reflect path);
+  feedback clang/spark/"Reflected!"; later bosses may return it (ping-pong). Wider window with the Mirror Shield.
+- Custom raids as attunements for the existing ones: an ice raid at Mazthoril (Winterspring) ending with
+  Azuregos; an Emerald Dream raid (the four green dragons; check the unused EmeraldDream test map 169).
+- Twilight Grove (Duskwood): remove the Great Tree portal structure, add trees, a witch house, blue-flame
+  lamps and purple fog (Light.dbc area fog + ground mist doodads) - ADT edits in patch-Z + vmaps.
