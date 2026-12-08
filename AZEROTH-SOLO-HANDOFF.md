@@ -650,3 +650,17 @@ installed on the PC with models in `E:\.ollama` (unused).
   Azuregos; an Emerald Dream raid (the four green dragons; check the unused EmeraldDream test map 169).
 - Twilight Grove (Duskwood): remove the Great Tree portal structure, add trees, a witch house, blue-flame
   lamps and purple fog (Light.dbc area fog + ground mist doodads) - ADT edits in patch-Z + vmaps.
+
+## Neli test NPC in the Stormwind Keep garden (installed 2026-12-08)
+
+- Neli (entry 191500, guid 9109001) at (-8402, 458, 123.76) in the keep garden near Tyrion; gossip: everyday
+  animations, special animations, outfits (day/court/sneak/night = displays 17561-17564, models 2401-2404),
+  "Time for bed" (walks to Neli's Test Bed, GO 191500 DuskwoodBed size 0.4 at (-8405, 470), lies down: stand
+  state 3) and "Wake up". Content: content/build_neli.py -> zelda-sql/027_neli_test.sql.
+- Her custom moves ride stock emote ids (Emotes.dbc maps them to her sequences): 1 talk, 2 bow, 3 wave, 4 curtsy,
+  5 gasp, 6 pout, 7 candy, 11 laugh, 14 stomp, 15 flinch, 16 kneel, 17 clutch, 18 cry, 19 peek, 20 pray, 21 clap,
+  22 sit ground, 23 plush play, 24 shy, 25 coin, 66 twirl, 273 sit chair, 274 lantern; sleep 99/100/101.
+- Art (not in the repo; generated in the Claude workspace /home/claude/neli/export: bake.py, dump_pieces.py,
+  bake_props.py, build_m2.py): Creature\Neli\Neli<Look>.m2 + BLPs ship in their own Data\patch-N.MPQ (8a38d356);
+  patch-Z fb7aeb35 adds only the DBC rows (backup patch-Z.MPQ.before-neli = 101bd9bb). Server data\dbc
+  CreatureModelData 86efa8ee, CreatureDisplayInfo aa6786a6 (backups data\dbc-before-hero\*.before-neli.dbc).
