@@ -672,3 +672,7 @@ installed on the PC with models in `E:\.ollama` (unused).
   bedroom with menus 64910-64913 and scripts 919600+; her bed is the canopy bed doodad there.
 - Not yet: vmaps for the manor (server LOS/height there still see the old island), creature-model props (dragon statue,
   gargoyles, crest) as NPCs/objects, purple recolours of the furniture doodads.
+- Doors (2026-12-08, 5f8c761d): passages have the checkered floor and a gold-edged runner; a door frame and door
+  (GO 191511, display 443 MonestaryBossDoor, size 0.8) at both ends of each passage, the front doors GO 191510 (0.95);
+  guids 5409010-5409016, gameobject_addon animprogress 0. Core: doors 191510-191539 toggle by hand (GameObject::Use).
+  Installed: patch-V 5a40d932, 028 06320a9c, mangosd faf19f1e (backup mangosd.before-manor-doors.exe 24723aab).
