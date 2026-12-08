@@ -101,7 +101,11 @@ Cc = json.load(open('/tmp/wmo/out/coords.json')); nx, ny, nz_ = Cc['neli'][0] - 
 L2 = bpy.data.lights.new('in2', 'POINT'); L2.energy = 4000; lo2 = bpy.data.objects.new('in2', L2); lo2.location = (nx - 3, ny, nz_ + 5); scn.collection.objects.link(lo2)
 inside = [('Entrance hall', (-CQ + 3, 0.01, F0 + 2.4), (CQ, 0, F0 + 6.5), 78), ("Neli's bedroom (her spot and the canopy bed)", (nx + 7, ny + 3, nz_ + 3.0), (bx, by, nz_ + 1.0), 75)]
 outside = [('From the gate (game files, real textures)', (-150, -60, PL + 40), (0, 0, PL), 60), ('Aerial, from the north-east', (190, 150, PL + 160), (0, 0, PL), 55)]
-for s in (outside + inside if os.environ.get('SHOTS', 'all') == 'all' else outside): shot(*s)
+if os.environ.get('SHOTS') == 'junctionA':
+    L3 = bpy.data.lights.new('in3', 'POINT'); L3.energy = 3000; lo3 = bpy.data.objects.new('in3', L3); lo3.location = (10.75, -58, PL + 6); scn.collection.objects.link(lo3)
+    for s in [("Passage to Neli's wing, looking into the wing", (10.4, -56.5, PL + 2.4), (10.75, -80, PL + 2.0), 74), ("The join from outside (passage roof meets the wing)", (38, -42, PL + 22), (10.75, -66, PL + 4), 55)]: shot(*s)
+else:
+    for s in (outside + inside if os.environ.get('SHOTS', 'all') == 'all' else outside): shot(*s)
 S = Image.new('RGB', (2560, 800 * ((len(shots) + 1) // 2)))
 for i, im in enumerate(shots): S.paste(im, ((i % 2) * 1280, (i // 2) * 800))
 S.save('/tmp/wmo/preview_manor.png'); print('DONE')

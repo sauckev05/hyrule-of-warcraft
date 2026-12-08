@@ -263,4 +263,4 @@ if __name__ == '__main__':
     floors = manor_ground_floors()
     for tx, ty in tiles:
         n = '000%02d%02d.map' % (ty, tx)
-        edit_map('/mnt/user-data/uploads/New folder/AzerothSolo/server/data/maps/' + n, OUT + 'server/maps/' + n, ty, tx, floors)
+        edit_map('/mnt/user-data/uploads/New folder/AzerothSolo/server/data/maps/' + n + '.before-manor', OUT + 'server/maps/' + n, ty, tx, floors)

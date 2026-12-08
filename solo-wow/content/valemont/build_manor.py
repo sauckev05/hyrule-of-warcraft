@@ -262,7 +262,7 @@ def carve(b,P,width,height):
     b['F']=b['F'][~cut]; b['M']=b['M'][~cut]
 dirB=np.array([math.cos(math.pi+0.6),math.sin(math.pi+0.6)])   # into the house's round entrance
 PB=passage((CQ,0),(1,0),door_B,-outB,inset=float(os.environ.get("INSET_B","7.0")))
-PA=passage((0,-CQ),(0,-1),door_A,-outA,inset=float(os.environ.get("INSET_A","10.0")))
+PA=passage((0,-CQ),(0,-1),np.array([10.75,-66.0,0.0]),np.array([0.0,-1.0]),inset=1.5)   # straight down onto the wing's front corners (x 5.75 and 15.75)
 PT=passage((0,CQ),(0,1),door_T,-dT*-1,inset=float(os.environ.get("INSET_T","5.0")))
 carve(GHB,*PB); carve(GHA,*PA); carve(TOW,*PT)
 for nm_,b_,P_ in (('B',GHB,PB),('A',GHA,PA)):
