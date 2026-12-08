@@ -664,3 +664,11 @@ installed on the PC with models in `E:\.ollama` (unused).
   bake_props.py, build_m2.py): Creature\Neli\Neli<Look>.m2 + BLPs ship in their own Data\patch-N.MPQ (8a38d356);
   patch-Z fb7aeb35 adds only the DBC rows (backup patch-Z.MPQ.before-neli = 101bd9bb). Server data\dbc
   CreatureModelData 86efa8ee, CreatureDisplayInfo aa6786a6 (backups data\dbc-before-hero\*.before-neli.dbc).
+
+## Valemont Manor (Dec 2026)
+- `solo-wow/content/valemont/` (see its README): the manor on the Stone Cairn Lake island in Elwynn, as one WMO + four
+  edited ADTs in client `Data\patch-V.MPQ`; server height tiles 0004833/34, 0004933/34 reshaped; the island's four mmtiles
+  are stubs (originals `*.before-manor`). `zelda-sql/028_valemont_manor.sql`: Neli (entry 191501, guid 9109002) in her
+  bedroom with menus 64910-64913 and scripts 919600+; her bed is the canopy bed doodad there.
+- Not yet: vmaps for the manor (server LOS/height there still see the old island), creature-model props (dragon statue,
+  gargoyles, crest) as NPCs/objects, purple recolours of the furniture doodads.

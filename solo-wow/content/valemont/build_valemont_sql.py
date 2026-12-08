@@ -1,0 +1,65 @@
+"""Valemont Manor test content: a second Neli in her own bedroom at the manor (Stone Cairn Lake island, Elwynn), with the
+same animation and outfit menus as the Stormwind test NPC, and bed scripts for her canopy bed there.
+Writes zelda-sql/028_valemont_manor.sql."""
+import os, sys, json, math
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
+import build_neli as N
+SQL_OUT = os.path.join(os.path.dirname(HERE), 'zelda-sql', '028_valemont_manor.sql')
+C = json.load(open(os.path.join(HERE, 'coords.json')))
+ENTRY = 191501; GUID = 9109002
+MENU_MAIN, MENU_A, MENU_B, MENU_LOOK = 64910, 64911, 64912, 64913
+SCRIPT = 919600
+HOME = tuple(C['neli']) + (math.pi / 2,)                        # in her room, facing the door to the hall
+BED = C['bed']; SIDE = C['bedside']
+HEAD = math.pi                                                   # the canopy bed's headboard points west (-X)
+SLEEP_FACING = HEAD + math.pi / 2                                # as on the test bed: facing = headboard + 90 degrees
+MATTRESS = 0.91 * 0.85                                           # InnBedCanopy mattress top, at the 0.85 it is placed at
+BED_Z = BED[2] + MATTRESS - 0.34                                 # her sleep pose lies 0.34 above her position (BED_H)
+
+def write():
+    L = ["""-- Zelda of Warcraft: Valemont Manor test (content/valemont/build_valemont_sql.py).
+-- Neli in her bedroom at Valemont Manor, with her animation, outfit and bed menus. The bed is the canopy bed in her room.
+-- Applied by the server at startup; safe to apply again."""]
+    L.append("DELETE FROM `creature` WHERE `id` = %d;" % ENTRY)
+    L.append("DELETE FROM `creature_template` WHERE `Entry` = %d;" % ENTRY)
+    L.append("DELETE FROM `gossip_menu` WHERE `entry` BETWEEN %d AND %d;" % (MENU_MAIN, MENU_LOOK))
+    L.append("DELETE FROM `gossip_menu_option` WHERE `menu_id` BETWEEN %d AND %d;" % (MENU_MAIN, MENU_LOOK))
+    L.append("DELETE FROM `dbscripts_on_gossip` WHERE `id` BETWEEN %d AND %d;" % (SCRIPT, SCRIPT + 99))
+    L.append('')
+    L.append("INSERT INTO `creature_template` (`Entry`,`Name`,`SubName`,`MinLevel`,`MaxLevel`,`DisplayId1`,`DisplayIdProbability1`,`Faction`,`Scale`,`CreatureType`,`InhabitType`,`RegenerateStats`,`NpcFlags`,`UnitFlags`,`SpeedWalk`,`SpeedRun`,`UnitClass`,`Rank`,`HealthMultiplier`,`PowerMultiplier`,`DamageMultiplier`,`ArmorMultiplier`,`ExperienceMultiplier`,`MeleeBaseAttackTime`,`RangedBaseAttackTime`,`EquipmentTemplateId`,`GossipMenuId`,`AIName`,`ScriptName`) VALUES\n"
+             "(%d,'Neli','Valemont Manor',10,10,%d,100,35,1.0,7,3,3,1,768,1.0,1.14286,1,0,1.0,1.0,1.0,1.0,0,2000,2000,0,%d,'','');" % (ENTRY, N.DISPLAY['Day'], MENU_MAIN))
+    L.append("INSERT INTO `creature` (`guid`,`id`,`map`,`spawnMask`,`position_x`,`position_y`,`position_z`,`orientation`,`spawntimesecsmin`,`spawntimesecsmax`,`spawndist`,`MovementType`) VALUES\n"
+             "(%d,%d,0,1,%.2f,%.2f,%.2f,%.4f,30,30,0,0);" % ((GUID, ENTRY) + HOME))
+    L.append("INSERT INTO `gossip_menu` (`entry`,`text_id`,`script_id`,`condition_id`) VALUES\n" +
+             ',\n'.join('(%d,%d,0,0)' % (m, N.TEXT[src]) for m, src in ((MENU_MAIN, N.MENU_MAIN), (MENU_A, N.MENU_A), (MENU_B, N.MENU_B), (MENU_LOOK, N.MENU_LOOK))) + ';')
+    opts, scripts = [], []
+    def opt(menu, idx, text, action_menu, script):
+        opts.append("(%d,%d,0,'%s',0,1,1,%d,0,%d,0,0,'',0,0)" % (menu, idx, N.esc(text), action_menu, script))
+    def step(sid, delay, cmd, datalong=0, flags=0, dataint=0, x=0.0, y=0.0, z=0.0, o=0.0, note=''):
+        scripts.append("(%d,%d,0,%d,%d,0,0,0,0,%d,%d,0,0,0,0,%.2f,%.2f,%.2f,%.4f,0,0,'%s')" % (sid, delay, cmd, datalong, flags, dataint, x, y, z, o, N.esc('Zelda: Neli (manor) - ' + note)))
+    opt(MENU_MAIN, 0, 'Show me your everyday animations.', MENU_A, 0)
+    opt(MENU_MAIN, 1, 'Show me your special animations.', MENU_B, 0)
+    opt(MENU_MAIN, 2, 'Change your outfit.', MENU_LOOK, 0)
+    opt(MENU_MAIN, 3, 'Time for bed, Neli.', -1, SCRIPT + 50)
+    opt(MENU_MAIN, 4, 'Wake up, sleepyhead.', -1, SCRIPT + 51)
+    sid = SCRIPT + 1
+    for menu, anims in ((MENU_A, N.ANIMS_A), (MENU_B, N.ANIMS_B)):
+        for i, (emote, label) in enumerate(anims):
+            opt(menu, i, label, menu, sid); step(sid, 0, 28, 0, note='stand up'); step(sid, 0, 1, emote, note=label); sid += 1
+        opt(menu, len(anims), 'Back.', MENU_MAIN, 0)
+    for i, (look, label) in enumerate(N.OUTFITS):
+        opt(MENU_LOOK, i, label, MENU_LOOK, SCRIPT + 40 + i); step(SCRIPT + 40 + i, 0, 23, N.DISPLAY[look], flags=0x08, note='%s look' % look.lower())
+    opt(MENU_LOOK, len(N.OUTFITS), 'Back.', MENU_MAIN, 0)
+    # bed: walk to the foot of the canopy bed, climb in (a short hop onto the mattress), lie down; waking reverses it
+    step(SCRIPT + 50, 0, 28, 0, note='stand up for bed')
+    step(SCRIPT + 50, 0, 3, x=SIDE[0], y=SIDE[1], z=SIDE[2], o=SLEEP_FACING, note='walk to the foot of the bed')
+    step(SCRIPT + 50, 5000, 3, flags=0x08, x=BED[0], y=BED[1], z=BED_Z, o=SLEEP_FACING, note='climb into the bed')
+    step(SCRIPT + 50, 5600, 28, 3, note='lie down and sleep')
+    step(SCRIPT + 51, 0, 28, 0, note='wake up')
+    step(SCRIPT + 51, 1500, 3, flags=0x08, x=SIDE[0], y=SIDE[1], z=SIDE[2], o=0.0, note='climb out at the foot of the bed')
+    step(SCRIPT + 51, 2200, 3, dataint=1, note='walk back to her spot')
+    step(SCRIPT + 51, 8000, 3, o=HOME[3], note='face the door again')
+    L.append("INSERT INTO `gossip_menu_option` (`menu_id`,`id`,`option_icon`,`option_text`,`option_broadcast_text`,`option_id`,`npc_option_npcflag`,`action_menu_id`,`action_poi_id`,`action_script_id`,`box_coded`,`box_money`,`box_text`,`box_broadcast_text`,`condition_id`) VALUES\n" + ',\n'.join(opts) + ';')
+    L.append("INSERT INTO `dbscripts_on_gossip` (`id`,`delay`,`priority`,`command`,`datalong`,`datalong2`,`datalong3`,`buddy_entry`,`search_radius`,`data_flags`,`dataint`,`dataint2`,`dataint3`,`dataint4`,`datafloat`,`x`,`y`,`z`,`o`,`speed`,`condition_id`,`comments`) VALUES\n" + ',\n'.join(scripts) + ';')
+    open(SQL_OUT, 'w', newline='\n').write('\n'.join(L) + '\n'); print('wrote', SQL_OUT)
+if __name__ == '__main__': write()
