@@ -191,5 +191,5 @@ open(OUTDIR + ROOT.replace('\\', '/'), 'wb').write(root)
 json.dump(dict(root=ROOT, origin=[float(CX), float(CY), 0.0], bbox=[LO.tolist(), HI.tolist()], plateau=float(PLATEAU), level=float(LEVEL),
                garden=GARDEN.tolist(), pond_r=POND_R, doodads=DOOD, skipped=[list(map(str, s)) for s in SKIPPED],
                textures=sorted(set(p for p in MOTX_OFS if p.startswith(TX.MPQDIR))), groups=[g.name for g in final],
-               hall_floor=float(F0), cq=CQ), open('/tmp/wmo/out/manor.json', 'w'))
+               hall_floor=float(F0), cq=CQ, doors=[{k:(float(v) if isinstance(v,(float,int,np.floating)) else v) for k,v in d.items()} for d in DOORS]), open('/tmp/wmo/out/manor.json', 'w'))
 print('WMO', len(final), 'groups', [(g.name, len(g.tris)) for g in final], 'bbox', LO.round(1), HI.round(1))

@@ -9383,7 +9383,7 @@ index a378c4e1e..f53dd6559 100644
 +
  #endif
 diff --git a/src/game/Entities/GameObject.cpp b/src/game/Entities/GameObject.cpp
-index 043cad6ef..bed81a008 100644
+index 043cad6ef..80c84cf49 100644
 --- a/src/game/Entities/GameObject.cpp
 +++ b/src/game/Entities/GameObject.cpp
 @@ -17,6 +17,7 @@
@@ -9423,7 +9423,7 @@ index 043cad6ef..bed81a008 100644
      // if GO is ReqCreatureOrGoN for quest
      if (pTarget->HasQuestForGO(GetEntry()))
          return true;
-@@ -1498,6 +1511,10 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
+@@ -1498,6 +1511,24 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
      {
          case GAMEOBJECT_TYPE_DOOR:                          // 0
          {
@@ -9431,10 +9431,24 @@ index 043cad6ef..bed81a008 100644
 +            if (user && user->GetTypeId() == TYPEID_PLAYER && !ZeldaDoorKeyHeld(static_cast<Player*>(user), GetEntry()))
 +                return;
 +
++            // Zelda of Warcraft: the Valemont Manor doors (191510-191539) open and close by hand:
++            // a click on an open one shuts it again (they have no auto-close time)
++            if (GetEntry() >= 191510 && GetEntry() <= 191539)
++            {
++                if (GetLootState() == GO_ACTIVATED)
++                    ResetDoorOrButton(user);
++                else
++                {
++                    UseDoorOrButton();
++                    RemoveFlag(GAMEOBJECT_FLAGS, GO_FLAG_IN_USE);   // the client only lets you click a door not "in use"
++                }
++                return;
++            }
++
              // doors never really despawn, only reset to default state/flags
              UseDoorOrButton();
  
-@@ -1643,6 +1660,10 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
+@@ -1643,6 +1674,10 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
              if (!info)
                  return;
  
@@ -9445,7 +9459,7 @@ index 043cad6ef..bed81a008 100644
              // exception - 180619 - ossirian crystal - supposed to be kept from despawning by a pending spellcast - to be implemented, done in db for now
  
              TriggerLinkedGameObject(user);
-@@ -1787,7 +1808,9 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
+@@ -1787,7 +1822,9 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
                          // TODO: find reasonable value for fishing hole search
                          fishingHole = LookupFishingHoleAround(20.0f + CONTACT_DISTANCE);
  
@@ -9456,7 +9470,7 @@ index 043cad6ef..bed81a008 100644
  
                      // fish catch or fail and junk allowed (after 3.1.0)
                      if (success || sWorld.getConfig(CONFIG_BOOL_SKILL_FAIL_LOOT_FISHING))
-@@ -1961,6 +1984,9 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
+@@ -1961,6 +1998,9 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
  
              if (player->CanUseBattleGroundObject())
              {

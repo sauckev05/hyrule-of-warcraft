@@ -6,6 +6,29 @@ DELETE FROM `creature_template` WHERE `Entry` = 191501;
 DELETE FROM `gossip_menu` WHERE `entry` BETWEEN 64910 AND 64913;
 DELETE FROM `gossip_menu_option` WHERE `menu_id` BETWEEN 64910 AND 64913;
 DELETE FROM `dbscripts_on_gossip` WHERE `id` BETWEEN 919600 AND 919699;
+DELETE FROM `gameobject` WHERE `id` IN (191510, 191511);
+DELETE FROM `gameobject_addon` WHERE `guid` BETWEEN 5409010 AND 5409039;
+DELETE FROM `gameobject_template` WHERE `entry` IN (191510, 191511);
+
+INSERT INTO `gameobject_template` (`entry`,`type`,`displayId`,`name`,`faction`,`flags`,`size`,`data0`,`data1`,`data2`) VALUES
+(191510,0,443,'Valemont Manor Doors',0,0,0.95,0,0,0),
+(191511,0,443,'Valemont Manor Door',0,0,0.8,0,0,0);
+INSERT INTO `gameobject` (`guid`,`id`,`map`,`spawnMask`,`position_x`,`position_y`,`position_z`,`orientation`,`rotation0`,`rotation1`,`rotation2`,`rotation3`,`spawntimesecsmin`,`spawntimesecsmax`) VALUES
+(5409010,191510,0,1,-9152.662,-1040.273,70.305,0.0000,0,0,0.000000,1.000000,0,0),
+(5409011,191511,0,1,-9093.293,-1040.154,70.255,0.0803,0,0,0.040145,0.999194,0,0),
+(5409012,191511,0,1,-9046.870,-1035.283,70.255,5.6249,0,0,0.323210,-0.946327,0,0),
+(5409013,191511,0,1,-9124.103,-1070.506,70.255,4.7656,0,0,0.688031,-0.725682,0,0),
+(5409014,191511,0,1,-9113.471,-1105.352,70.255,4.7616,0,0,0.689506,-0.724280,0,0),
+(5409015,191511,0,1,-9124.162,-1011.193,70.255,1.5708,0,0,0.707107,0.707107,0,0),
+(5409016,191511,0,1,-9124.162,-995.175,70.255,1.5708,0,0,0.707106,0.707107,0,0);
+INSERT INTO `gameobject_addon` (`guid`,`animprogress`,`state`,`StringId`) VALUES
+(5409010,0,-1,0),
+(5409011,0,-1,0),
+(5409012,0,-1,0),
+(5409013,0,-1,0),
+(5409014,0,-1,0),
+(5409015,0,-1,0),
+(5409016,0,-1,0);   -- no despawn animation when a door shuts
 
 INSERT INTO `creature_template` (`Entry`,`Name`,`SubName`,`MinLevel`,`MaxLevel`,`DisplayId1`,`DisplayIdProbability1`,`Faction`,`Scale`,`CreatureType`,`InhabitType`,`RegenerateStats`,`NpcFlags`,`UnitFlags`,`SpeedWalk`,`SpeedRun`,`UnitClass`,`Rank`,`HealthMultiplier`,`PowerMultiplier`,`DamageMultiplier`,`ArmorMultiplier`,`ExperienceMultiplier`,`MeleeBaseAttackTime`,`RangedBaseAttackTime`,`EquipmentTemplateId`,`GossipMenuId`,`AIName`,`ScriptName`) VALUES
 (191501,'Neli','Valemont Manor',10,10,17561,100,35,1.0,7,3,3,1,768,1.0,1.14286,1,0,1.0,1.0,1.0,1.0,0,2000,2000,0,64910,'','');

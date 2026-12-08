@@ -6,6 +6,9 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.di
 import build_neli as N
 SQL_OUT = os.path.join(os.path.dirname(HERE), 'zelda-sql', '028_valemont_manor.sql')
 C = json.load(open(os.path.join(HERE, 'coords.json')))
+DOORS = json.load(open(os.path.join(HERE, 'doors.json')))     # world positions of the front doors and the six passage doors
+DOOR_DISPLAY = 443                                             # MonestaryBossDoor: a tall double door with Open/Close animations
+DOOR_GUID = 5409010
 ENTRY = 191501; GUID = 9109002
 MENU_MAIN, MENU_A, MENU_B, MENU_LOOK = 64910, 64911, 64912, 64913
 SCRIPT = 919600
@@ -25,6 +28,20 @@ def write():
     L.append("DELETE FROM `gossip_menu` WHERE `entry` BETWEEN %d AND %d;" % (MENU_MAIN, MENU_LOOK))
     L.append("DELETE FROM `gossip_menu_option` WHERE `menu_id` BETWEEN %d AND %d;" % (MENU_MAIN, MENU_LOOK))
     L.append("DELETE FROM `dbscripts_on_gossip` WHERE `id` BETWEEN %d AND %d;" % (SCRIPT, SCRIPT + 99))
+    L.append("DELETE FROM `gameobject` WHERE `id` IN (191510, 191511);")
+    L.append("DELETE FROM `gameobject_addon` WHERE `guid` BETWEEN %d AND %d;" % (DOOR_GUID, DOOR_GUID + 29))
+    L.append("DELETE FROM `gameobject_template` WHERE `entry` IN (191510, 191511);")
+    L.append('')
+    # the doors: type 0, no lock, no auto-close (the core opens and closes 191510-191539 by hand, solocraft.patch)
+    L.append("INSERT INTO `gameobject_template` (`entry`,`type`,`displayId`,`name`,`faction`,`flags`,`size`,`data0`,`data1`,`data2`) VALUES\n"
+             "(191510,0,%d,'Valemont Manor Doors',0,0,0.95,0,0,0),\n(191511,0,%d,'Valemont Manor Door',0,0,0.8,0,0,0);" % (DOOR_DISPLAY, DOOR_DISPLAY))
+    rows = []; addon = []
+    for i, d in enumerate(DOORS):
+        g = DOOR_GUID + i; yaw = d['yaw'] % (2 * math.pi)
+        rows.append("(%d,%d,0,1,%.3f,%.3f,%.3f,%.4f,0,0,%.6f,%.6f,0,0)" % (g, int(d['entry']), d['x'], d['y'], d['z'], yaw, math.sin(yaw / 2), math.cos(yaw / 2)))
+        addon.append("(%d,0,-1,0)" % g)
+    L.append("INSERT INTO `gameobject` (`guid`,`id`,`map`,`spawnMask`,`position_x`,`position_y`,`position_z`,`orientation`,`rotation0`,`rotation1`,`rotation2`,`rotation3`,`spawntimesecsmin`,`spawntimesecsmax`) VALUES\n" + ',\n'.join(rows) + ';')
+    L.append("INSERT INTO `gameobject_addon` (`guid`,`animprogress`,`state`,`StringId`) VALUES\n" + ',\n'.join(addon) + ';   -- no despawn animation when a door shuts')
     L.append('')
     L.append("INSERT INTO `creature_template` (`Entry`,`Name`,`SubName`,`MinLevel`,`MaxLevel`,`DisplayId1`,`DisplayIdProbability1`,`Faction`,`Scale`,`CreatureType`,`InhabitType`,`RegenerateStats`,`NpcFlags`,`UnitFlags`,`SpeedWalk`,`SpeedRun`,`UnitClass`,`Rank`,`HealthMultiplier`,`PowerMultiplier`,`DamageMultiplier`,`ArmorMultiplier`,`ExperienceMultiplier`,`MeleeBaseAttackTime`,`RangedBaseAttackTime`,`EquipmentTemplateId`,`GossipMenuId`,`AIName`,`ScriptName`) VALUES\n"
              "(%d,'Neli','Valemont Manor',10,10,%d,100,35,1.0,7,3,3,1,768,1.0,1.14286,1,0,1.0,1.0,1.0,1.0,0,2000,2000,0,%d,'','');" % (ENTRY, N.DISPLAY['Day'], MENU_MAIN))

@@ -161,11 +161,8 @@ def room(p,q,width=12,height=10):
 # south: the front entrance, a pair of tall doors under a portico
 DOORW=mat('doorwood',(0.20,0.11,0.13)); IRON=mat('iron',(0.05,0.05,0.06)); GOLD=mat('gold',(0.85,0.65,0.25))
 FX0=-CQ-0.95
-for sgn in (-1,1):
-    yc=sgn*DOOR/2
-    box((FX0,yc,PLATEAU+5.2),(0.25,DOOR/2-0.12,5.0),DOORW)                           # the leaf
-    for zz in (2.0,5.2,8.4): box((FX0-0.3,yc,PLATEAU+zz),(0.06,DOOR/2-0.4,0.18),IRON)   # iron straps
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.45,minor_radius=0.09,location=(FX0-0.35,sgn*0.7,PLATEAU+4.6),rotation=(0,math.pi/2,0)); bpy.context.object.data.materials.append(GOLD)
+DOORS=[]
+DOORS.append(dict(model='MonestaryBossDoor',x=-CQ-0.5,y=0.0,z=PLATEAU+0.35,yaw=0.0,scale=0.95,entry=191510,name='Valemont Manor Doors'))
 box((FX0-0.05,0,PLATEAU+10.6),(0.3,DOOR+0.3,0.4),FRAME)                                 # lintel trim over the doors
 vs=[(FX0-0.2,-DOOR,PLATEAU+11.0),(FX0-0.2,DOOR,PLATEAU+11.0),(FX0-0.2,0,PLATEAU+13.6)]   # pointed head over the doors
 me_=bpy.data.meshes.new('doorhead'); me_.from_pydata(vs,[],[(0,1,2)]); me_.materials.append(WIN); scn.collection.objects.link(bpy.data.objects.new('doorhead',me_))
@@ -232,7 +229,10 @@ def passage(start,out_dir,door,in_dir,width=10.0,height=9.0,inset=1.5):
     for sgn in (-1,1):
         base=P+sgn*nm*(width/2); outer=P+sgn*nm*(width/2+0.7)
         strip('pw',[np.c_[base,Z(0)],np.c_[base,Z(height)],np.c_[outer,Z(height)],np.c_[outer,Z(0)]],WALLM,[(0,1),(1,2),(2,3)])
-    strip('pf',[np.c_[P+nm*width/2,Z(0.3)],np.c_[P-nm*width/2,Z(0.3)]],mat('cfloor',(0.24,0.22,0.27)),[(0,1)])
+    strip('pf',[np.c_[P+nm*width/2,Z(0.3)],np.c_[P-nm*width/2,Z(0.3)]],mat('checker',(0.1,0.05,0.15)),[(0,1)])
+    strip('prun',[np.c_[P+nm*2.2,Z(0.34)],np.c_[P-nm*2.2,Z(0.34)]],mat('runner',(0.30,0.05,0.36)),[(0,1)])
+    strip('pgold',[np.c_[P+nm*2.55,Z(0.35)],np.c_[P+nm*2.2,Z(0.35)]],mat('goldtrim',(0.85,0.65,0.25)),[(0,1)])
+    strip('pgold',[np.c_[P-nm*2.2,Z(0.35)],np.c_[P-nm*2.55,Z(0.35)]],mat('goldtrim',(0.85,0.65,0.25)),[(0,1)])
     fl=np.clip((np.arange(len(P))-(len(P)-7))/5.0,0,1)[:,None]*3.0
     strip('pr',[np.c_[P+nm*(width/2+1.6+fl),Z(height-0.4)],np.c_[P,Z(height+5)],np.c_[P-nm*(width/2+1.6+fl),Z(height-0.4)]],mat('p_ROOF',(0.30,0.11,0.42)),[(0,1),(1,2)])
     for i_ in (0,len(P)-1):                                  # gable walls close both ends of the roof
@@ -265,6 +265,28 @@ PB=passage((CQ,0),(1,0),door_B,-outB,inset=float(os.environ.get("INSET_B","7.0")
 PA=passage((0,-CQ),(0,-1),np.array([10.75,-66.0,0.0]),np.array([0.0,-1.0]),inset=1.5)   # straight down onto the wing's front corners (x 5.75 and 15.75)
 PT=passage((0,CQ),(0,1),door_T,-dT*-1,inset=float(os.environ.get("INSET_T","5.0")))
 carve(GHB,*PB); carve(GHA,*PA); carve(TOW,*PT)
+_DB=np.load('/tmp/wmo/props/MonestaryBossDoor.npz'); _du=_DB['V'][np.unique(_DB['F'])]; DOOR_LO,DOOR_HI=_du.min(0),_du.max(0)
+_f=DOORS[0]; _o=Matrix.Translation((_f['x'],_f['y'],_f['z']))@Matrix.Diagonal((_f['scale'],)*3+(1,))@Vector((-(DOOR_LO[0]+DOOR_HI[0])/2,-(DOOR_LO[1]+DOOR_HI[1])/2,-DOOR_LO[2]))
+_f['x'],_f['y'],_f['z']=_o.x,_o.y,_o.z                        # the front door centred in its doorway
+def door_frame(P,width,height,q,label):
+    """a wall across the passage at the point of P nearest q, with a doorway the passage door fills"""
+    k=int(np.argmin(np.linalg.norm(P-np.array(q[:2]),axis=1))); k=min(max(k,1),len(P)-2)
+    t=P[k+1]-P[k-1]; t/=np.linalg.norm(t); a=math.atan2(t[1],t[0]); c=P[k]
+    sc=0.8; wd=(DOOR_HI[1]-DOOR_LO[1])*sc+0.1; hd=(DOOR_HI[2]-DOOR_LO[2])*sc+0.05
+    Mf=Matrix.Translation((c[0],c[1],PLATEAU+0.3))@Matrix.Rotation(a,4,'Z')
+    def fbox(cy,hy,cz,hz):
+        o=box((0,0,0),(1,1,1),WALLM); o.matrix_world=Mf@Matrix.Translation((0,cy,cz))@Matrix.Diagonal((0.3,hy,hz,1))
+    side=(width/2+0.7-wd/2)/2
+    for sgn in (-1,1): fbox(sgn*(wd/2+side),side,height/2,height/2)          # the jambs
+    fbox(0,width/2+0.7,(hd+height)/2,(height-hd)/2)                           # over the doorway
+    for xo,fc in ((0.3,(0,1,2)),(-0.3,(0,2,1))):                               # the gable up to the roof ridge, both faces
+        vs=[(xo,-(width/2+0.7),height-0.4),(xo,width/2+0.7,height-0.4),(xo,0,height+5)]
+        me_=bpy.data.meshes.new('dgable'); me_.from_pydata(vs,[],[fc]); me_.materials.append(WALLM); o_=bpy.data.objects.new('dgable',me_); scn.collection.objects.link(o_); o_.matrix_world=Mf
+    cx_,cy_=(DOOR_LO[0]+DOOR_HI[0])/2,(DOOR_LO[1]+DOOR_HI[1])/2
+    org=Mf@Matrix.Diagonal((sc,sc,sc,1))@Vector((-cx_,-cy_,-DOOR_LO[2]))
+    DOORS.append(dict(model='MonestaryBossDoor',x=org.x,y=org.y,z=org.z,yaw=a,scale=sc,entry=191511,name=label))
+for (P_,w_,h_),hall_end,bld_end,nm_ in ((PB,(CQ+1.0,0.0),door_B,'Main House Door'),(PA,(0.0,-CQ-1.0),(10.75,-65.6),"Neli's Wing Door"),(PT,(0.0,CQ+1.0),door_T,"Tower Door")):
+    door_frame(P_,w_,h_,hall_end,nm_+' (hall)'); door_frame(P_,w_,h_,bld_end,nm_)
 for nm_,b_,P_ in (('B',GHB,PB),('A',GHA,PA)):
     Wv=np.array([(b_['Mtx']@Vector(v))[:] for v in b_['V'][np.unique(b_['F'])]]); print(nm_,'passage end',P_[0][-1].round(1),'building x %.1f..%.1f y %.1f..%.1f'%(Wv[:,0].min(),Wv[:,0].max(),Wv[:,1].min(),Wv[:,1].max()))
 def seal(b,P,width,height):

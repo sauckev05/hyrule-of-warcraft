@@ -88,6 +88,10 @@ for d in M['doodads']:
     me = bpy.data.meshes.new('dd'); me.from_pydata(z['V'].tolist(), [], z['F'].tolist()); me.materials.append(DCOL[key])
     o = bpy.data.objects.new('dd', me); scn.collection.objects.link(o)
     o.matrix_world = Matrix.Translation(d['pos']) @ Matrix.Rotation(d['yaw'], 4, 'Z') @ Matrix.Diagonal((d['scale'],) * 3 + (1,))
+DZ = np.load('/tmp/wmo/props/MonestaryBossDoor.npz'); dmat = bpy.data.materials.new('door'); dmat.use_nodes = True; dmat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.2, 0.08, 0.05, 1)
+for d in M.get('doors', []):
+    me = bpy.data.meshes.new('door'); me.from_pydata(DZ['V'].tolist(), [], DZ['F'].tolist()); me.materials.append(dmat)
+    o = bpy.data.objects.new('door', me); scn.collection.objects.link(o); o.matrix_world = Matrix.Translation((d['x'], d['y'], d['z'])) @ Matrix.Rotation(d['yaw'], 4, 'Z') @ Matrix.Diagonal((d['scale'],) * 3 + (1,))
 # ---------------- shots ----------------
 try: ft = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 26)
 except Exception: ft = None
@@ -96,12 +100,17 @@ def shot(label, loc, tgt, fov):
     cam.location = loc; cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); cam.data.angle = math.radians(fov)
     pth = '/tmp/wmo/pv_%d.png' % len(shots); scn.render.filepath = pth; bpy.ops.render.render(write_still=True)
     im = Image.open(pth).convert('RGB').resize((1280, 800)); dr = ImageDraw.Draw(im); dr.rectangle((0, 0, 1280, 40), fill=(20, 15, 25)); dr.text((12, 6), label, fill=(255, 255, 255), font=ft); shots.append(im)
+L4 = bpy.data.lights.new('in4', 'POINT'); L4.energy = 2500; lo4 = bpy.data.objects.new('in4', L4); lo4.location = (10, -48, PL + 6); scn.collection.objects.link(lo4)
+L5 = bpy.data.lights.new('in5', 'POINT'); L5.energy = 2500; lo5 = bpy.data.objects.new('in5', L5); lo5.location = (45, 6, PL + 6); scn.collection.objects.link(lo5)
 L = bpy.data.lights.new('in', 'POINT'); L.energy = 9000; lo = bpy.data.objects.new('in', L); lo.location = (0, 0, F0 + 9); scn.collection.objects.link(lo)
 Cc = json.load(open('/tmp/wmo/out/coords.json')); nx, ny, nz_ = Cc['neli'][0] - CX, Cc['neli'][1] - CY, Cc['neli'][2]; bx, by = Cc['bed'][0] - CX, Cc['bed'][1] - CY
 L2 = bpy.data.lights.new('in2', 'POINT'); L2.energy = 4000; lo2 = bpy.data.objects.new('in2', L2); lo2.location = (nx - 3, ny, nz_ + 5); scn.collection.objects.link(lo2)
 inside = [('Entrance hall', (-CQ + 3, 0.01, F0 + 2.4), (CQ, 0, F0 + 6.5), 78), ("Neli's bedroom (her spot and the canopy bed)", (nx + 7, ny + 3, nz_ + 3.0), (bx, by, nz_ + 1.0), 75)]
 outside = [('From the gate (game files, real textures)', (-150, -60, PL + 40), (0, 0, PL), 60), ('Aerial, from the north-east', (190, 150, PL + 160), (0, 0, PL), 55)]
-if os.environ.get('SHOTS') == 'junctionA':
+if os.environ.get('SHOTS') == 'doors':
+    for s in [('Front entrance: the manor doors', (-CQ - 22, -6, PL + 5), (-CQ, 0, PL + 5), 55), ('Inside the hall: the doors to the passages (main house, Neli\'s wing)', (-8, 10, F0 + 3), (CQ, -8, F0 + 4), 80),
+              ("In the passage to Neli's wing: runner, checker floor, the wing's door", (8.5, -38, PL + 2.6), (10.7, -66, PL + 3.5), 70), ('In the passage to the main house, looking back at the hall door', (52, 9, PL + 2.6), (CQ, 0, PL + 3.5), 70)]: shot(*s)
+elif os.environ.get('SHOTS') == 'junctionA':
     L3 = bpy.data.lights.new('in3', 'POINT'); L3.energy = 3000; lo3 = bpy.data.objects.new('in3', L3); lo3.location = (10.75, -58, PL + 6); scn.collection.objects.link(lo3)
     for s in [("Passage to Neli's wing, looking into the wing", (10.4, -56.5, PL + 2.4), (10.75, -80, PL + 2.0), 74), ("The join from outside (passage roof meets the wing)", (38, -42, PL + 22), (10.75, -66, PL + 4), 55)]: shot(*s)
 else:
