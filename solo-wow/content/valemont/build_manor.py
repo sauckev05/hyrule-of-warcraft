@@ -266,7 +266,7 @@ PA=passage((0,-CQ),(0,-1),np.array([10.75,-66.0,0.0]),np.array([0.0,-1.0]),inset
 PT=passage((0,CQ),(0,1),door_T,-dT*-1,inset=float(os.environ.get("INSET_T","5.0")))
 carve(GHB,*PB); carve(GHA,*PA); carve(TOW,*PT)
 _DB=np.load('/tmp/wmo/props/MonestaryBossDoor.npz'); _du=_DB['V'][np.unique(_DB['F'])]; DOOR_LO,DOOR_HI=_du.min(0),_du.max(0)
-_f=DOORS[0]; _o=Matrix.Translation((_f['x'],_f['y'],_f['z']))@Matrix.Diagonal((_f['scale'],)*3+(1,))@Vector((-(DOOR_LO[0]+DOOR_HI[0])/2,-(DOOR_LO[1]+DOOR_HI[1])/2,-DOOR_LO[2]))
+_f=DOORS[0]; _f['yaw']=math.pi; _o=Matrix.Translation((_f['x'],_f['y'],_f['z']))@Matrix.Rotation(math.pi,4,'Z')@Matrix.Diagonal((_f['scale'],)*3+(1,))@Vector((-(DOOR_LO[0]+DOOR_HI[0])/2,-(DOOR_LO[1]+DOOR_HI[1])/2,-DOOR_LO[2]))
 _f['x'],_f['y'],_f['z']=_o.x,_o.y,_o.z                        # the front door centred in its doorway
 def door_frame(P,width,height,q,label):
     """a wall across the passage at the point of P nearest q, with a doorway the passage door fills"""
@@ -283,8 +283,8 @@ def door_frame(P,width,height,q,label):
         vs=[(xo,-(width/2+0.7),height-0.4),(xo,width/2+0.7,height-0.4),(xo,0,height+5)]
         me_=bpy.data.meshes.new('dgable'); me_.from_pydata(vs,[],[fc]); me_.materials.append(WALLM); o_=bpy.data.objects.new('dgable',me_); scn.collection.objects.link(o_); o_.matrix_world=Mf
     cx_,cy_=(DOOR_LO[0]+DOOR_HI[0])/2,(DOOR_LO[1]+DOOR_HI[1])/2
-    org=Mf@Matrix.Diagonal((sc,sc,sc,1))@Vector((-cx_,-cy_,-DOOR_LO[2]))
-    DOORS.append(dict(model='MonestaryBossDoor',x=org.x,y=org.y,z=org.z,yaw=a,scale=sc,entry=191511,name=label))
+    org=Mf@Matrix.Rotation(math.pi,4,'Z')@Matrix.Diagonal((sc,sc,sc,1))@Vector((-cx_,-cy_,-DOOR_LO[2]))   # the carved face toward the hall / toward the passage
+    DOORS.append(dict(model='MonestaryBossDoor',x=org.x,y=org.y,z=org.z,yaw=a+math.pi,scale=sc,entry=191511,name=label))
 for (P_,w_,h_),hall_end,bld_end,nm_ in ((PB,(CQ+1.0,0.0),door_B,'Main House Door'),(PA,(0.0,-CQ-1.0),(10.75,-65.6),"Neli's Wing Door"),(PT,(0.0,CQ+1.0),door_T,"Tower Door")):
     door_frame(P_,w_,h_,hall_end,nm_+' (hall)'); door_frame(P_,w_,h_,bld_end,nm_)
 for nm_,b_,P_ in (('B',GHB,PB),('A',GHA,PA)):
