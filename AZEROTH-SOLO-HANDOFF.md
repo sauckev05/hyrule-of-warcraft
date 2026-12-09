@@ -757,3 +757,15 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed: patch-N bb7ff7cd -> 3d75885c (= .skin-middle), .skin-old ce621c4f, .skin-mother d49035f0, server
   zelda-sql\027 862f17bf. Backups patch-N.MPQ.before-eyefix2 bb7ff7cd, 027_neli_test.sql.before-eyefix2 4084ec62.
   Untested live.
+
+## Cloud workspace reset + Neli distance fix (2026-12-09)
+- The Claude cloud workspace was replaced: /home/claude/neli (Neli's whole art pipeline: render_<look>.py scenes, clips,
+  animation, face paint, eyes, hair, kid body sources, baked pages) is gone. What survives is in
+  solo-wow/content/neli_art (README lists it) plus the built files in Data\patch-N.MPQ. Rule from the user: every script
+  is backed up, always - in the repo and as E:\wow\New folder\Claude outputs\scripts\neli_scripts_backup.zip.
+- Distance fix (texfix.py on the built patch-N, no rebuild): lash rim takes the face texel under it and fades clear
+  11.5-14.5 mm from the eye centre; every page's gaps filled; mip levels box-averaged from premultiplied colour (the
+  coloured specks and lines round her eyes at a distance came from LANCZOS mips bleeding neighbouring islands);
+  overlay pieces' normals from the face's own vertex normals.
+- Installed: patch-N 28996673 (= .skin-middle), .skin-old ed100350, .skin-mother fe937466; backup
+  patch-N.MPQ.before-distfix 3d75885c. Untested live.
