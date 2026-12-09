@@ -201,7 +201,7 @@ def add_piece(name, pc_, page, rf, trans, color=-1, weight_of=None, mask=None, o
     INDICES.extend(idx)
     print('GEO', name, len(tri), 'tris', len(VERTS) - v0, 'verts')
 HEAD_O = OLD2[HEAD]
-# texture pages 0 face, 1 hair, 2 dress, 3 fx, 4 props; render flags 0 opaque, 1 two-sided, 2 two-sided alpha key, 3 two-sided alpha blend
+# texture pages 0 face, 1 hair, 2 dress, 3 fx, 4 props, 5 blush ramp, 6 brows; render flags 0 opaque, 1 two-sided, 2 two-sided alpha key, 3 two-sided alpha blend
 # transparency groups
 TRANS = ['always', 'lids', 'lid_half', 'lid_low', 'undershade', 'coins', 'candy', 'plush', 'chair', 'wall']
 TI = {n: i for i, n in enumerate(TRANS)}
@@ -220,8 +220,15 @@ for k in ('irises', 'irises_b'):
     if ip is None: continue
     side = 'l' if ip['co'][:, 1].mean() > 0 else 'r'
     add_piece('iris_' + side, ip, 0, 3, TI['always'], weight_of=rigid(XB['iris_' + side]))
+# the brows draw from their own painted texture at full resolution (page 6), not from the small islands baked into the face
+# page: each vertex finds its spot on brow_tex.png from where it sits on the face, as the preview's brow material does
+_BX0, _BY0, _BW, _BH = 320, 272, 1408, 320                      # the part of brow_tex.png (2048 square) the brow pieces cover
+def _brow_uv(pc_):
+    import face_tex as ft
+    return lambda v: ((((pc_['co'][v][1] - ft.Y0) / ft.W) * 2048 - _BX0) / _BW, ((1 - (pc_['co'][v][2] - ft.Z0) / ft.W) * 2048 - _BY0) / _BH)
 for nm in ('brow_l', 'brow_r'):
-    if nm in XB: add_piece(nm, piece(P, nm), 0, 3, TI['always'], weight_of=rigid(XB[nm]))
+    bpc = piece(P, nm)
+    if nm in XB and bpc is not None: add_piece(nm, bpc, 6, 3, TI['always'], weight_of=rigid(XB[nm]), uv_of=_brow_uv(bpc))
 bp = piece(P, 'blush')
 if bp is not None:                                       # the flush is a pink film whose strength is per vertex: the cheek and nose weights
     for nm_, key_, ci_ in (('blush', 'bw', 0), ('blush_nose', 'nw', 1)):  # become positions along a pink alpha ramp, as the preview's material reads them
@@ -266,12 +273,13 @@ def blp_dxt(img, alpha):
     return bytes(out)
 PAGES = [('Face', EXP + '/' + LOOK + '/face.png', True), ('Hair', EXP + '/' + LOOK + '/hair.png', True),
          ('Dress', EXP + '/' + LOOK + '/dress.png', False), ('Fx', EXP + '/' + LOOK + '/fx.png', True), ('Props', EXP + '/props/props.png', False),
-         ('Blush', EXP + '/props/blush.png', True)]
+         ('Blush', EXP + '/props/blush.png', True), ('Brow', EXP + '/props/brow.png', True)]
+Image.open('/home/claude/neli/brow_tex.png').convert('RGBA').crop((_BX0, _BY0, _BX0 + _BW, _BY0 + _BH)).resize((1024, 256), Image.LANCZOS).save(EXP + '/props/brow.png')
 TEXNAMES = []
 _pk = [round(255 * ((c * 12.92) if c <= 0.0031308 else (1.055 * c ** (1 / 2.4) - 0.055))) for c in BLUSH_TINT['pink'][:3]]
 _ramp = Image.new('RGBA', (64, 8)); _ramp.putdata([(*_pk, int(round(255 * x / 63))) for y in range(8) for x in range(64)]); _ramp.save(EXP + '/props/blush.png')
 for pg, path, al in PAGES:
-    nm = 'Neli%s.blp' % pg if pg in ('Props', 'Blush') else 'Neli%s_%s.blp' % (CAP, pg)
+    nm = 'Neli%s.blp' % pg if pg in ('Props', 'Blush', 'Brow') else 'Neli%s_%s.blp' % (CAP, pg)
     open(GAME + '/Creature/Neli/' + nm, 'wb').write(blp_dxt(Image.open(path), al)); TEXNAMES.append(MPQDIR + nm)
 
 # ---------------- tracks ----------------
