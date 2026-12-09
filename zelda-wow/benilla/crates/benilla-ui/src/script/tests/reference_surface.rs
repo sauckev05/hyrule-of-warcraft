@@ -14,6 +14,16 @@ const BEYOND_1_12: &[&str] = &[
     // addon reaches the globals with `getfenv(0)`); ours does, as our `getglobal`/`setglobal` are
     // written over it.
     "_G",
+    // Zelda of Warcraft (the maintainer's game on top of benilla): the verbs its own ZeldaControls
+    // and ZeldaHUD addons call to drive the hero's moves, crest and dungeon map, and read whether a
+    // sword press is the plunge. No stock or third-party addon looks for them.
+    "ZeldaDungeonMap",
+    "ZeldaGuardAnim",
+    "ZeldaLock",
+    "ZeldaPlungeReady",
+    "ZeldaRollAnim",
+    "ZeldaSetCrest",
+    "ZeldaSwingAnim",
 ];
 
 /// `reference/1.12-globals.tsv`'s names.

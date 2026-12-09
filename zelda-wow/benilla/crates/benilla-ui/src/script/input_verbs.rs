@@ -366,6 +366,16 @@ pub(super) fn install(lua: &Lua) -> mlua::Result<()> {
             Ok(())
         })?,
     )?;
+    // Zelda of Warcraft: `ZeldaPlungeReady()`, whether a sword press now would be the plunge: in the
+    // air after a double jump, or falling from double-jump height or higher (never a single jump).
+    // The ZeldaControls addon passes it on with the slash, so the server agrees with the client.
+    g.set(
+        "ZeldaPlungeReady",
+        lua.create_function(|lua, ()| {
+            let model = lua.app_data_ref::<Model>().expect("model app_data");
+            Ok(model.zelda_plunge_ready)
+        })?,
+    )?;
     // Zelda of Warcraft: `ZeldaGuardAnim(kind, held)`, the guard key: pressed (held true) or let go.
     g.set(
         "ZeldaGuardAnim",

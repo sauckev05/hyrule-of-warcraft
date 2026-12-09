@@ -257,8 +257,11 @@ function ZeldaControls_Slash()
 	-- the Zelda of Warcraft client (Benilla) plays the exact swing; the stock client gets the
 	-- server's usual swing animation
 	if ZeldaSwingAnim then
+		-- in the air the press is the plunge only from double-jump height (Benilla says so); the
+		-- server takes the client's word, so a single jump just swings on both sides
+		local plunge = (ZeldaPlungeReady and ZeldaPlungeReady()) and 1 or 0
 		ZeldaSwingAnim(comboStep, duration)
-		ZeldaControls_Command(".zslash " .. comboStep .. " 1")
+		ZeldaControls_Command(".zslash " .. comboStep .. " 1 " .. plunge)
 	else
 		ZeldaControls_Command(".zslash " .. comboStep .. " 0")
 	end

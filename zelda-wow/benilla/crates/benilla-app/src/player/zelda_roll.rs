@@ -107,6 +107,10 @@ fn own_clip(kind: u8) -> Option<(u16, u8)> {
     }
 }
 
+/// How far below the flight's start (yd) a fall must reach for the sword to plunge without the
+/// double jump: about the height a double jump climbs over a single one.
+const PLUNGE_MIN_DROP: f32 = 1.6;
+
 pub(super) fn plugin(app: &mut App) {
     app.init_resource::<ZeldaRollRequest>()
         .init_resource::<ZeldaRollState>()
@@ -157,6 +161,7 @@ fn tumble(
     mut sounds: MessageWriter<crate::sound::ZeldaRollSound>,
     body: Query<Option<&benilla_assets::ModelAnimations>, (With<Embodied>, Without<FlyCam>)>,
     own: Query<&crate::net::ObjectStore, (With<Embodied>, Without<FlyCam>)>,
+    script: Option<NonSendMut<benilla_ui::script::UiScript>>,
 ) {
     let now = time.elapsed_secs();
     // in the saddle the forward roll's key spurs the mount (the server's ZeldaSpur): no dash, which
@@ -167,12 +172,24 @@ fn tumble(
     // rider strikes it with his fist, on the upper body over the riding pose, and the blow lands
     // the sword in the air is the plunge: script_calls turns the swing into it while this says the
     // hero is airborne, and asks here for the dive, which the mover runs to the ground
+    if let Some(mut script) = script {
+        let ready = player.airborne_since.is_some()
+            && !player.swimming
+            && !mounted
+            && !player.server_riding
+            && (player.zelda_double_used || player.fall_start_y - player.pos.y >= PLUNGE_MIN_DROP);
+        script.set_zelda_plunge_ready(ready);
+    }
     if let Some(sw) = swings.as_deref_mut() {
         let airborne = player.airborne_since.is_some()
             && !player.swimming
             && !mounted
             && !player.server_riding;
-        sw.2 = airborne;
+        // the plunge needs double-jump height: the double jump used in this flight, or a fall of
+        // PLUNGE_MIN_DROP below where the flight began (off a ledge); a single jump only swings
+        let high =
+            player.zelda_double_used || player.fall_start_y - player.pos.y >= PLUNGE_MIN_DROP;
+        sw.2 = airborne && high;
         if std::mem::take(&mut sw.3) && airborne {
             player.zelda_plunge = true;
             state.plunging = true;

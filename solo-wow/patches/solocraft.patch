@@ -2146,10 +2146,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..cb83a33ce
+index 000000000..a6a0ce879
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,6697 @@
+@@ -0,0 +1,6806 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -4995,6 +4995,69 @@ index 000000000..cb83a33ce
 +    return uint32(player->GetUInt32Value(PLAYER_NEXT_LEVEL_XP) * pct / 100.0f * marks);
 +}
 +
++// ---------------------------------------------------------------------------------- doors that stay open
++// Every door opened in a dungeon or raid instance, by instance and spawn: the characters database's
++// zelda_instance_doors, read once and kept in memory (map threads open doors in parallel, so a lock).
++namespace
++{
++    std::mutex s_doorsLock;
++    std::set<std::pair<uint32, uint32>> s_openDoors;   // (instance id, gameobject spawn guid)
++    bool s_doorsLoaded = false;
++
++    void LoadOpenDoors()
++    {
++        if (s_doorsLoaded)
++            return;
++        s_doorsLoaded = true;
++        CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `zelda_instance_doors` (`instance` INT UNSIGNED NOT NULL, "
++                                        "`guid` INT UNSIGNED NOT NULL, PRIMARY KEY (`instance`, `guid`)) ENGINE=InnoDB DEFAULT CHARSET=utf8");
++        if (auto result = CharacterDatabase.Query("SELECT `instance`, `guid` FROM `zelda_instance_doors`"))
++        {
++            do
++            {
++                Field* f = result->Fetch();
++                s_openDoors.emplace(f[0].GetUInt32(), f[1].GetUInt32());
++            }
++            while (result->NextRow());
++        }
++    }
++
++    bool IsInstanceDoor(GameObject* go)
++    {
++        if (!go || go->GetGoType() != GAMEOBJECT_TYPE_DOOR || !go->GetDbGuid())
++            return false;
++        Map* map = go->GetMap();
++        return map && map->IsDungeon() && map->GetInstanceId();
++    }
++}
++
++void ZeldaDoorOpened(GameObject* door)
++{
++    static bool const on = sConfig.GetBoolDefault("Zelda.DoorsStayOpen", true);
++    if (!on || !IsInstanceDoor(door))
++        return;
++    std::pair<uint32, uint32> const key(door->GetMap()->GetInstanceId(), door->GetDbGuid());
++    std::lock_guard<std::mutex> guard(s_doorsLock);
++    LoadOpenDoors();
++    if (!s_openDoors.insert(key).second)
++        return;
++    CharacterDatabase.PExecute("REPLACE INTO `zelda_instance_doors` (`instance`, `guid`) VALUES ('%u', '%u')", key.first, key.second);
++}
++
++void ZeldaDoorRestore(GameObject* door)
++{
++    static bool const on = sConfig.GetBoolDefault("Zelda.DoorsStayOpen", true);
++    if (!on || !IsInstanceDoor(door) || door->GetGoState() != GO_STATE_READY)
++        return;
++    {
++        std::lock_guard<std::mutex> guard(s_doorsLock);
++        LoadOpenDoors();
++        if (!s_openDoors.count({ door->GetMap()->GetInstanceId(), door->GetDbGuid() }))
++            return;
++    }
++    door->SetGoState(GO_STATE_ACTIVE);
++}
++
 +bool ZeldaDoorKeyHeld(Player* player, uint32 doorEntry)
 +{
 +    uint32 key = 0;
@@ -6236,6 +6299,46 @@ index 000000000..cb83a33ce
 +    return uint32((double(anchor) + elapsed * factor) / 86400.0);
 +}
 +
++// The in-game week: Monday is weekday 0 (the in-game date runs on from 2026-01-01, a Thursday, as the
++// day count from 1970-01-01, also a Thursday)
++static uint32 ZeldaGameWeekday(time_t now)
++{
++    return (ZeldaGameDayIndex(now) + 3) % 7;
++}
++
++int ZeldaFaireEventState(uint16 entry, time_t now, uint32* nextCheck)
++{
++    static bool const on = sConfig.GetBoolDefault("Zelda.FaireWeek", true);
++    if (!on)
++        return -1;
++    // classic-db's Darkmoon Faire events: Elwynn Forest building 1 (23), building 2 (26), open (4);
++    // Mulgore building 1 (28), building 2 (37), open (5)
++    int first = -1, last = -1;                       // the weekdays the event runs, Monday = 0
++    switch (entry)
++    {
++        case 23: first = 0; last = 2; break;
++        case 26: first = 3; last = 4; break;
++        case 4:  first = 5; last = 6; break;
++        case 28: case 37: case 5: break;             // never in Mulgore
++        default: return -1;
++    }
++    if (nextCheck)
++    {
++        // the real seconds until the next in-game midnight, when the week may turn a page
++        static float const dayMinutes = sConfig.GetFloatDefault("Zelda.DayLengthMinutes", 60.0f);
++        double const realDay = (dayMinutes > 0.0f && dayMinutes < 1440.0f) ? dayMinutes * 60.0 : 86400.0;
++        uint32 const day = ZeldaGameDayIndex(now);
++        uint32 wait = 1;
++        while (wait < uint32(realDay) + 2 && ZeldaGameDayIndex(now + wait) == day)
++            wait += wait < 60 ? 1 : 30;
++        *nextCheck = wait;
++    }
++    if (first < 0)
++        return 0;
++    int const weekday = int(ZeldaGameWeekday(now));
++    return (weekday >= first && weekday <= last) ? 1 : 0;
++}
++
 +bool ZeldaAuctionDailyRestock()
 +{
 +    static bool const on = sConfig.GetBoolDefault("Zelda.AuctionDailyRestock", true);
@@ -6322,12 +6425,12 @@ index 000000000..cb83a33ce
 +}
 +
 +// ---------------------------------------------------------------------------------- potions
-+// A mana potion's mana becomes a shield that absorbs as much damage (Zelda.ManaPotionShield).
++// A mana potion's mana can become a shield that absorbs as much damage (Zelda.ManaPotionShield, off by default).
 +static uint32 const POTION_SHIELD = 40010;     // custom (006_mastery, patch-Z): Aura of Protection's absorb, 20 sec
 +
 +bool ZeldaManaPotionShieldItem(ItemPrototype const* item, SpellEntry const& spell)
 +{
-+    static bool const on = sConfig.GetBoolDefault("Zelda.ManaPotionShield", true);
++    static bool const on = sConfig.GetBoolDefault("Zelda.ManaPotionShield", false);   // off: mana potions restore mana (Dec 2026)
 +    if (!on || !item || item->Class != ITEM_CLASS_CONSUMABLE)
 +        return false;
 +    uint32 category = spell.Category;
@@ -6708,11 +6811,16 @@ index 000000000..cb83a33ce
 +    // ".zslash <step> <animates>": the ZeldaControls addon keeps the combo's count and timing and
 +    // says which swing this is, and whether the client plays its animation itself. Without them
 +    // the server counts on its own.
-+    uint32 step = 0, clientAnimates = 0;
++    // ".zslash <step> <animates> <plunge>": the Zelda client also says whether the hero is high enough
++    // to plunge (after a double jump, or falling from that height); without the third number the
++    // server goes by the move flags alone, as before
++    uint32 step = 0, clientAnimates = 0, plungeReady = 1;
 +    if (args && *args)
 +    {
 +        ExtractUInt32(&args, step);
 +        ExtractUInt32(&args, clientAnimates);
++        if (args && *args)
++            ExtractUInt32(&args, plungeReady);
 +    }
 +
 +    ZeldaState& state = StateFor(player);
@@ -6727,7 +6835,8 @@ index 000000000..cb83a33ce
 +    // the strike), and the slam lands with him (ZeldaPlungeLand); the key's hold charges nothing
 +    state.slashAirborne = player->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR)) &&
 +                          !player->IsInWater() && !wasMounted;
-+    if (state.slashAirborne)
++    // only from double-jump height: after a single jump the press is a normal swing in the air
++    if (state.slashAirborne && plungeReady != 0)
 +    {
 +        state.plungeAt = now | 1;
 +        state.plungeZ = player->GetPositionZ();
@@ -8849,10 +8958,10 @@ index 000000000..cb83a33ce
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..36a2234f4
+index 000000000..88f2c72b3
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,331 @@
+@@ -0,0 +1,342 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -9080,6 +9189,11 @@ index 000000000..36a2234f4
 +// Zelda of Warcraft: the in-game day number (Zelda.DayLengthMinutes): the auction house restocks
 +// with new goods every in-game day (Zelda.AuctionDailyRestock)
 +uint32 ZeldaGameDayIndex(time_t now);
++// Zelda of Warcraft: the Darkmoon Faire keeps the in-game week (Zelda.FaireWeek): always in Elwynn
++// Forest, its carnies building Monday to Wednesday (stage 1) and Thursday to Friday (stage 2), the
++// Faire open on Saturday and Sunday; never in Mulgore. For a game event of the Faire: 1 active, 0 not,
++// and the real seconds until the next in-game day (when it may change) in nextCheck. -1: not ours.
++int ZeldaFaireEventState(uint16 entry, time_t now, uint32* nextCheck);
 +bool ZeldaAuctionDailyRestock();
 +
 +// Zelda of Warcraft: whether heroes regain health on their own (Zelda.NaturalHealthRegen, 0)
@@ -9107,6 +9221,12 @@ index 000000000..36a2234f4
 +// from Arcanist Doan, its Cathedral door (the Chapel Door) the Scarlet Cathedral Key from Herod.
 +// True when the door needs no key of ours or the hero carries it (else the hero is told which).
 +bool ZeldaDoorKeyHeld(Player* player, uint32 doorEntry);
++
++// Zelda of Warcraft: dungeon and raid doors stay as you left them. A door opened in an instance (by a
++// hand, a lever, a key or a script) is remembered for that instance, and is open again whenever the
++// instance loads, so leaving and coming back never shuts it (the dungeons themselves never reset).
++void ZeldaDoorOpened(GameObject* door);   // GameObject::SetGoState: a door in the world opened
++void ZeldaDoorRestore(GameObject* door);  // GameObject::AddToWorld, after the instance script saw it
 +
 +// Zelda of Warcraft: the battleground entrances (Warsong Gulch in Ashenvale and the Barrens, Arathi
 +// Basin in the Arathi Highlands, Alterac Valley in the Alterac Mountains and Hillsbrad) join the
@@ -9398,7 +9518,7 @@ index a378c4e1e..f53dd6559 100644
 +
  #endif
 diff --git a/src/game/Entities/GameObject.cpp b/src/game/Entities/GameObject.cpp
-index 043cad6ef..80c84cf49 100644
+index 043cad6ef..77d18d4d2 100644
 --- a/src/game/Entities/GameObject.cpp
 +++ b/src/game/Entities/GameObject.cpp
 @@ -17,6 +17,7 @@
@@ -9423,7 +9543,17 @@ index 043cad6ef..80c84cf49 100644
      else if (OutdoorPvP* outdoorPvP = sOutdoorPvPMgr.GetScript(GetZoneId()))
          outdoorPvP->HandleGameObjectCreate(this);
  
-@@ -1168,6 +1173,14 @@ void GameObject::Respawn()
+@@ -295,6 +300,9 @@ bool GameObject::Create(uint32 dbGuid, uint32 guidlow, uint32 name_id, Map* map,
+     if (InstanceData* iData = map->GetInstanceData())
+         iData->OnObjectCreate(this);
+ 
++    // Zelda of Warcraft: a dungeon door opened on an earlier visit is open again
++    ZeldaDoorRestore(this);
++
+     // Check if GameObject is Large, skip if map has same or better visibility (e.g. Battleground)
+     if (GetGOInfo()->IsLargeGameObject() && GetVisibilityData().GetVisibilityDistance() < VISIBILITY_DISTANCE_LARGE)
+         GetVisibilityData().SetVisibilityDistanceOverride(VisibilityDistanceType::Large);
+@@ -1168,6 +1176,14 @@ void GameObject::Respawn()
  
  bool GameObject::ActivateToQuest(Player* pTarget) const
  {
@@ -9438,7 +9568,7 @@ index 043cad6ef..80c84cf49 100644
      // if GO is ReqCreatureOrGoN for quest
      if (pTarget->HasQuestForGO(GetEntry()))
          return true;
-@@ -1498,6 +1511,24 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
+@@ -1498,6 +1514,24 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
      {
          case GAMEOBJECT_TYPE_DOOR:                          // 0
          {
@@ -9463,7 +9593,7 @@ index 043cad6ef..80c84cf49 100644
              // doors never really despawn, only reset to default state/flags
              UseDoorOrButton();
  
-@@ -1643,6 +1674,10 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
+@@ -1643,6 +1677,10 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
              if (!info)
                  return;
  
@@ -9474,7 +9604,7 @@ index 043cad6ef..80c84cf49 100644
              // exception - 180619 - ossirian crystal - supposed to be kept from despawning by a pending spellcast - to be implemented, done in db for now
  
              TriggerLinkedGameObject(user);
-@@ -1787,7 +1822,9 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
+@@ -1787,7 +1825,9 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
                          // TODO: find reasonable value for fishing hole search
                          fishingHole = LookupFishingHoleAround(20.0f + CONTACT_DISTANCE);
  
@@ -9485,7 +9615,7 @@ index 043cad6ef..80c84cf49 100644
  
                      // fish catch or fail and junk allowed (after 3.1.0)
                      if (success || sWorld.getConfig(CONFIG_BOOL_SKILL_FAIL_LOOT_FISHING))
-@@ -1961,6 +1998,9 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
+@@ -1961,6 +2001,9 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
  
              if (player->CanUseBattleGroundObject())
              {
@@ -9495,6 +9625,16 @@ index 043cad6ef..80c84cf49 100644
                  // handle spell data if available; this usually marks the player as the flag carrier in a battleground
                  GameObjectInfo const* info = GetGOInfo();
                  if (info && info->flagstand.pickupSpell)
+@@ -2078,6 +2121,9 @@ void GameObject::SetGoState(GOState state)
+ {
+     SetByteValue(GAMEOBJECT_STATE, 0, state);
+     UpdateCollisionState();
++    // Zelda of Warcraft: a dungeon door opened in play is remembered for its instance
++    if (state != GO_STATE_READY && IsInWorld() && GetGoType() == GAMEOBJECT_TYPE_DOOR)
++        ZeldaDoorOpened(this);
+ }
+ 
+ void GameObject::SetDisplayId(uint32 modelId)
 diff --git a/src/game/Entities/ItemHandler.cpp b/src/game/Entities/ItemHandler.cpp
 index bf4469834..7b0f11728 100644
 --- a/src/game/Entities/ItemHandler.cpp
@@ -10537,6 +10677,41 @@ index c5a03c1c3..7c1197b19 100644
  
          bool IsAttackedBy(Unit* attacker) const
          {
+diff --git a/src/game/GameEvents/GameEventMgr.cpp b/src/game/GameEvents/GameEventMgr.cpp
+index c9852c5ba..7d8254af9 100644
+--- a/src/game/GameEvents/GameEventMgr.cpp
++++ b/src/game/GameEvents/GameEventMgr.cpp
+@@ -17,6 +17,7 @@
+  */
+ 
+ #include "GameEvents/GameEventMgr.h"
++#include "Chat/ZeldaCommands.h"
+ #include "World/World.h"
+ #include "Globals/ObjectMgr.h"
+ #include "Entities/ObjectGuid.h"
+@@ -35,6 +36,10 @@ INSTANTIATE_SINGLETON_1(GameEventMgr);
+ 
+ bool GameEventMgr::CheckOneGameEvent(uint16 entry, time_t currenttime) const
+ {
++    // Zelda of Warcraft: the Darkmoon Faire keeps the in-game week
++    int const faire = ZeldaFaireEventState(entry, currenttime, nullptr);
++    if (faire >= 0)
++        return faire == 1;
+     // Get the event information
+     return m_gameEvents[entry].start < currenttime && currenttime < m_gameEvents[entry].end && ((currenttime - m_gameEvents[entry].start) % (m_gameEvents[entry].occurence * MINUTE)) < (m_gameEvents[entry].length * MINUTE);
+ }
+@@ -43,6 +48,11 @@ uint32 GameEventMgr::NextCheck(uint16 entry) const
+ {
+     time_t currenttime = time(nullptr);
+ 
++    // Zelda of Warcraft: the Darkmoon Faire's events look again at the next in-game day
++    uint32 faireCheck = 0;
++    if (ZeldaFaireEventState(entry, currenttime, &faireCheck) >= 0)
++        return faireCheck;
++
+     // outdated event: we return max
+     if (currenttime > m_gameEvents[entry].end)
+         return max_ge_check_delay;
 diff --git a/src/game/Globals/ObjectMgr.cpp b/src/game/Globals/ObjectMgr.cpp
 index a67044614..5084c7488 100644
 --- a/src/game/Globals/ObjectMgr.cpp

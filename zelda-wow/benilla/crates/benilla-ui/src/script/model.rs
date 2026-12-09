@@ -493,6 +493,8 @@ pub(crate) struct Model {
     pub(crate) battlefield_score_requests: u32,
     /// `LeaveBattlefield()` calls.
     pub(crate) battlefield_leave_requests: u32,
+    /// Zelda of Warcraft: `ZeldaPlungeReady()`, pushed each frame: airborne and high enough to plunge.
+    pub(crate) zelda_plunge_ready: bool,
     /// The battleground instance list and its scalars, as pushed.
     pub(crate) battlefield_list: super::battlefield_queue::BattlefieldListView,
     /// The selected instance id (`[0xb6eba0]`), not an index; written by `SetSelectedBattlefield`.
@@ -1226,6 +1228,7 @@ impl Model {
             battlefield_run_time_ms: 0,
             battlefield_score_requests: 0,
             battlefield_leave_requests: 0,
+            zelda_plunge_ready: false,
             battlefield_list: Default::default(),
             battlefield_selected: 0,
             battlefield_slots: Default::default(),

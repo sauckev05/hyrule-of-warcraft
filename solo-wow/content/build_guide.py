@@ -103,8 +103,7 @@ PAGES = [
     "an item in your bags to see what you're wearing in that slot next to it.$B$B"
     "Grey junk and plain white gear are sold for you at vendors. Sold something by mistake? A pawnbroker buys "
     "it back until you log out.$B$B"
-    "You carry up to 10 of each potion, and potions have no cooldown. Mana potions turn into a shield that "
-    "absorbs damage! Right-click one to put it on key 6.$B$B"
+    "You carry up to 10 of each potion, and potions have no cooldown. Right-click one to put it on key 6.$B$B"
     "Right-click a mount to put it on key 7. You can shoot from the saddle, and 5 spurs it on. Swinging your "
     "sword, rolling sideways or backflipping with Shift, raising your shield or throwing the boomerang gets you off - and so does "
     "talking to someone, using or gathering something, or taking a flight path.$B$B"
@@ -173,8 +172,7 @@ PROFESSIONS = [
     "Alchemy turns herbs into potions and elixirs!$B$B"
     "You make healing potions, mana potions, elixirs that raise your stats for a while, and later flasks and "
     "transmutes. Most recipes need herbs and an empty vial - vials are sold by trade supply vendors.$B$B"
-    "Here, a mana potion becomes a shield that absorbs damage. You carry up to 10 of each potion, and "
-    "potions have no cooldown, so drink as many as you need!$B$B"
+    "You carry up to 10 of each potion, and potions have no cooldown, so drink as many as you need!$B$B"
     "Learn Herbalism too, and you'll never run out of herbs.",
 
     # 2: Blacksmithing

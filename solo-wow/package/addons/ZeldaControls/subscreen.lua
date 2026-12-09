@@ -4,6 +4,17 @@
 -- 9 opens the Subscreen, like Ocarina of Time's pause menu: one screen at a time - Quest Log, Talents,
 -- Spellbook & Abilities, Crystal Shards, Main Menu (M still opens the map) - and Left / Right (the arrow keys, or the
 -- arrows on its title bar) turn to the next screen. 9 or Escape closes it.
+-- Neither opens during combat: a short message says so instead.
+
+-- In combat 8 and 9 don't open their menus (the world never pauses for them); they still close one
+-- that is already open.
+local function InCombat()
+	if UnitAffectingCombat and UnitAffectingCombat("player") then
+		UIErrorsFrame:AddMessage("You can't open that during combat.", 1, 0.3, 0.3)
+		return true
+	end
+	return false
+end
 
 -- ------------------------------------------------------------------ inventory
 local function KeyRingOpen()
@@ -17,6 +28,7 @@ function ZeldaControls_Inventory()
 		if KeyRingOpen() and ToggleKeyRing then ToggleKeyRing() end
 		return
 	end
+	if InCombat() then return end
 	if ToggleCharacter then ToggleCharacter("PaperDollFrame") end
 	if OpenAllBags then OpenAllBags(1) end
 	if not KeyRingOpen() and ToggleKeyRing then ToggleKeyRing() end
@@ -138,6 +150,7 @@ function ZeldaControls_Subscreen()
 		CloseSubscreen()
 		return
 	end
+	if InCombat() then return end
 	BindArrows(true)
 	bar:Show()
 	GoTo(1)

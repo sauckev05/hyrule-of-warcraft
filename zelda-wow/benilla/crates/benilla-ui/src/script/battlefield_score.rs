@@ -115,6 +115,11 @@ impl super::UiScript {
         self.model_mut().battlefield_run_time_ms = ms;
     }
 
+    /// Zelda of Warcraft: `ZeldaPlungeReady()`'s answer, pushed each frame.
+    pub fn set_zelda_plunge_ready(&mut self, ready: bool) {
+        self.model_mut().zelda_plunge_ready = ready;
+    }
+
     /// `RequestBattlefieldScoreData()` calls since the last drain.
     pub fn take_battlefield_score_requests(&mut self) -> u32 {
         std::mem::take(&mut self.model_mut().battlefield_score_requests)

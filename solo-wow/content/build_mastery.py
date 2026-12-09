@@ -257,8 +257,9 @@ ITEM_EDITS = {
                 spellcategory_3=0, spellcategorycooldown_3=-1),
 }
 
-# stock spell texts changed in the client (patch-Z only): mana potions are shields now
-DESCRIPTION_EDITS = {sid: 'Shields you, absorbing $s1 damage for 20 sec.'
+# stock spell texts changed in the client (patch-Z only): mana potions restore mana again (they were
+# shields, Zelda.ManaPotionShield, until Dec 2026); the text is set back in case the source still has the old edit
+DESCRIPTION_EDITS = {sid: 'Restores $s1 mana.'
                      for sid in (437, 438, 2023, 11903, 17530, 17531, 21395, 21396)}
 # the warrior talents' new effects (the core: ZeldaCommands.cpp, "talents")
 NAME_EDITS = {sid: 'Bleeding Edge' for sid in BLEEDING_EDGE}
