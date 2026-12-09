@@ -8,17 +8,19 @@ SQL_OUT = os.path.join(os.path.dirname(HERE), 'zelda-sql', '028_valemont_manor.s
 C = json.load(open(os.path.join(HERE, 'coords.json')))
 DOORS = json.load(open(os.path.join(HERE, 'doors.json')))     # world positions of the front doors and the six passage doors
 DOOR_DISPLAY = 443                                             # MonestaryBossDoor: a tall double door with Open/Close animations (the passage doors)
-FRONT_DISPLAY = 2752                                           # BlackRockIronDoor01: square iron double doors for the front entrance
+FRONT_DISPLAY = 7900                                           # ValemontIronDoor (build_front_door.py): BlackRockIronDoor01 in the manor's own iron texture
 DOOR_GUID = 5409010
 ENTRY = 191501; GUID = 9109002
 MENU_MAIN, MENU_A, MENU_B, MENU_LOOK = 64910, 64911, 64912, 64913
 SCRIPT = 919600
 HOME = tuple(C['neli']) + (math.pi / 2,)                        # in her room, facing the door to the hall
-BED = C['bed']; SIDE = C['bedside']
+BED = C['bed']
 HEAD = math.pi                                                   # the canopy bed's headboard points west (-X)
 SLEEP_FACING = HEAD + math.pi / 2                                # as on the test bed: facing = headboard + 90 degrees
-MATTRESS = 0.91 * 0.85                                           # InnBedCanopy mattress top, at the 0.85 it is placed at
-BED_Z = BED[2] + MATTRESS - 0.34                                 # her sleep pose lies 0.34 above her position (BED_H)
+BED_SCALE = 0.6                                                   # a child's canopy bed (interiors.py): InnBedCanopy at 0.6
+MATTRESS = 0.91 * BED_SCALE                                       # its mattress top, 0.546: BED_H of her climb-into-bed animation
+SIDE = (BED[0], BED[1] - (2.2 / 0.85 * BED_SCALE + 0.32), BED[2])  # the middle of its south side, 0.32 out from the mattress (BED_EDGE)
+TURN = (BED[0] + 2.7, BED[1] - 2.4, BED[2])                       # round the foot-end post on the way there and back
 
 def write():
     L = ["""-- Zelda of Warcraft: Valemont Manor test (content/valemont/build_valemont_sql.py).
@@ -68,15 +70,16 @@ def write():
     for i, (look, label) in enumerate(N.OUTFITS):
         opt(MENU_LOOK, i, label, MENU_LOOK, SCRIPT + 40 + i); step(SCRIPT + 40 + i, 0, 23, N.DISPLAY[look], flags=0x08, note='%s look' % look.lower())
     opt(MENU_LOOK, len(N.OUTFITS), 'Back.', MENU_MAIN, 0)
-    # bed: walk to the foot of the canopy bed, climb in (a short hop onto the mattress), lie down; waking reverses it
+    # bed: walk round to the middle of the canopy bed's side, back to it; she climbs in and curls up to sleep; waking reverses it
     step(SCRIPT + 50, 0, 28, 0, note='stand up for bed')
-    step(SCRIPT + 50, 0, 3, x=SIDE[0], y=SIDE[1], z=SIDE[2], o=SLEEP_FACING, note='walk to the foot of the bed')
-    step(SCRIPT + 50, 5000, 3, flags=0x08, x=BED[0], y=BED[1], z=BED_Z, o=SLEEP_FACING, note='climb into the bed')
-    step(SCRIPT + 50, 5600, 28, 3, note='lie down and sleep')
-    step(SCRIPT + 51, 0, 28, 0, note='wake up')
-    step(SCRIPT + 51, 1500, 3, flags=0x08, x=SIDE[0], y=SIDE[1], z=SIDE[2], o=0.0, note='climb out at the foot of the bed')
-    step(SCRIPT + 51, 2200, 3, dataint=1, note='walk back to her spot')
-    step(SCRIPT + 51, 8000, 3, o=HOME[3], note='face the door again')
+    step(SCRIPT + 50, 0, 3, x=TURN[0], y=TURN[1], z=TURN[2], note='walk toward the bed')
+    step(SCRIPT + 50, 4200, 3, x=SIDE[0], y=SIDE[1], z=SIDE[2], o=SLEEP_FACING, note='to the middle of its side')
+    step(SCRIPT + 50, 6000, 3, o=SLEEP_FACING, note='back to the bed')
+    step(SCRIPT + 50, 6400, 28, 3, note='climb into bed and sleep')
+    step(SCRIPT + 51, 0, 28, 0, note='wake up and climb out')
+    step(SCRIPT + 51, 3600, 3, x=TURN[0], y=TURN[1], z=TURN[2], note='round the foot of the bed')
+    step(SCRIPT + 51, 5000, 3, dataint=1, note='walk back to her spot')
+    step(SCRIPT + 51, 10500, 3, o=HOME[3], note='face the door again')
     L.append("INSERT INTO `gossip_menu_option` (`menu_id`,`id`,`option_icon`,`option_text`,`option_broadcast_text`,`option_id`,`npc_option_npcflag`,`action_menu_id`,`action_poi_id`,`action_script_id`,`box_coded`,`box_money`,`box_text`,`box_broadcast_text`,`condition_id`) VALUES\n" + ',\n'.join(opts) + ';')
     L.append("INSERT INTO `dbscripts_on_gossip` (`id`,`delay`,`priority`,`command`,`datalong`,`datalong2`,`datalong3`,`buddy_entry`,`search_radius`,`data_flags`,`dataint`,`dataint2`,`dataint3`,`dataint4`,`datafloat`,`x`,`y`,`z`,`o`,`speed`,`condition_id`,`comments`) VALUES\n" + ',\n'.join(scripts) + ';')
     open(SQL_OUT, 'w', newline='\n').write('\n'.join(L) + '\n'); print('wrote', SQL_OUT)

@@ -11,7 +11,7 @@ DELETE FROM `gameobject_addon` WHERE `guid` BETWEEN 5409010 AND 5409039;
 DELETE FROM `gameobject_template` WHERE `entry` IN (191510, 191511);
 
 INSERT INTO `gameobject_template` (`entry`,`type`,`displayId`,`name`,`faction`,`flags`,`size`,`data0`,`data1`,`data2`) VALUES
-(191510,0,2752,'Valemont Manor Doors',0,0,0.895,0,0,0),
+(191510,0,7900,'Valemont Manor Doors',0,0,0.895,0,0,0),
 (191511,0,443,'Valemont Manor Door',0,0,0.8,0,0,0);
 INSERT INTO `gameobject` (`guid`,`id`,`map`,`spawnMask`,`position_x`,`position_y`,`position_z`,`orientation`,`rotation0`,`rotation1`,`rotation2`,`rotation3`,`spawntimesecsmin`,`spawntimesecsmax`) VALUES
 (5409010,191510,0,1,-9153.106,-1040.596,70.313,0.0000,0,0,0.000000,1.000000,0,0),
@@ -127,10 +127,11 @@ INSERT INTO `dbscripts_on_gossip` (`id`,`delay`,`priority`,`command`,`datalong`,
 (919642,0,0,23,17563,0,0,0,0,8,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - sneak look'),
 (919643,0,0,23,17564,0,0,0,0,8,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - night look'),
 (919650,0,0,28,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - stand up for bed'),
-(919650,0,0,3,0,0,0,0,0,0,0,0,0,0,0,-9134.25,-1125.78,70.06,4.7124,0,0,'Zelda: Neli (manor) - walk to the foot of the bed'),
-(919650,5000,0,3,0,0,0,0,0,8,0,0,0,0,0,-9137.75,-1125.78,70.49,4.7124,0,0,'Zelda: Neli (manor) - climb into the bed'),
-(919650,5600,0,28,3,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - lie down and sleep'),
-(919651,0,0,28,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - wake up'),
-(919651,1500,0,3,0,0,0,0,0,8,0,0,0,0,0,-9134.25,-1125.78,70.06,0.0000,0,0,'Zelda: Neli (manor) - climb out at the foot of the bed'),
-(919651,2200,0,3,0,0,0,0,0,0,1,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - walk back to her spot'),
-(919651,8000,0,3,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,1.5708,0,0,'Zelda: Neli (manor) - face the door again');
+(919650,0,0,3,0,0,0,0,0,0,0,0,0,0,0,-9135.75,-1128.18,70.06,0.0000,0,0,'Zelda: Neli (manor) - walk toward the bed'),
+(919650,4200,0,3,0,0,0,0,0,0,0,0,0,0,0,-9138.45,-1127.65,70.06,4.7124,0,0,'Zelda: Neli (manor) - to the middle of its side'),
+(919650,6000,0,3,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,4.7124,0,0,'Zelda: Neli (manor) - back to the bed'),
+(919650,6400,0,28,3,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - climb into bed and sleep'),
+(919651,0,0,28,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - wake up and climb out'),
+(919651,3600,0,3,0,0,0,0,0,0,0,0,0,0,0,-9135.75,-1128.18,70.06,0.0000,0,0,'Zelda: Neli (manor) - round the foot of the bed'),
+(919651,5000,0,3,0,0,0,0,0,0,1,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - walk back to her spot'),
+(919651,10500,0,3,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,1.5708,0,0,'Zelda: Neli (manor) - face the door again');

@@ -41,15 +41,15 @@ for tag, stem, did, name, desc, col, metal in OPTS:
     C = A['C']; u = C[np.unique(F)]; lo, hi = u.min(0), u.max(0); W, H = hi[1] - lo[1], hi[2] - lo[2]
     s = min(OW / W, OH / H); Wd, Hd = W * s, H * s
     yaw = math.pi if A['O'][np.unique(F)].min(0)[0] < lo[0] - 1 else 0.0          # swing into the hall, whichever way the model opens
-    png = None
-    if col is None:
+    png = os.environ.get('DOORPNG') or None
+    if col is None and not png:
         t = [x for x in T if x]; png = t[0] if t else None
         if png is None:
             for nm in ('MM_STRMWND_DOORS_01.BLP',):
                 p = TEXDIR + 'DUNGEONS/TEXTURES/DOOR/' + nm
                 if os.path.exists(p):
                     from PIL import Image; png = '/tmp/wmo/anim/sw_door.png'; Image.open(p).convert('RGBA').save(png)
-    dm = door_mat(stem, col or (0.3, 0.2, 0.1), metal, png)
+    dm = door_mat(stem, col or (0.3, 0.2, 0.1), 0.0 if png else metal, png)
     for jx in (() if os.environ.get('NOJAMB') else (-1, 1)):                                    # jambs in the leftover width
         g = (OW - Wd) / 2
         if g > 0.02: box((XC + 0.1, jx * (Wd / 2 + g / 2), PL + 5.1), (1.0, g / 2, 5.1), JM)

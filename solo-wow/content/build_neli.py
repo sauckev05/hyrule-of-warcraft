@@ -11,7 +11,7 @@
     build_neli.py                                   writes zelda-sql/027_neli_test.sql
     build_neli.py <patch-Z in> <server dbc dir> <neli model dir> <out dir>     writes patch-N.MPQ, patch-Z.MPQ, server-*.dbc
 """
-import os
+import math, os
 import struct
 import sys
 
@@ -31,7 +31,7 @@ GUID = 9109001
 BED_ENTRY = 191500
 BED_GUID = 5409001
 BED_DISPLAY = 3471            # DuskwoodBed: mattress top 0.85 at size 1
-BED_SIZE = 0.4                # so 0.34 yd, the height her sleep animation lies at (BED_H in the exporter)
+BED_SIZE = 0.642              # so 0.546 yd: the mattress her climb-into-bed animation sits on (BED_H in the exporter, as the manor's canopy bed)
 MENU_MAIN, MENU_A, MENU_B, MENU_LOOK = 64900, 64901, 64902, 64903
 TEXT = {MENU_MAIN: 909500, MENU_A: 909501, MENU_B: 909502, MENU_LOOK: 909503}
 SCRIPT = 919500
@@ -39,7 +39,9 @@ SCRIPT = 919500
 # the Stormwind Keep garden (Tyrion and his guards stand at z 123.8)
 HOME = (-8402.0, 458.0, 123.76, 3.8)
 BED = (-8405.0, 470.0, 123.76)
-SLEEP_FACING = 1.5708          # her head toward the bed's headboard (the bed's +x, orientation 0)
+BED_O = math.pi                 # the bed turned round: its headboard (+x) to the west
+SLEEP_FACING = 3 * math.pi / 2  # she stands at its south side with her back to it, climbs in and lies with her head to the west
+BED_SIDE = (BED[0] + 0.11 * BED_SIZE, BED[1] - (1.48 * BED_SIZE + 0.32), BED[2])   # the middle of the bed's south side, 0.32 out (BED_EDGE)
 
 # (emote id, label): Emotes.dbc's animation for each emote is the sequence holding that move
 ANIMS_A = [(1, 'Talk'), (2, 'Bow your head'), (3, 'Wave'), (4, 'Curtsy'), (11, 'Laugh'), (21, 'Clap'),
@@ -114,18 +116,19 @@ def write_sql():
     opt(MENU_LOOK, len(OUTFITS), 'Back.', MENU_MAIN, 0)
     bx, by, bz = BED
     step(SCRIPT + 50, 0, 28, 0, note='stand up for bed')
-    step(SCRIPT + 50, 0, 3, x=bx, y=by, z=bz, o=SLEEP_FACING, note='walk to the bed')
-    step(SCRIPT + 50, 7000, 3, o=SLEEP_FACING, note='face along the bed')
-    step(SCRIPT + 50, 7500, 28, 3, note='lie down and sleep')
-    step(SCRIPT + 51, 0, 28, 0, note='wake up')
-    step(SCRIPT + 51, 1500, 3, dataint=1, note='walk back to her spot')
-    step(SCRIPT + 51, 8000, 3, o=HOME[3], note='face the garden again')
+    sx, sy, sz = BED_SIDE
+    step(SCRIPT + 50, 0, 3, x=sx, y=sy, z=sz, o=SLEEP_FACING, note='walk to the side of the bed')
+    step(SCRIPT + 50, 5500, 3, o=SLEEP_FACING, note='back to the bed')
+    step(SCRIPT + 50, 6000, 28, 3, note='climb into bed and sleep')
+    step(SCRIPT + 51, 0, 28, 0, note='wake up and climb out')
+    step(SCRIPT + 51, 3600, 3, dataint=1, note='walk back to her spot')
+    step(SCRIPT + 51, 9000, 3, o=HOME[3], note='face the garden again')
     L.append("INSERT INTO `gossip_menu_option` (`menu_id`,`id`,`option_icon`,`option_text`,`option_broadcast_text`,`option_id`,`npc_option_npcflag`,`action_menu_id`,`action_poi_id`,`action_script_id`,`box_coded`,`box_money`,`box_text`,`box_broadcast_text`,`condition_id`) VALUES\n" +
              ',\n'.join(opts) + ';')
     L.append("INSERT INTO `dbscripts_on_gossip` (`id`,`delay`,`priority`,`command`,`datalong`,`datalong2`,`datalong3`,`buddy_entry`,`search_radius`,`data_flags`,`dataint`,`dataint2`,`dataint3`,`dataint4`,`datafloat`,`x`,`y`,`z`,`o`,`speed`,`condition_id`,`comments`) VALUES\n" +
              ',\n'.join(scripts) + ';')
     L.append("INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `faction`, `flags`, `size`) VALUES (%d, 5, %d, 'Neli''s Test Bed', 0, 0, %.2f);" % (BED_ENTRY, BED_DISPLAY, BED_SIZE))
-    L.append("INSERT INTO `gameobject` (`guid`, `id`, `map`, `spawnMask`, `position_x`, `position_y`, `position_z`, `orientation`, `rotation0`, `rotation1`, `rotation2`, `rotation3`, `spawntimesecsmin`, `spawntimesecsmax`) VALUES (%d, %d, 0, 1, %.2f, %.2f, %.2f, 0, 0, 0, 0, 1, 25, 25);" % ((BED_GUID, BED_ENTRY) + BED))
+    L.append("INSERT INTO `gameobject` (`guid`, `id`, `map`, `spawnMask`, `position_x`, `position_y`, `position_z`, `orientation`, `rotation0`, `rotation1`, `rotation2`, `rotation3`, `spawntimesecsmin`, `spawntimesecsmax`) VALUES (%d, %d, 0, 1, %.2f, %.2f, %.2f, %.4f, 0, 0, %.6f, %.6f, 25, 25);" % ((BED_GUID, BED_ENTRY) + BED + (BED_O, math.sin(BED_O / 2), math.cos(BED_O / 2))))
     with open(SQL_OUT, 'w', newline='\n') as fh:
         fh.write('\n'.join(L) + '\n')
     print('wrote', SQL_OUT)

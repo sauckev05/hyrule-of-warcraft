@@ -119,11 +119,11 @@ INSERT INTO `dbscripts_on_gossip` (`id`,`delay`,`priority`,`command`,`datalong`,
 (919542,0,0,23,17563,0,0,0,0,8,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli - sneak look'),
 (919543,0,0,23,17564,0,0,0,0,8,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli - night look'),
 (919550,0,0,28,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli - stand up for bed'),
-(919550,0,0,3,0,0,0,0,0,0,0,0,0,0,0,-8405.00,470.00,123.76,1.5708,0,0,'Zelda: Neli - walk to the bed'),
-(919550,7000,0,3,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,1.5708,0,0,'Zelda: Neli - face along the bed'),
-(919550,7500,0,28,3,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli - lie down and sleep'),
-(919551,0,0,28,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli - wake up'),
-(919551,1500,0,3,0,0,0,0,0,0,1,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli - walk back to her spot'),
-(919551,8000,0,3,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,3.8000,0,0,'Zelda: Neli - face the garden again');
-INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `faction`, `flags`, `size`) VALUES (191500, 5, 3471, 'Neli''s Test Bed', 0, 0, 0.40);
-INSERT INTO `gameobject` (`guid`, `id`, `map`, `spawnMask`, `position_x`, `position_y`, `position_z`, `orientation`, `rotation0`, `rotation1`, `rotation2`, `rotation3`, `spawntimesecsmin`, `spawntimesecsmax`) VALUES (5409001, 191500, 0, 1, -8405.00, 470.00, 123.76, 0, 0, 0, 0, 1, 25, 25);
+(919550,0,0,3,0,0,0,0,0,0,0,0,0,0,0,-8404.93,468.73,123.76,4.7124,0,0,'Zelda: Neli - walk to the side of the bed'),
+(919550,5500,0,3,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,4.7124,0,0,'Zelda: Neli - back to the bed'),
+(919550,6000,0,28,3,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli - climb into bed and sleep'),
+(919551,0,0,28,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli - wake up and climb out'),
+(919551,3600,0,3,0,0,0,0,0,0,1,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli - walk back to her spot'),
+(919551,9000,0,3,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,3.8000,0,0,'Zelda: Neli - face the garden again');
+INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `faction`, `flags`, `size`) VALUES (191500, 5, 3471, 'Neli''s Test Bed', 0, 0, 0.64);
+INSERT INTO `gameobject` (`guid`, `id`, `map`, `spawnMask`, `position_x`, `position_y`, `position_z`, `orientation`, `rotation0`, `rotation1`, `rotation2`, `rotation3`, `spawntimesecsmin`, `spawntimesecsmax`) VALUES (5409001, 191500, 0, 1, -8405.00, 470.00, 123.76, 3.1416, 0, 0, 1.000000, 0.000000, 25, 25);

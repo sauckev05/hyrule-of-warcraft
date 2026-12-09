@@ -231,7 +231,7 @@ elif BLD=='GHA':   # Neli's wing
     rug(-14.0,27.0,L0,'Scholme_PurpleRug',0.7,0); put('ShadowfangChair01',-10.5,24.0,L0,0.8,W,{'*':(0.88,0.82,0.92)})
     chandelier(-14.0,27.5,L0,0.34,1600); fill(-14,27.5,L0,7,2200)
     # --- Neli's bedroom (upper) ---
-    put('InnBedCanopy',-24.0,26.8,L1,0.85,S_,C_NELIBED)
+    put('InnBedCanopy',-24.0,27.5,L1,0.6,S_,C_NELIBED)                 # a child's canopy bed, its head still to the wall
     for xx in (-28.2,-19.8): candelabra(xx,28.6,L1,0.85)
     rug(-24.0,19.0,L1,'Scholme_PurpleRug',1.0,0)
     for yy in (23.0,26.4): put('DuskwoodWardrobe01',-15.0,yy,L1,1.0,W,{'*':(0.92,0.88,0.95)})
