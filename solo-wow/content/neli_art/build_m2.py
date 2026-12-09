@@ -7,7 +7,8 @@ import numpy as np
 from PIL import Image
 FPS = float(os.environ.get('M2FPS', '15'))
 BED_H = float(os.environ.get('BED_H', '0.546'))         # her mattress top above the ground she stands on (yards)
-exec(open('/home/claude/neli/bed_climb.py').read())     # CLIMB: into bed from its side; BED_X: how far behind her she lies
+exec(open('/home/claude/neli/bed_climb.py').read())
+exec(open('/home/claude/neli/neli_skin.py').read())       # reskin(): her mother's skin tone and grain on her face and dress pages     # CLIMB: into bed from its side; BED_X: how far behind her she lies
 EXP = '/home/claude/neli/export'; GAME = EXP + '/game'; os.makedirs(GAME + '/Creature/Neli', exist_ok=True)
 CAP = LOOK.capitalize(); MPQDIR = 'Creature\\Neli\\'
 T0 = time.time()
@@ -280,7 +281,9 @@ _pk = [round(255 * ((c * 12.92) if c <= 0.0031308 else (1.055 * c ** (1 / 2.4) -
 _ramp = Image.new('RGBA', (64, 8)); _ramp.putdata([(*_pk, int(round(255 * x / 63))) for y in range(8) for x in range(64)]); _ramp.save(EXP + '/props/blush.png')
 for pg, path, al in PAGES:
     nm = 'Neli%s.blp' % pg if pg in ('Props', 'Blush', 'Brow') else 'Neli%s_%s.blp' % (CAP, pg)
-    open(GAME + '/Creature/Neli/' + nm, 'wb').write(blp_dxt(Image.open(path), al)); TEXNAMES.append(MPQDIR + nm)
+    img_ = reskin(Image.open(path)) if pg in ('Face', 'Dress') and os.environ.get('MOMSKIN', '1') == '1' else Image.open(path)   # her mother's skin (neli_skin.py)
+    open(GAME + '/Creature/Neli/' + nm, 'wb').write(blp_dxt(img_, al)); TEXNAMES.append(MPQDIR + nm)
+    if pg in ('Face', 'Dress'): img_.save('/tmp/neli_tex/' + nm.replace('.blp', '.png'))
 
 # ---------------- tracks ----------------
 class Buf:
