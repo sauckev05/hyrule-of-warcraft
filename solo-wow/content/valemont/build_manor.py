@@ -162,7 +162,14 @@ def room(p,q,width=12,height=10):
 DOORW=mat('doorwood',(0.20,0.11,0.13)); IRON=mat('iron',(0.05,0.05,0.06)); GOLD=mat('gold',(0.85,0.65,0.25))
 FX0=-CQ-0.95
 DOORS=[]
-DOORS.append(dict(model='MonestaryBossDoor',x=-CQ-0.5,y=0.0,z=PLATEAU+0.35,yaw=0.0,scale=0.95,entry=191510,name='Valemont Manor Doors'))
+DOORS.append(dict(model='BlackRockIronDoor01',x=-CQ-0.5,y=0.0,z=PLATEAU+0.35,yaw=0.0,scale=0.895,entry=191510,name='Valemont Manor Doors'))
+# the square iron doors fill the doorway's height (9.85 yd); carved stone jambs with a dark casing close the rest of its 11 yd width
+FDW=9.45*0.895/2; JST=mat('fstone',(0.30,0.27,0.33))
+for sy in (-1,1):
+    box((-CQ-0.3,sy*(FDW+DOOR)/2,PLATEAU+5.1),(1.1,(DOOR-FDW)/2,5.1),JST)                 # the jamb, the wall's full depth and a little proud
+    box((-CQ-1.45,sy*(FDW+0.14),PLATEAU+5.15),(0.08,0.14,5.05),FRAME)                     # casing on the door edge
+    box((-CQ-1.45,sy*(DOOR-0.14),PLATEAU+5.15),(0.08,0.14,5.05),FRAME)                    # casing on the outer edge
+    box((-CQ-1.5,sy*(FDW+DOOR)/2,PLATEAU+0.35),(0.18,(DOOR-FDW)/2+0.1,0.35),JST)          # plinth
 box((FX0-0.05,0,PLATEAU+10.6),(0.3,DOOR+0.3,0.4),FRAME)                                 # lintel trim over the doors
 vs=[(FX0-0.2,-DOOR,PLATEAU+11.0),(FX0-0.2,DOOR,PLATEAU+11.0),(FX0-0.2,0,PLATEAU+13.6)]   # pointed head over the doors
 me_=bpy.data.meshes.new('doorhead'); me_.from_pydata(vs,[],[(0,1,2)]); me_.materials.append(WIN); scn.collection.objects.link(bpy.data.objects.new('doorhead',me_))
@@ -265,8 +272,8 @@ PB=passage((CQ,0),(1,0),door_B,-outB,inset=float(os.environ.get("INSET_B","7.0")
 PA=passage((0,-CQ),(0,-1),np.array([10.75,-66.0,0.0]),np.array([0.0,-1.0]),inset=1.5)   # straight down onto the wing's front corners (x 5.75 and 15.75)
 PT=passage((0,CQ),(0,1),door_T,-dT*-1,inset=float(os.environ.get("INSET_T","5.0")))
 carve(GHB,*PB); carve(GHA,*PA); carve(TOW,*PT)
-_DB=np.load('/tmp/wmo/props/MonestaryBossDoor.npz'); _du=_DB['V'][np.unique(_DB['F'])]; DOOR_LO,DOOR_HI=_du.min(0),_du.max(0)
-_f=DOORS[0]; _f['yaw']=math.pi; _o=Matrix.Translation((_f['x'],_f['y'],_f['z']))@Matrix.Rotation(math.pi,4,'Z')@Matrix.Diagonal((_f['scale'],)*3+(1,))@Vector((-(DOOR_LO[0]+DOOR_HI[0])/2,-(DOOR_LO[1]+DOOR_HI[1])/2,-DOOR_LO[2]))
+_DB=np.load('/tmp/wmo/props/door_BLACKROCKIRONDOOR01.npz'); _du=_DB['V'][np.unique(_DB['F'])]; DOOR_LO,DOOR_HI=_du.min(0),_du.max(0)
+_f=DOORS[0]; _f['yaw']=0.0; _o=Matrix.Translation((_f['x'],_f['y'],_f['z']))@Matrix.Rotation(0.0,4,'Z')@Matrix.Diagonal((_f['scale'],)*3+(1,))@Vector((-(DOOR_LO[0]+DOOR_HI[0])/2,-(DOOR_LO[1]+DOOR_HI[1])/2,-DOOR_LO[2]))
 _f['x'],_f['y'],_f['z']=_o.x,_o.y,_o.z                        # the front door centred in its doorway
 def door_frame(P,width,height,q,label):
     """a wall across the passage at the point of P nearest q, with a doorway the passage door fills"""

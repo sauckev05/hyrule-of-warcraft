@@ -90,7 +90,8 @@ for d in M['doodads']:
     o.matrix_world = Matrix.Translation(d['pos']) @ Matrix.Rotation(d['yaw'], 4, 'Z') @ Matrix.Diagonal((d['scale'],) * 3 + (1,))
 DZ = np.load('/tmp/wmo/props/MonestaryBossDoor.npz'); dmat = bpy.data.materials.new('door'); dmat.use_nodes = True; dmat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.2, 0.08, 0.05, 1)
 for d in M.get('doors', []):
-    me = bpy.data.meshes.new('door'); me.from_pydata(DZ['V'].tolist(), [], DZ['F'].tolist()); me.materials.append(dmat)
+    Z_ = np.load('/tmp/wmo/props/door_%s.npz' % d['model'].upper()) if d['model'] != 'MonestaryBossDoor' else DZ
+    me = bpy.data.meshes.new('door'); me.from_pydata(Z_['V'].tolist(), [], Z_['F'].tolist()); me.materials.append(dmat)
     o = bpy.data.objects.new('door', me); scn.collection.objects.link(o); o.matrix_world = Matrix.Translation((d['x'], d['y'], d['z'])) @ Matrix.Rotation(d['yaw'], 4, 'Z') @ Matrix.Diagonal((d['scale'],) * 3 + (1,))
 # ---------------- shots ----------------
 try: ft = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 26)
@@ -109,7 +110,7 @@ inside = [('Entrance hall', (-CQ + 3, 0.01, F0 + 2.4), (CQ, 0, F0 + 6.5), 78), (
 outside = [('From the gate (game files, real textures)', (-150, -60, PL + 40), (0, 0, PL), 60), ('Aerial, from the north-east', (190, 150, PL + 160), (0, 0, PL), 55)]
 if os.environ.get('SHOTS') == 'doors':
     for s in [('Front entrance: the manor doors', (-CQ - 22, -6, PL + 5), (-CQ, 0, PL + 5), 55), ('Inside the hall: the doors to the passages (main house, Neli\'s wing)', (-8, 10, F0 + 3), (CQ, -8, F0 + 4), 80),
-              ("In the passage to Neli's wing: runner, checker floor, the wing's door", (8.5, -38, PL + 2.6), (10.7, -66, PL + 3.5), 70), ('In the passage to the main house, looking back at the hall door', (52, 9, PL + 2.6), (CQ, 0, PL + 3.5), 70)]: shot(*s)
+              ("Passage to Neli's wing: the runner back toward the hall door", (10.6, -60.5, PL + 2.6), (3.0, -28, PL + 3.2), 70), ("Passage to Neli's wing: the wing's door", (10.4, -50, PL + 2.6), (10.7, -70, PL + 3.6), 72), ('Passage to the main house, looking back at the hall door', (52, 9, PL + 2.6), (CQ, 0, PL + 3.5), 70), ('Passage to the tower: the tower door', (0.3, 31.5, PL + 2.6), (0, 50, PL + 3.6), 72)]: shot(*s)
 elif os.environ.get('SHOTS') == 'junctionA':
     L3 = bpy.data.lights.new('in3', 'POINT'); L3.energy = 3000; lo3 = bpy.data.objects.new('in3', L3); lo3.location = (10.75, -58, PL + 6); scn.collection.objects.link(lo3)
     for s in [("Passage to Neli's wing, looking into the wing", (10.4, -56.5, PL + 2.4), (10.75, -80, PL + 2.0), 74), ("The join from outside (passage roof meets the wing)", (38, -42, PL + 22), (10.75, -66, PL + 4), 55)]: shot(*s)

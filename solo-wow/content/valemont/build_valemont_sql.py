@@ -7,7 +7,8 @@ import build_neli as N
 SQL_OUT = os.path.join(os.path.dirname(HERE), 'zelda-sql', '028_valemont_manor.sql')
 C = json.load(open(os.path.join(HERE, 'coords.json')))
 DOORS = json.load(open(os.path.join(HERE, 'doors.json')))     # world positions of the front doors and the six passage doors
-DOOR_DISPLAY = 443                                             # MonestaryBossDoor: a tall double door with Open/Close animations
+DOOR_DISPLAY = 443                                             # MonestaryBossDoor: a tall double door with Open/Close animations (the passage doors)
+FRONT_DISPLAY = 2752                                           # BlackRockIronDoor01: square iron double doors for the front entrance
 DOOR_GUID = 5409010
 ENTRY = 191501; GUID = 9109002
 MENU_MAIN, MENU_A, MENU_B, MENU_LOOK = 64910, 64911, 64912, 64913
@@ -34,7 +35,7 @@ def write():
     L.append('')
     # the doors: type 0, no lock, no auto-close (the core opens and closes 191510-191539 by hand, solocraft.patch)
     L.append("INSERT INTO `gameobject_template` (`entry`,`type`,`displayId`,`name`,`faction`,`flags`,`size`,`data0`,`data1`,`data2`) VALUES\n"
-             "(191510,0,%d,'Valemont Manor Doors',0,0,0.95,0,0,0),\n(191511,0,%d,'Valemont Manor Door',0,0,0.8,0,0,0);" % (DOOR_DISPLAY, DOOR_DISPLAY))
+             "(191510,0,%d,'Valemont Manor Doors',0,0,0.895,0,0,0),\n(191511,0,%d,'Valemont Manor Door',0,0,0.8,0,0,0);" % (FRONT_DISPLAY, DOOR_DISPLAY))
     rows = []; addon = []
     for i, d in enumerate(DOORS):
         g = DOOR_GUID + i; yaw = d['yaw'] % (2 * math.pi)
