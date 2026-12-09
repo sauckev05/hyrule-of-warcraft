@@ -769,3 +769,5 @@ installed on the PC with models in `E:\.ollama` (unused).
   overlay pieces' normals from the face's own vertex normals.
 - Installed: patch-N 28996673 (= .skin-middle), .skin-old ed100350, .skin-mother fe937466; backup
   patch-N.MPQ.before-distfix 3d75885c. Untested live.
+- Full backup on the PC: E:\wow\New folder\Claude outputs\backup\2026-12-09\ (repo bundle with all history, Neli scripts,
+  Neli's four outfits as .blend scenes, the built patch-N in three skins; README.txt). New backups go in a dated folder there.
