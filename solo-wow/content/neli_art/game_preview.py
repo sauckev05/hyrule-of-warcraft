@@ -106,7 +106,7 @@ def place(si, t):
         except Exception: pass
         A = subs[k]['A'].get(si)
         al = 1.0 if A is None else A[int(round(t / max(1e-6, seqs[si]['dur']) * 20))]
-        o.hide_render = al <= 0.0; m.node_tree.nodes['alpha'].inputs[1].default_value = min(1.0, al)
+        o.hide_render = al <= 0.0 or str(k) in os.environ.get('GP_HIDE', '').split(','); m.node_tree.nodes['alpha'].inputs[1].default_value = min(1.0, al)
 scn = bpy.context.scene; scn.render.engine = 'CYCLES'; scn.cycles.samples = int(os.environ.get('GP_SAMPLES', '8')); scn.cycles.device = 'CPU'
 RX, RY = int(os.environ.get('GP_RX', '360')), int(os.environ.get('GP_RY', '420')); scn.render.resolution_x, scn.render.resolution_y = RX, RY; scn.render.film_transparent = False
 w = bpy.data.worlds.new('w'); scn.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0.55, 0.6, 0.65, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.9
