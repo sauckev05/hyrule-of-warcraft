@@ -696,3 +696,11 @@ installed on the PC with models in `E:\.ollama` (unused).
   SKINMIX 0.5 - patch-N 08d2fd81. Saved beside it in Data\ (not loaded): patch-N.MPQ.skin-old a99b81c7 (her old pale
   skin, = the previous install), .skin-middle 08d2fd81, .skin-mother 2a38a8d8 (SKINMIX 1.0). To switch, copy one over
   patch-N.MPQ with the game closed.
+
+## Leaving a battleground any time (installed 2026-12-08)
+- Benilla's LeaveBattlefield() only sent CMSG_LEAVE_BATTLEFIELD after the match had a winner (the 1.12 "ended" gate),
+  so ZeldaHUD/bgleave.lua's "Leave Battleground" button did nothing mid-match. Now every call sends it while a
+  battleground is active (a written Deviates comment in benilla-ui script/battlefield_score.rs). The server
+  (BattleGroundHandler.cpp, solocraft.patch) no longer refuses the leave in combat; deserter rules unchanged.
+- Installed: ZeldaWoW\benilla.exe 49dff8a5 (backup benilla.before-bgleave2.exe 04e41f1a), server\mangosd.exe
+  8161dec3 (backup mangosd.before-bgleave.exe faf19f1e). Untested live.
