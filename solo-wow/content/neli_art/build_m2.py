@@ -50,13 +50,11 @@ def xbone_n(name, parent_new, pivot):
     BONES.append(dict(old=None, name=name, parent=parent_new, pivot=Vector(pivot))); return len(BONES) - 1
 _EW = {nm: RW(IRIS_OBJ[nm]) @ EYE_C[nm] for nm in ('eye_l', 'eye_r') if IRIS_OBJ[nm] is not None}
 HEADC = sum(_EW.values(), Vector()) / max(1, len(_EW)) - Vector((0.05, 0.0, 0.0))     # inside her head, behind the eyes
-XB['vis_lids'] = xbone('vis_lids', NEW['blink'], HEADC); XB['vis_half'] = xbone('vis_half', HEAD, HEADC); XB['vis_low'] = xbone('vis_low', HEAD, HEADC)
+XB['vis_rim'] = xbone('vis_rim', HEAD, HEADC); XB['vis_lids'] = xbone('vis_lids', NEW['blink'], HEADC); XB['vis_half'] = xbone('vis_half', HEAD, HEADC); XB['vis_low'] = xbone('vis_low', HEAD, HEADC)
 XB['vis_coins'] = xbone('vis_coins', HAND_R, KIDB[HAND_R]['pivot']); XB['vis_candy'] = xbone('vis_candy', HAND_R, KIDB[HAND_R]['pivot'])
 XB['vis_chair'] = xbone_n('vis_chair', XB['props'], (0.0, 0.0, 0.0)); XB['vis_wall'] = xbone_n('vis_wall', XB['props'], (0.0, 0.0, 0.0))
-VISB = {XB[k] for k in ('vis_lids', 'vis_half', 'vis_low', 'vis_coins', 'vis_candy', 'vis_chair', 'vis_wall', 'plush')}
+VISB = {XB[k] for k in ('vis_rim', 'iris_l', 'iris_r', 'vis_lids', 'vis_half', 'vis_low', 'vis_coins', 'vis_candy', 'vis_chair', 'vis_wall', 'plush')}
 BILLB = set()
-if LANT is not None:                                    # the lantern's glow card: on its own bone, a spherical billboard (flag 0x8)
-    LANT_C = Vector(REST_V[np.where(vmat == LANT + 3)[0]].mean(0)); XB['lant_glow'] = xbone('lant_glow', NEW['lantern'], LANT_C); BILLB = {XB['lant_glow']}
 NBO = len(BONES); assert NBO <= 255
 print('BONES', NBO, 'of which rig', NB)
 
@@ -77,6 +75,7 @@ _IRIS_MEMO = {}
 IRIS_STAND = []
 IRIS_LAST = {}
 LID_LIFT = 0.00048                                   # how far the lid pieces sit off the skin (neli_rig lid_piece)
+RIM_LIFT = eyes_move.RIM_LIFT                        # and the lash rim
 def iris_fit(nm, dy, dz, sc):
     key = (nm, round(dy, 5), round(dz, 5), round(sc, 3))
     if key in _IRIS_MEMO: IRIS_LAST[nm] = _IRIS_MEMO[key][1]; return _IRIS_MEMO[key][0]
@@ -95,13 +94,31 @@ def iris_fit(nm, dy, dz, sc):
     A = M @ Matrix.Translation(c) @ Matrix.Diagonal((1, sc, sc, 1)) @ Matrix.Translation(-c)
     _IRIS_MEMO[key] = (A, stand); IRIS_LAST[nm] = stand; return A
 
+# the brows in the game are rigid too: fitted to where the preview lays them on the forehead (each point on the skin, lifted),
+# then lifted so no part sinks into the skin as they rise, tilt and draw in (they broke up and looked distorted)
+_BROW_MEMO = {}
+def brow_fit(nm, rz, tilt, inw):
+    key = (nm, round(rz, 6), round(tilt, 3), round(inw, 6))
+    if key in _BROW_MEMO: return _BROW_MEMO[key]
+    sd = 1 if nm == 'brow_l' else -1; R0 = BROW_REST[nm][::2]; cy, cz = sd * 0.0318, 1.0680; ph = math.radians(-tilt if sd > 0 else tilt)
+    dy0, dz0 = R0[:, 1] - cy, R0[:, 2] - cz
+    y = cy + dy0 * math.cos(ph) - dz0 * math.sin(ph) - sd * inw; z = cz + dy0 * math.sin(ph) + dz0 * math.cos(ph) + rz
+    X = np.c_[[ray_x(y[i], z[i], R0[i, 0]) + BROW_LIFT for i in range(len(R0))], y, z]
+    a0 = R0.mean(0); b0 = X.mean(0); H = (R0 - a0).T @ (X - b0); U, _, Vt = np.linalg.svd(H)
+    D = np.diag([1, 1, np.sign(np.linalg.det(Vt.T @ U.T))]); Rm = Vt.T @ D @ U.T; tv = b0 - Rm @ a0
+    got = R0 @ Rm.T + tv; lift = max(0.0, float((X[:, 0] - got[:, 0]).max()))
+    A = Matrix(((*Rm[0], tv[0] + lift), (*Rm[1], tv[1]), (*Rm[2], tv[2]), (0, 0, 0, 1)))
+    _BROW_MEMO[key] = A; return A
+
 # ---------------- the sequences ----------------
 # (anim id, clip, loops, move speed, blend ms). The custom moves ride stock emote ids, so the server's and the
 # client's own Emotes.dbc already play them: no DBC edits.
+# candy rides 199 (EatNoSheathe, emote 92): the game always plays EmoteEat (61) as a masked upper-body overlay over the
+# stand, so its closed eyes never showed (Benilla creature_anim/select.rs route_oneshot, as the 1.12 client)
 SEQS = [(0, clips.IDLE, True, 0.0, 300), (4, clips.WALK_C, True, 2.0, 250), (5, clips.RUN_C, True, 3.5, 250),
         (60, clips.TALK, False, 0, 250), (66, clips.BOW, False, 0, 250), (67, clips.WAVE, False, 0, 250),
         (68, clips.CURTSY, False, 0, 250), (64, clips.GASP, False, 0, 200), (65, clips.POUT, False, 0, 250),
-        (61, clips.CANDY_C, False, 0, 250), (70, clips.LAUGH, False, 0, 250), (73, clips.STOMP, False, 0, 200),
+        (199, clips.CANDY_C, False, 0, 250), (70, clips.LAUGH, False, 0, 250), (73, clips.STOMP, False, 0, 200),
         (74, clips.FLINCH, False, 0, 150), (75, clips.KNEEL, False, 0, 250), (76, clips.CLUTCH, False, 0, 250),
         (77, clips.CRY, False, 0, 250), (78, clips.PEEK, False, 0, 250), (79, clips.PRAY, False, 0, 300),
         (80, clips.CLAP, False, 0, 200), (81, clips.SIT_GROUND, False, 0, 300), (82, PLAY, False, 0, 300),
@@ -139,10 +156,8 @@ def sample(clip, t):
         R_ = RW(IRIS_OBJ[nm]); tt, q, s = decompose(R_ @ A @ R_.inverted(), BONES[bi]['pivot'])
         T[bi] = tt[:]; Q[bi] = (q.x, q.y, q.z, q.w); S[bi] = s[:]
     for nm, o in BROW.items():                          # the brows lift, tilt and draw in
-        sd = 1 if nm == 'brow_l' else -1; rz, tilt, inw = _CAP['brow'][nm]; c = BROW_C[nm]
-        ph = math.radians(-tilt if sd > 0 else tilt)
-        dx = ray_x(c.y - sd * inw, c.z + rz, c.x) - ray_x(c.y, c.z, c.x)
-        A = Matrix.Translation((dx, -sd * inw, rz)) @ Matrix.Translation(c) @ Matrix.Rotation(ph, 4, 'X') @ Matrix.Translation(-c)
+        rz, tilt, inw = _CAP['brow'][nm]
+        A = brow_fit(nm, rz, tilt, inw)
         R_ = RW(o); tt, q, s = decompose(R_ @ A @ R_.inverted(), BONES[XB[nm]]['pivot'])
         T[XB[nm]] = tt[:]; Q[XB[nm]] = (q.x, q.y, q.z, q.w); S[XB[nm]] = s[:]
     PW = plush_world(clip, t, G)
@@ -153,12 +168,18 @@ def sample(clip, t):
     ch = st['props'].get('chair')
     if ch: T[XB['props']] = (ch[0], 0.0, ch[1] - 0.32)
     b_, lo_, pr_ = st['blink'], st['low'], st['props']
-    shown = {'vis_lids': b_ > 0.75, 'vis_half': 0.25 < b_ <= 0.75, 'vis_low': lo_ > 0.5 and b_ <= 0.75, 'vis_coins': pr_.get('coins', 0) >= 0.5,
+    if b_ > 0.25 and lo_ > 0.5: b_, lo_ = 1.0, 0.0            # eyes squeezed shut (laugh, candy): the closed lids, no iris peeping through a slit
+    shown = {'vis_rim': b_ <= 0.75, 'vis_lids': b_ > 0.75, 'vis_half': 0.25 < b_ <= 0.75, 'vis_low': lo_ > 0.5 and b_ <= 0.75, 'vis_coins': pr_.get('coins', 0) >= 0.5,
              'vis_candy': pr_.get('candy', 0) >= 0.5, 'vis_chair': bool(pr_.get('chair')), 'vis_wall': bool(pr_.get('wall')), 'plush': st['plush']}
     for k_, on in shown.items():
         if not on: S[XB[k_]] = (0.0, 0.0, 0.0)
-    if shown['vis_low'] and IRIS_LAST:                  # the squint's lower lid stays in front of a fitted iris (its look unchanged)
-        T[XB['vis_low']] = (max(0.0, max(IRIS_LAST.values()) - LID_LIFT + 0.00012), 0.0, 0.0)
+    if b_ > 0.75:                                       # nothing of the open eye under closed lids
+        for k_ in ('iris_l', 'iris_r'):
+            if k_ in XB: S[XB[k_]] = (0.0, 0.0, 0.0)
+    if IRIS_LAST:                                       # a fitted iris stands off the skin: the lash rim (whose skin masks the iris
+        st_ = max(IRIS_LAST.values())                   # outside the eye) and the squint's lower lid stay in front of it, in order
+        T[XB['vis_rim']] = (max(0.0, st_ - RIM_LIFT + 0.00012), 0.0, 0.0)
+        if shown['vis_low']: T[XB['vis_low']] = (max(0.0, st_ - LID_LIFT + 0.00026), 0.0, 0.0)
     return T, Q, S, st
 
 def lift(T, h):
@@ -214,6 +235,20 @@ def _skin_normal(p):
     d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1; den = d00 * d11 - d01 * d01 or 1e-12
     w1 = (d11 * d20 - d01 * d21) / den; w2 = (d00 * d21 - d01 * d20) / den; w0 = 1 - w1 - w2
     n = w0 * _FVN[_FT[k][0]] + w1 * _FVN[_FT[k][1]] + w2 * _FVN[_FT[k][2]]; return n / (np.linalg.norm(n) + 1e-12)
+# her neck and chest skin: normals smoothed over their neighbours (the low-poly chest lit as bands of light and dark lines)
+def _smooth_skin_normals(nm, zmax=0.95, it=4):
+    co, tri, lv, nr = P[nm + '|co'], P[nm + '|tri'], P[nm + '|lv'], P[nm + '|nrm']
+    vn = np.zeros((len(co), 3)); np.add.at(vn, lv, nr); vn /= np.linalg.norm(vn, axis=1, keepdims=True) + 1e-12
+    key = np.round(co / 1e-5).astype(np.int64); _, grp = np.unique(key, axis=0, return_inverse=True); grp = grp.ravel()
+    T_ = lv[tri]; E = np.r_[T_[:, [0, 1]], T_[:, [1, 2]], T_[:, [2, 0]]]; E = np.r_[E, E[:, ::-1]]
+    w = np.clip((zmax + 0.02 - co[:, 2]) / 0.02, 0, 1)[:, None]          # full below zmax, easing off above it
+    for _ in range(it):
+        acc = vn.copy(); np.add.at(acc, E[:, 0], vn[E[:, 1]])
+        g = np.zeros((grp.max() + 1, 3)); np.add.at(g, grp, acc); acc = g[grp]       # welded across UV seams
+        acc /= np.linalg.norm(acc, axis=1, keepdims=True) + 1e-12
+        vn = vn * (1 - w) + acc * w; vn /= np.linalg.norm(vn, axis=1, keepdims=True) + 1e-12
+    sel = w[lv, 0] > 0; nr = nr.copy(); nr[sel] = vn[lv[sel]]; P[nm + '|nrm'] = nr
+_smooth_skin_normals('g_face')
 for _nm in ('eye_rim', 'lids', 'lid_half', 'lid_low', 'brow_l', 'brow_r', 'blush'):
     if _nm + '|co' in P:
         _vn = np.array([_skin_normal(c) for c in P[_nm + '|co']]); P[_nm + '|nrm'] = _vn[P[_nm + '|lv']]
@@ -265,12 +300,8 @@ if GLOWM:
     GLOW_PAGE = 7
     add_piece('lantern_glow', dpc, GLOW_PAGE, 4, TI['always'], weight_of=lambda v: skinned(int(dsrc[v])), mask=_glow_tri,
               uv_of=lambda v: ((GLOWM[int(vmat[int(dsrc[v])])] + 0.5) / 4.0, 0.5))
-    _lc = LANT_C; HR = 0.05; _co, _uv = [], []                          # round the flame, one card that always faces the camera
-    for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):                 # in the bone's YZ plane: a billboard turns +X to the viewer
-        _co.append(_lc + Vector((0.0, su * HR, sv * HR))); _uv.append((0.75 + 0.125 * (1 + su) * 0.98, 0.5 - 0.5 * sv * 0.98))
-    _hp = dict(co=np.array([c[:] for c in _co]), tri=np.array([[0, 1, 2], [0, 2, 3]]), lv=np.arange(4), uv=np.array(_uv), nrm=np.tile([1.0, 0, 0], (4, 1)))
-    add_piece('lantern_halo', _hp, GLOW_PAGE, 5, TI['always'], weight_of=rigid(XB['lant_glow']), uv_of=lambda v: _uv[v])
-add_piece('eye_rim', piece(P, 'eye_rim'), 0, 3, TI['always'], weight_of=rigid(HEAD_O))
+    pass                                                # (the glow card is gone: in the game it stood as a thin line beside the lantern)
+add_piece('eye_rim', piece(P, 'eye_rim'), 0, 3, TI['always'], weight_of=rigid(XB['vis_rim']))
 add_piece('lid_half', piece(P, 'lid_half'), 0, 2, TI['always'], weight_of=rigid(XB['vis_half']))
 add_piece('lid_low', piece(P, 'lid_low'), 0, 2, TI['always'], weight_of=rigid(XB['vis_low']))
 add_piece('lids', piece(P, 'lids'), 0, 2, TI['always'], weight_of=rigid(XB['vis_lids']))
@@ -355,6 +386,42 @@ def texel_size(pg, W_):
     A3 = np.linalg.norm(np.cross(co[lv[tri[:, 1]]] - co[lv[tri[:, 0]]], co[lv[tri[:, 2]]] - co[lv[tri[:, 0]]]), axis=1)
     U = uv[tri] * W_; d1 = U[:, 1] - U[:, 0]; d2 = U[:, 2] - U[:, 0]; A2 = np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0])
     ok = A2 > 1; return float(np.median(np.sqrt(A3[ok] / A2[ok])))
+def match_lids(img):
+    """the lid pieces (closed, half, squint) and the lash rim: their plain skin takes the face's own skin colour round that
+    eye (a ring 9-16 mm from its centre, the painted eye and its shading left out), their lash lines and shading kept as a
+    darkening of it, so closed eyes show no lighter, darker or white patch round them"""
+    a = np.asarray(img.convert('RGBA')).astype(np.float32); H_, W_ = a.shape[:2]
+    fco, ftri, flv, fuv = P['g_face|co'], P['g_face|tri'], P['g_face|lv'], P['g_face|uv']
+    fpos, fcov = raster([(fco, ftri, flv, fuv)], W_, H_); fw, _ = soft_w(a[..., :3])
+    sk_tone = np.median(a[..., :3][fcov & (fw > 0.9)], 0); TONE = {}
+    for sd, nm_e in ((1, 'eye_l'), (-1, 'eye_r')):
+        ec = np.array(_EW[nm_e][:]) if nm_e in _EW else np.array([0.08, sd * 0.029, 1.046])
+        d = np.linalg.norm(fpos - ec, axis=2)
+        ring = fcov & (d > 0.009) & (d < 0.016) & (fw > 0.95) & (np.abs(a[..., :3] - sk_tone).max(2) < 22)
+        TONE[sd] = np.median(a[..., :3][ring], 0) if ring.sum() > 50 else sk_tone
+    print('LIDS skin round the eyes', {k: v.round(1) for k, v in TONE.items()})
+    for nm in ('lids', 'lid_half', 'lid_low', 'eye_rim'):
+        if nm + '|co' not in P: continue
+        pos, cov = raster([(P[nm + '|co'], P[nm + '|tri'], P[nm + '|lv'], P[nm + '|uv'])], W_, H_)
+        ys, xs = np.where(cov); rgb = a[ys, xs, :3]; ws, _ = soft_w(rgb)
+        if (ws > 0.8).sum() <= 20: continue
+        base = np.median(rgb[ws > 0.8], 0)
+        close = np.clip(1 - np.abs(rgb - base).max(1) / 60.0, 0, 1)
+        tone = np.where((pos[ys, xs, 1] > 0)[:, None], TONE[1], TONE[-1])
+        f = np.clip(rgb / base, 0, 1.08)
+        if nm != 'eye_rim':                             # the lid's soft shadow fades out before the piece's own edge (lash lines stay)
+            ec = np.where((pos[ys, xs, 1] > 0)[:, None], np.array(_EW.get('eye_l', Vector((0.08, 0.029, 1.046)))[:]), np.array(_EW.get('eye_r', Vector((0.08, -0.029, 1.046)))[:]))
+            dd = np.linalg.norm((pos[ys, xs] - ec)[:, 1:], axis=1); fade = np.clip((0.0115 - dd) / 0.003, 0, 1)[:, None]
+            soft = (f.min(1) > 0.6)[:, None]; f = np.where(soft, 1 + (f - 1) * fade, f)
+        want = tone * f
+        w = (ws * close)[:, None]; a[ys, xs, :3] = rgb * (1 - w) + want * w
+        if nm == 'eye_rim':                             # past where an iris can reach (13.5 mm) the rim's plain skin fades clear: no edge
+            ec = np.where((pos[ys, xs, 1] > 0)[:, None], np.array(_EW.get('eye_l', Vector((0.08, 0.029, 1.046)))[:]), np.array(_EW.get('eye_r', Vector((0.08, -0.029, 1.046)))[:]))
+            dd = np.linalg.norm((pos[ys, xs] - ec)[:, 1:], axis=1); out_ = np.clip((dd - 0.0135) / 0.0065, 0, 1)
+            plain = ws * close * np.clip(1 - np.abs(f.mean(1) - 1) / 0.12, 0, 1)
+            a[ys, xs, 3] = a[ys, xs, 3] * (1 - plain * out_)
+        print('LIDS matched', nm, len(ys), 'texels, base', base.round(1), 'w mean %.2f' % w.mean())
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA')
 _N_LOOK = base_tone(Image.open(EXP + '/' + LOOK + '/face.png'))      # one base tone for both of the look's skin pages
 print('SKIN base tone', _N_LOOK, 'texel', texel_size('Face', 1024))
 _H_GRAIN = 2.5 * texel_size('Face', 1024)
@@ -366,6 +433,7 @@ for pg, path, al in PAGES:
     if pg in PAGE_PIECES:
         pos_, cov_, grow_ = page_maps(pg, *img_.size)
         if pg in ('Face', 'Dress') and os.environ.get('MOMSKIN', '1') == '1': img_ = reskin3d(img_, pos_, cov_, _N_LOOK, _H_GRAIN)   # her mother's skin (neli_skin.py)
+        if pg == 'Face': img_ = match_lids(img_)
         img_ = fill_gaps(img_, grow_)
     open(GAME + '/Creature/Neli/' + nm, 'wb').write(blp_dxt(img_, al)); TEXNAMES.append(MPQDIR + nm)
     os.makedirs('/tmp/neli_tex', exist_ok=True); img_.save('/tmp/neli_tex/' + nm.replace('.blp', '.png'))     # what the game preview draws with

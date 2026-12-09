@@ -110,7 +110,7 @@ def place(si, t):
 scn = bpy.context.scene; scn.render.engine = 'CYCLES'; scn.cycles.samples = int(os.environ.get('GP_SAMPLES', '8')); scn.cycles.device = 'CPU'
 RX, RY = int(os.environ.get('GP_RX', '360')), int(os.environ.get('GP_RY', '420')); scn.render.resolution_x, scn.render.resolution_y = RX, RY; scn.render.film_transparent = False
 w = bpy.data.worlds.new('w'); scn.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0.55, 0.6, 0.65, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.9
-sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sun.data.energy = 3; sun.rotation_euler = (0.7, 0.2, 0.9); scn.collection.objects.link(sun)
+sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sun.data.energy = 3; sun.data.use_shadow = False; sun.rotation_euler = (0.7, 0.2, 0.9); scn.collection.objects.link(sun)
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); cam.data.type = 'ORTHO'; scn.collection.objects.link(cam); scn.camera = cam
 def shoot(path, loc=(2.4, -1.6, 0.75), tgt=(0, 0, 0.62), ortho=1.45):
     cam.location = loc; cam.data.ortho_scale = ortho
@@ -124,9 +124,11 @@ for i, (a, t) in enumerate(shots):
     loc = {'front': (2.4, -1.6, 0.75), 'side': (0.2, -2.6, 0.8), 'face': (2.0, -1.2, 1.05), 'bed': (2.2, -2.6, 1.6)}[view]
     tgt = (0, 0, 0.95) if view == 'face' else ((0, 0, 0.4) if view == 'bed' else (0, 0, 0.62)); orth = 0.5 if view == 'face' else (2.8 if view == 'bed' else 1.45)
     if os.environ.get('GP_FACECAM'):                     # aim straight at her eyes, wherever her head has turned
-        ir = [o for (o, V, m), s_ in zip(OBS, subs) if s_['blend'] == 'Blend' and 'Face' in (s_['tex'] or '') and 200 < len(V) < 300 and not o.hide_render]
-        P_ = np.vstack([np.array([v.co[:] for v in o.data.vertices]) for o in ir]); c_ = P_.mean(0)
-        _, _, vt = np.linalg.svd(P_ - c_); n_ = vt[2] * (1 if vt[2][0] > 0 else -1)
+        fo = [(o, V) for (o, V, m), s_ in zip(OBS, subs) if s_['blend'] == 'Opaque' and 'Face' in (s_['tex'] or '')][0]
+        V0 = fo[1][:, :3]; near_ = np.linalg.norm(V0 - np.array([0.09, 0.0, 1.04]), axis=1) < 0.035      # her eyes' part of the face, at rest
+        Pw = np.array([v.co[:] for v in fo[0].data.vertices]); P_ = Pw[near_]; c_ = P_.mean(0)
+        _, _, vt = np.linalg.svd(P_ - c_); n_ = vt[2]
+        if np.dot(n_, c_ - Pw.mean(0)) < 0: n_ = -n_                                                  # outward, away from her head
         yaw = float(os.environ.get('GP_FACEYAW', '0')); import math as _m
         R_ = np.array([[_m.cos(yaw), -_m.sin(yaw), 0], [_m.sin(yaw), _m.cos(yaw), 0], [0, 0, 1]]); n_ = R_ @ n_
         tgt = tuple(c_ - np.array([0, 0, float(os.environ.get('GP_FACEDZ', '0'))])); loc = tuple(np.array(tgt) + n_ * 2.0)

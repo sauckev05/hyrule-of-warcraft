@@ -740,3 +740,20 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed: Data\patch-N.MPQ bb7ff7cd (= .skin-middle); .skin-old df2532a4, .skin-mother c1917b78 rebuilt with the same
   fixes. Backups: patch-N.MPQ.before-ingamefix 08d2fd81, .skin-old.before-ingamefix a99b81c7,
   .skin-mother.before-ingamefix 2a38a8d8. Untested live.
+
+## Neli eye fix 2 (installed 2026-12-08 late)
+- Candy never closed her eyes: Benilla (as the 1.12 client) always plays EmoteEat 61 as a masked upper-body overlay
+  (creature_anim/select.rs route_oneshot), and the overlay never selects the sequence's eye states. The candy is now
+  sequence 199 (EatNoSheathe) and the gossip plays emote 92 (027_neli_test.sql).
+- Half-closed + squint (laugh, candy, plush, twirl) now show the closed lids; closed lids hide the iris and the lash rim
+  (vis_rim bone) - the "orange spot" was the iris in the slit. Lids/rim skin takes the face's skin tone round each eye
+  (match_lids), the lid's soft shadow fades before its edge, the rim's plain skin fades clear past 13.5 mm.
+- A fitted iris stands up to ~2 mm off the skin: the lash rim (which masks the iris outside the eye) moves out in front of
+  it, the squint's lower lid in front of that.
+- Brows are fitted (Kabsch) to where the preview lays them on the forehead and lifted so no part sinks (brow_fit).
+- Neck/chest normals of g_face smoothed below z 0.95 (banding lines on her chest).
+- The lantern's glow card is gone (Benilla did not turn it to the camera: it stood as a line); the glass still glows.
+- Not found: a red spot under her mouth (user's screenshot); nothing red there in her textures - asked for the animation.
+- Installed: patch-N bb7ff7cd -> 3d75885c (= .skin-middle), .skin-old ce621c4f, .skin-mother d49035f0, server
+  zelda-sql\027 862f17bf. Backups patch-N.MPQ.before-eyefix2 bb7ff7cd, 027_neli_test.sql.before-eyefix2 4084ec62.
+  Untested live.

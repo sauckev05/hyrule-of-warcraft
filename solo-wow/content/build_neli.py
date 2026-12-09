@@ -43,11 +43,13 @@ BED_O = math.pi                 # the bed turned round: its headboard (+x) to th
 SLEEP_FACING = 3 * math.pi / 2  # she stands at its south side with her back to it, climbs in and lies with her head to the west
 BED_SIDE = (BED[0] + 0.11 * BED_SIZE, BED[1] - (1.48 * BED_SIZE + 0.32), BED[2])   # the middle of the bed's south side, 0.32 out (BED_EDGE)
 
-# (emote id, label): Emotes.dbc's animation for each emote is the sequence holding that move
+# (emote id, label): Emotes.dbc's animation for each emote is the sequence holding that move. The candy rides 92
+# ONESHOT_EAT_NOSHEATHE (animation 199): the client always plays EmoteEat (7 -> 61) as an upper-body overlay, which never
+# showed her closed eyes.
 ANIMS_A = [(1, 'Talk'), (2, 'Bow your head'), (3, 'Wave'), (4, 'Curtsy'), (11, 'Laugh'), (21, 'Clap'),
            (24, 'Be shy'), (5, 'Gasp'), (6, 'Pout with arms crossed'), (18, 'Cry'), (14, 'Stomp angrily'),
            (15, 'Flinch, scared'), (25, 'Hand over a coin')]
-ANIMS_B = [(7, 'Eat a candy'), (16, 'Kneel'), (17, 'Clutch your crescent'), (19, 'Peek from hiding'),
+ANIMS_B = [(92, 'Eat a candy'), (16, 'Kneel'), (17, 'Clutch your crescent'), (19, 'Peek from hiding'),
            (20, 'Pray'), (22, 'Sit on the ground'), (23, 'Play with your plush'), (66, 'Twirl like a ballerina'),
            (273, 'Sit on a chair'), (274, 'Hold your lantern (night look)')]
 OUTFITS = [('Day', 'Wear your day dress'), ('Court', 'Wear your court look'), ('Sneak', 'Wear your sneaking look'),
