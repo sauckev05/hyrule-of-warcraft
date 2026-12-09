@@ -771,3 +771,15 @@ installed on the PC with models in `E:\.ollama` (unused).
   patch-N.MPQ.before-distfix 3d75885c. Untested live.
 - Full backup on the PC: E:\wow\New folder\Claude outputs\backup\2026-12-09\ (repo bundle with all history, Neli scripts,
   Neli's four outfits as .blend scenes, the built patch-N in three skins; README.txt). New backups go in a dated folder there.
+
+## Neli court brows, twirl hands, lantern (installed 2026-12-09)
+- Brows floated off her face (court look worst, ~10 cm; seen as lines by her eye): fix_brows.py refits brow bone keys to
+  the skin in every sequence (keys thrown off the face are refilled from the good ones). Now within ~2 mm.
+- Twirl (anim 113): hands were aimed at world directions, so they swung up to ~17 cm apart in the spin. fix_twirl.py
+  holds both arm subtrees (collarbones down) at their hands-together pose from 733 to 2067 ms. Gap now 12-24 mm.
+- Lantern dark: texfix had turned NeliNight_Glow.blp black (glow UVs cover ~nothing, so the gap fill painted it black).
+  The batch-7 glow page is back; texfix now skips Glow pages and pages their pieces barely cover.
+- Applied with patch_round.py to all three skins (M2s identical across skins).
+- Installed: patch-N 0a63c2f1 (= .skin-middle), .skin-old fe79eb19, .skin-mother fa966dc2. Backups
+  patch-N.MPQ.before-browtwirl 28996673, .skin-old.before-browtwirl ed100350, .skin-mother.before-browtwirl fe937466.
+  Untested live. Still open: the red spot under her mouth (need the animation).
