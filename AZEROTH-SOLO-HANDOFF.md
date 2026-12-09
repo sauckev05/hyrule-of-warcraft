@@ -720,3 +720,23 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed: benilla.exe 347516c2 (backup benilla.before-checklist1.exe 49dff8a5), mangosd.exe 4df0dd85 (backup
   mangosd.before-checklist1.exe 8161dec3), patch-Z 4f4ae6c9 (.before-potions fb7aeb35), 023 9acd0075
   (.before-potions 2f897425), ZeldaControls.lua 8beb9ec1 / subscreen.lua 264eba14 (*.before-checklist1.bak). Untested live.
+
+## Neli in-game fixes (installed 2026-12-08 night)
+- From the user's in-game test. Changed scripts copied to solo-wow/content/neli_art (build_m2.py, neli_rig.py, neli_skin.py,
+  coat.py, bake.py, mouth_closed.py, game_preview.py). game_preview.py now draws with the file normals and the game's
+  alpha-key 224/255 (neli_check dumps normals, additive and billboard flags); GP_FACECAM=1 aims at her eyes.
+- Stamp: the rigid iris is fitted to the eye in the squint too (only blinks keep the old placement); the squint's lower lid
+  (bone vis_low) moves out in front of a fitted iris, so the squint looks the same.
+- Eye states and props switch by bone scale (vis_lids/vis_half/vis_low/vis_coins/vis_candy/vis_chair/vis_wall, plush),
+  step keys, transparency 'always'. The game had not shown closed eyes in emotes (cause not found outside the game).
+- Skin: neli_skin.reskin3d - grain is 3D noise at each texel's body position (rasterised from the pieces' UVs), soft
+  colour weights, one base tone per look; every page's background is push-pull filled (no black at mip levels). Face
+  overlays (eye rim, lids, brows, flush) take the face's normals from the skin under them (the "rings round her eyes").
+- Night: bake.py put slot 17 (the coat, in that look) on the face page, single-sided; now FACE_M = skin + ear. coat.py
+  welds the front edges; neli_rig weights the coat like the bell skirt (back panels skb_l/r), easing into the body
+  weights over z 0.66-0.80. Lantern glass/candle/flame unlit on page 7 NeliNight_Glow.blp; a glow card on billboard bone
+  lant_glow (flag 0x8), additive (blend 4, flags 0x15).
+- Mouth: face_tex_white_nb_closed.png (mouth_closed.py); neli_rig uses it unless MOUTHCLOSED=0. All four looks rebaked.
+- Installed: Data\patch-N.MPQ bb7ff7cd (= .skin-middle); .skin-old df2532a4, .skin-mother c1917b78 rebuilt with the same
+  fixes. Backups: patch-N.MPQ.before-ingamefix 08d2fd81, .skin-old.before-ingamefix a99b81c7,
+  .skin-mother.before-ingamefix 2a38a8d8. Untested live.

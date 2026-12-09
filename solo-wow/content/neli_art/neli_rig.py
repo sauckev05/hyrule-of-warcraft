@@ -14,7 +14,7 @@ from mathutils.kdtree import KDTree
 
 # ---------- 1. build her, exactly as the stills ----------
 BROWS = os.environ.get('BROWS', '1') == '1'                       # the brows as their own moving pieces
-if BROWS: os.environ['FACE_TEX'] = '/home/claude/neli/face_tex_white_nb.png'
+if BROWS: os.environ['FACE_TEX'] = '/home/claude/neli/face_tex_white_nb%s.png' % ('_closed' if os.environ.get('MOUTHCLOSED', '1') == '1' else '')   # mouth_closed.py: her lips shut
 _LIDSFX = '_nb' if BROWS else ''
 _src = open('/home/claude/neli/render_%s.py' % LOOK).read()
 _argv = sys.argv; sys.argv = ['neli', '--', '/tmp/unused.png']
@@ -147,6 +147,7 @@ def ss(a, b, x):
     t = max(0.0, min(1.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 CHOKER_I = NS.get('CHOKER_I'); EAR_I = NS.get('EAR_I'); LANT = NS.get('LANT')
 SKIRT = {5, 6, 7, 8}
+SKIRT_W = SKIRT | ({NS['COAT_I'] + 1} if NS.get('COAT_I') is not None else set())   # weighted like the bell skirt: the night coat too (its back panels swing with her heels)
 SKIRT_BACK = float(os.environ.get('SKIRTBACK', '0.9')); SK_SPLIT = float(os.environ.get('SKSPLIT', '0.16'))        # how much of the back of the skirt rides the back panels
 BELT = 10
 LPOS = NS.get('LPOS') if 'LPOS' in NS else None
@@ -166,7 +167,8 @@ pend_pts = []
 CHOKER_V = []
 for i, p in enumerate(V):
     x, y, z = p; m = vmat[i]
-    if m in SKIRT and z < 0.745: base = near(bkd, BW_, p)                       # the skirt never follows her hands
+    COAT_V = m in SKIRT_W and m not in SKIRT                                    # the night coat (no belt hides where the skirt weights end)
+    if m in SKIRT_W and z < (0.80 if COAT_V else 0.745): base = near(bkd, BW_, p)   # the skirt never follows her hands
     elif m in BODICE_I: base = near(bkd, BW_, p)                              # the bodice (black chest of the dress): chest and spine only, never the arms
     elif LOOK == 'day' and (m == 13 or (m == 12 and abs(y) > 0.1 and z < 0.86)):   # puffed sleeves and their cuffs: upper arm and shoulder only, blended smoothly
         sb = 22 if y > 0 else 23; eb = 31 if y > 0 else 32
@@ -196,7 +198,7 @@ for i, p in enumerate(V):
         elif z < 0.925: w = mix(base, band, ss(0.905, 0.925, z))
         elif z <= 0.982: w = band
         else: w = mix(band, near(fkd, FW, p, 3), ss(0.982, 1.005, z))
-    elif m in SKIRT and z < 0.745:                                   # the bell skirt: hips at the waist, more and more the thighs toward the hem
+    elif m in SKIRT_W and z < (0.80 if COAT_V else 0.745):           # the bell skirt: hips at the waist, more and more the thighs toward the hem
         lo = ss(0.68, 0.30, z) * float(os.environ.get('SKIRTLEG', '0.35')); tl = 0.5 + 0.5 * max(-1.0, min(1.0, y / 0.07))
         ws = ss(0.70, 0.40, z)                                       # how much the skirt bone's gather reaches this ring
         fr = ss(-0.03, 0.09, x)                                       # the front of the skirt lies over the thighs (and drapes from the knees when she sits)
@@ -206,6 +208,7 @@ for i, p in enumerate(V):
         w = {PELVIS: (1.0 - L_) * (1.0 - ws), NEW['skirt']: (1.0 - L_) * ws, NEW['skirt_l']: lb * tl, NEW['skirt_r']: lb * (1 - tl),
              NEW['skb_l']: bk * tb, NEW['skb_r']: bk * (1 - tb),
              NEW['skf_l']: lf * (1 - hk) * tl, NEW['skf_r']: lf * (1 - hk) * (1 - tl), NEW['skh_l']: lf * hk * tl, NEW['skh_r']: lf * hk * (1 - tl)}
+        if COAT_V: w = mix(w, base, ss(0.66, 0.80, z))                # the coat eases into the body's own weights over the hips: no ledge
     else:
         w = base
     if w is None: W.append(None); continue

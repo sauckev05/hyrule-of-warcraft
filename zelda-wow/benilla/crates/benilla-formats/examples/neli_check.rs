@@ -18,10 +18,11 @@ fn main() -> anyhow::Result<()> {
         writeln!(o, "B {i} {} {} {} {} {}", b.parent, b.pivot[0], b.pivot[1], b.pivot[2], b.key_bone)?;
     }
     for (si, s) in subs.iter().enumerate() {
-        writeln!(o, "S {si} {:?} {:?} {} {} {} {}", s.texture, s.blend, s.two_sided, s.positions.len(), s.indices.len(), s.alpha_anim.is_some())?;
+        writeln!(o, "S {si} {:?} {:?} {} {} {} {} additive={} billboard={} welded={}", s.texture, s.blend, s.two_sided, s.positions.len(), s.indices.len(), s.alpha_anim.is_some(), s.additive, s.billboard.is_some(), s.welded_billboard)?;
         for k in 0..s.positions.len() {
             let p = s.positions[k]; let uv = s.uvs[k]; let j = s.joints[k]; let w = s.weights[k];
-            writeln!(o, "V {} {} {} {} {} {} {} {} {} {} {} {} {}", p[0], p[1], p[2], uv[0], uv[1], j[0], j[1], j[2], j[3], w[0], w[1], w[2], w[3])?;
+            let n = s.normals.get(k).copied().unwrap_or([0.0, 0.0, 1.0]);
+            writeln!(o, "V {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}", p[0], p[1], p[2], uv[0], uv[1], j[0], j[1], j[2], j[3], w[0], w[1], w[2], w[3], n[0], n[1], n[2])?;
         }
         let ix: Vec<String> = s.indices.iter().map(|x| x.to_string()).collect();
         writeln!(o, "I {}", ix.join(" "))?;

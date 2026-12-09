@@ -43,6 +43,20 @@ for nm, o in BROW.items():
 PLUSH_REST = Vector((0.25, 0.0, 0.80))
 XB['plush'] = xbone('plush', clips.CHEST, PLUSH_REST)
 XB['props'] = xbone('props', None, (0.0, 0.0, 0.0))
+# pieces that show only in some moments (closed lids, the squint, the half-closed lids, a held sweet or coins, the chair,
+# the wall) are switched by their own bone's scale: 1 shown, 0 folded away into a point inside her head or hand. Bones play
+# with whatever animation the game runs, overlays included, so the eyelids can't miss an emote's eye state.
+def xbone_n(name, parent_new, pivot):
+    BONES.append(dict(old=None, name=name, parent=parent_new, pivot=Vector(pivot))); return len(BONES) - 1
+_EW = {nm: RW(IRIS_OBJ[nm]) @ EYE_C[nm] for nm in ('eye_l', 'eye_r') if IRIS_OBJ[nm] is not None}
+HEADC = sum(_EW.values(), Vector()) / max(1, len(_EW)) - Vector((0.05, 0.0, 0.0))     # inside her head, behind the eyes
+XB['vis_lids'] = xbone('vis_lids', NEW['blink'], HEADC); XB['vis_half'] = xbone('vis_half', HEAD, HEADC); XB['vis_low'] = xbone('vis_low', HEAD, HEADC)
+XB['vis_coins'] = xbone('vis_coins', HAND_R, KIDB[HAND_R]['pivot']); XB['vis_candy'] = xbone('vis_candy', HAND_R, KIDB[HAND_R]['pivot'])
+XB['vis_chair'] = xbone_n('vis_chair', XB['props'], (0.0, 0.0, 0.0)); XB['vis_wall'] = xbone_n('vis_wall', XB['props'], (0.0, 0.0, 0.0))
+VISB = {XB[k] for k in ('vis_lids', 'vis_half', 'vis_low', 'vis_coins', 'vis_candy', 'vis_chair', 'vis_wall', 'plush')}
+BILLB = set()
+if LANT is not None:                                    # the lantern's glow card: on its own bone, a spherical billboard (flag 0x8)
+    LANT_C = Vector(REST_V[np.where(vmat == LANT + 3)[0]].mean(0)); XB['lant_glow'] = xbone('lant_glow', NEW['lantern'], LANT_C); BILLB = {XB['lant_glow']}
 NBO = len(BONES); assert NBO <= 255
 print('BONES', NBO, 'of which rig', NB)
 
@@ -60,9 +74,12 @@ def ray_x(y, z, x0):
 # it clear of the skin everywhere, so no part of it sinks under the face as she glances aside (the preview conforms it per vertex)
 _IRIS_PTS = {}
 _IRIS_MEMO = {}
+IRIS_STAND = []
+IRIS_LAST = {}
+LID_LIFT = 0.00048                                   # how far the lid pieces sit off the skin (neli_rig lid_piece)
 def iris_fit(nm, dy, dz, sc):
     key = (nm, round(dy, 5), round(dz, 5), round(sc, 3))
-    if key in _IRIS_MEMO: return _IRIS_MEMO[key]
+    if key in _IRIS_MEMO: IRIS_LAST[nm] = _IRIS_MEMO[key][1]; return _IRIS_MEMO[key][0]
     c = EYE_C[nm]
     if nm not in _IRIS_PTS: _IRIS_PTS[nm] = IRIS_REST[IRIS_OBJ[nm].name][::2]
     R0 = _IRIS_PTS[nm]
@@ -72,9 +89,11 @@ def iris_fit(nm, dy, dz, sc):
     a0 = Sp.mean(0); b0 = X.mean(0); H = (Sp - a0).T @ (X - b0); U, _, Vt = np.linalg.svd(H)
     D = np.diag([1, 1, np.sign(np.linalg.det(Vt.T @ U.T))]); Rm = Vt.T @ D @ U.T; tv = b0 - Rm @ a0
     got = Sp @ Rm.T + tv; lift = max(0.0, float((X[:, 0] - got[:, 0]).max())) + 0.00008
+    surf = X[:, 0] - eyes_move.IRIS_LIFT; stand = float((got[:, 0] + lift - surf).max())          # its highest point off the skin
+    IRIS_STAND.append((stand, _CAP.get('low', 0.0), round(dy, 4), round(dz, 4), nm))   # its highest point off the skin (the lids sit 0.00048 up)
     M = Matrix(((*Rm[0], tv[0] + lift), (*Rm[1], tv[1]), (*Rm[2], tv[2]), (0, 0, 0, 1)))
     A = M @ Matrix.Translation(c) @ Matrix.Diagonal((1, sc, sc, 1)) @ Matrix.Translation(-c)
-    _IRIS_MEMO[key] = A; return A
+    _IRIS_MEMO[key] = (A, stand); IRIS_LAST[nm] = stand; return A
 
 # ---------------- the sequences ----------------
 # (anim id, clip, loops, move speed, blend ms). The custom moves ride stock emote ids, so the server's and the
@@ -108,11 +127,12 @@ def sample(clip, t):
     for i, b in enumerate(BONES[:NB]):
         if b['old'] in local:
             tt, q, s = local[b['old']]; T[i] = tt[:]; Q[i] = (q.x, q.y, q.z, q.w); S[i] = s[:]
+    IRIS_LAST.clear()
     for nm in ('eye_l', 'eye_r'):                       # the irises slide across the eye and shrink (wide-eyed)
         bi = XB.get('iris_' + nm[-1])
         if bi is None: continue
         dy, dz, sc = _CAP['eye'][nm]; c = EYE_C[nm]
-        if _CAP['low'] > 0.0 or _CAP['blink'] > 0.25:     # the squint and blinks keep the iris exactly where it always sat, under their lids
+        if _CAP['blink'] > 0.25:                         # blinks keep the iris exactly where it always sat, under their lids
             dx = ray_x(c.y + dy, c.z + dz, c.x) - ray_x(c.y, c.z, c.x)
             A = Matrix.Translation(c + Vector((dx, dy, dz))) @ Matrix.Diagonal((1, sc, sc, 1)) @ Matrix.Translation(-c)
         else: A = iris_fit(nm, dy, dz, sc)
@@ -132,6 +152,13 @@ def sample(clip, t):
         tt, q, s = decompose(L, PLUSH_REST); bi = XB['plush']; T[bi] = tt[:]; Q[bi] = (q.x, q.y, q.z, q.w); S[bi] = s[:]
     ch = st['props'].get('chair')
     if ch: T[XB['props']] = (ch[0], 0.0, ch[1] - 0.32)
+    b_, lo_, pr_ = st['blink'], st['low'], st['props']
+    shown = {'vis_lids': b_ > 0.75, 'vis_half': 0.25 < b_ <= 0.75, 'vis_low': lo_ > 0.5 and b_ <= 0.75, 'vis_coins': pr_.get('coins', 0) >= 0.5,
+             'vis_candy': pr_.get('candy', 0) >= 0.5, 'vis_chair': bool(pr_.get('chair')), 'vis_wall': bool(pr_.get('wall')), 'plush': st['plush']}
+    for k_, on in shown.items():
+        if not on: S[XB[k_]] = (0.0, 0.0, 0.0)
+    if shown['vis_low'] and IRIS_LAST:                  # the squint's lower lid stays in front of a fitted iris (its look unchanged)
+        T[XB['vis_low']] = (max(0.0, max(IRIS_LAST.values()) - LID_LIFT + 0.00012), 0.0, 0.0)
     return T, Q, S, st
 
 def lift(T, h):
@@ -173,6 +200,23 @@ for aid, clip, loops, spd, bl in SEQS:
 
 # ---------------- geometry ----------------
 P = dict(np.load(EXP + '/' + LOOK + '/pieces.npz')); PR = dict(np.load(EXP + '/props/pieces.npz'))
+# the pieces laid over her face (the lash rim round each eye, the lids, the brows, the flush) take the face's own smooth normals
+# from the skin right under them, so the game lights them exactly as the face: no lighter rings round her eyes, no edges
+from mathutils.bvhtree import BVHTree as _BVH
+def _face_normals():
+    co, tri, lv, nr = P['g_face|co'], P['g_face|tri'], P['g_face|lv'], P['g_face|nrm']
+    vn = np.zeros((len(co), 3)); np.add.at(vn, lv, nr); vn /= np.linalg.norm(vn, axis=1, keepdims=True) + 1e-12
+    T_ = lv[tri]; return _BVH.FromPolygons([tuple(c) for c in co], [tuple(int(x) for x in t) for t in T_]), co, T_, vn
+_FBV, _FCO, _FT, _FVN = _face_normals()
+def _skin_normal(p):
+    loc, _, k, _ = _FBV.find_nearest(Vector(p))
+    a, b, c = (_FCO[_FT[k][i]] for i in range(3)); v0, v1, v2 = b - a, c - a, np.array(loc[:]) - a
+    d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1; den = d00 * d11 - d01 * d01 or 1e-12
+    w1 = (d11 * d20 - d01 * d21) / den; w2 = (d00 * d21 - d01 * d20) / den; w0 = 1 - w1 - w2
+    n = w0 * _FVN[_FT[k][0]] + w1 * _FVN[_FT[k][1]] + w2 * _FVN[_FT[k][2]]; return n / (np.linalg.norm(n) + 1e-12)
+for _nm in ('eye_rim', 'lids', 'lid_half', 'lid_low', 'brow_l', 'brow_r', 'blush'):
+    if _nm + '|co' in P:
+        _vn = np.array([_skin_normal(c) for c in P[_nm + '|co']]); P[_nm + '|nrm'] = _vn[P[_nm + '|lv']]
 def piece(src, nm):
     keys = [k for k in src if k.startswith(nm + '|')]
     return {k.split('|')[1]: src[k] for k in keys} if keys else None
@@ -211,11 +255,25 @@ add_piece('face', fpc, 0, 0, TI['always'], weight_of=lambda v: skinned(int(fsrc[
 hpc = piece(P, 'g_hair'); hsrc = hpc['src']
 add_piece('hair', hpc, 1, 2, TI['always'], weight_of=lambda v: skinned(int(hsrc[v])))
 dpc = piece(P, 'g_dress'); dsrc = dpc['src']
-add_piece('dress', dpc, 2, 1, TI['always'], weight_of=lambda v: skinned(int(dsrc[v])))
+# the night lantern: its glass, candle and flame light up (unlit, a warm page of their own) and a soft glow card sits round
+# the flame (additive, crossed quads so it reads from every side)
+GLOWM = {LANT + 1: 0, LANT + 2: 1, LANT + 3: 2} if LANT is not None else {}
+_glow_tri = lambda pc_, tri: np.array([all(int(vmat[int(dsrc[int(pc_['lv'][c])])]) in GLOWM for c in t) for t in tri], bool)
+add_piece('dress', dpc, 2, 1, TI['always'], weight_of=lambda v: skinned(int(dsrc[v])), mask=(lambda pc_, tri: ~_glow_tri(pc_, tri)) if GLOWM else None)
+GLOW_PAGE = None
+if GLOWM:
+    GLOW_PAGE = 7
+    add_piece('lantern_glow', dpc, GLOW_PAGE, 4, TI['always'], weight_of=lambda v: skinned(int(dsrc[v])), mask=_glow_tri,
+              uv_of=lambda v: ((GLOWM[int(vmat[int(dsrc[v])])] + 0.5) / 4.0, 0.5))
+    _lc = LANT_C; HR = 0.05; _co, _uv = [], []                          # round the flame, one card that always faces the camera
+    for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):                 # in the bone's YZ plane: a billboard turns +X to the viewer
+        _co.append(_lc + Vector((0.0, su * HR, sv * HR))); _uv.append((0.75 + 0.125 * (1 + su) * 0.98, 0.5 - 0.5 * sv * 0.98))
+    _hp = dict(co=np.array([c[:] for c in _co]), tri=np.array([[0, 1, 2], [0, 2, 3]]), lv=np.arange(4), uv=np.array(_uv), nrm=np.tile([1.0, 0, 0], (4, 1)))
+    add_piece('lantern_halo', _hp, GLOW_PAGE, 5, TI['always'], weight_of=rigid(XB['lant_glow']), uv_of=lambda v: _uv[v])
 add_piece('eye_rim', piece(P, 'eye_rim'), 0, 3, TI['always'], weight_of=rigid(HEAD_O))
-add_piece('lid_half', piece(P, 'lid_half'), 0, 2, TI['lid_half'], weight_of=rigid(HEAD_O))
-add_piece('lid_low', piece(P, 'lid_low'), 0, 2, TI['lid_low'], weight_of=rigid(HEAD_O))
-add_piece('lids', piece(P, 'lids'), 0, 2, TI['lids'], weight_of=rigid(OLD2[NEW['blink']]))
+add_piece('lid_half', piece(P, 'lid_half'), 0, 2, TI['always'], weight_of=rigid(XB['vis_half']))
+add_piece('lid_low', piece(P, 'lid_low'), 0, 2, TI['always'], weight_of=rigid(XB['vis_low']))
+add_piece('lids', piece(P, 'lids'), 0, 2, TI['always'], weight_of=rigid(XB['vis_lids']))
 for k in ('irises', 'irises_b'):
     ip = piece(P, k)
     if ip is None: continue
@@ -242,11 +300,11 @@ if up is not None:
     assert len(up['co']) == len(SHADE_V) + 1, (len(up['co']), len(SHADE_V))
     sk = OLD2[NEW['skirt']]
     add_piece('undershade', up, 3, 1, TI['undershade'], weight_of=lambda v: skinned(int(SHADE_V[v])) if v < len(SHADE_V) else ((sk, 0, 0, 0), (255, 0, 0, 0)))
-add_piece('coins', piece(P, 'coins'), 3, 1, TI['coins'], weight_of=rigid(OLD2[HAND_R]))
-add_piece('candy', piece(P, 'candy'), 3, 1, TI['candy'], weight_of=rigid(OLD2[HAND_R]))
-add_piece('chair', piece(PR, 'chair'), 4, 1, TI['chair'], weight_of=rigid(XB['props']))
-add_piece('wall', piece(PR, 'wall'), 4, 1, TI['wall'], weight_of=rigid(XB['props']))
-add_piece('plush', piece(PR, 'plush'), 4, 1, TI['plush'], weight_of=rigid(XB['plush']), offset=np.array(PLUSH_REST[:]))
+add_piece('coins', piece(P, 'coins'), 3, 1, TI['always'], weight_of=rigid(XB['vis_coins']))
+add_piece('candy', piece(P, 'candy'), 3, 1, TI['always'], weight_of=rigid(XB['vis_candy']))
+add_piece('chair', piece(PR, 'chair'), 4, 1, TI['always'], weight_of=rigid(XB['vis_chair']))
+add_piece('wall', piece(PR, 'wall'), 4, 1, TI['always'], weight_of=rigid(XB['vis_wall']))
+add_piece('plush', piece(PR, 'plush'), 4, 1, TI['always'], weight_of=rigid(XB['plush']), offset=np.array(PLUSH_REST[:]))
 # the index range starts are 16-bit: the largest piece goes last, so every start fits
 _big = max(range(len(SUBS)), key=lambda k: SUBS[k]['n']); _order = [k for k in range(len(SUBS)) if k != _big] + [_big]
 _NI = []; _NS = []
@@ -277,13 +335,40 @@ PAGES = [('Face', EXP + '/' + LOOK + '/face.png', True), ('Hair', EXP + '/' + LO
          ('Blush', EXP + '/props/blush.png', True), ('Brow', EXP + '/props/brow.png', True)]
 Image.open('/home/claude/neli/brow_tex.png').convert('RGBA').crop((_BX0, _BY0, _BX0 + _BW, _BY0 + _BH)).resize((1024, 256), Image.LANCZOS).save(EXP + '/props/brow.png')
 TEXNAMES = []
+if GLOW_PAGE is not None:                               # the lantern's light: glass, candle and flame swatches, then the glow card's soft disc
+    _g = np.zeros((64, 256, 4), np.float32)
+    for i_, c_ in enumerate(((255, 168, 72), (255, 236, 196), (255, 214, 120))): _g[:, i_ * 64:(i_ + 1) * 64] = (*c_, 255)
+    yy, xx = np.mgrid[0:64, 0:64]; rr = np.hypot((xx + 0.5) / 32 - 1, (yy + 0.5) / 32 - 1); fa = np.clip(1 - rr, 0, 1) ** 2.2
+    _g[:, 192:256] = np.dstack([np.full((64, 64), 255.0), np.full((64, 64), 170.0), np.full((64, 64), 80.0), 255 * 0.6 * fa])
+    Image.fromarray(_g.astype(np.uint8), 'RGBA').save(EXP + '/props/glow.png'); PAGES.append(('Glow', EXP + '/props/glow.png', True))
+# where every texel of a page sits on her (for the skin's grain) and which texels are islands at all (for the gap fill)
+PAGE_PIECES = {'Face': ['g_face', 'eye_rim', 'lids', 'lid_half', 'lid_low', 'irises', 'irises_b'], 'Hair': ['g_hair'], 'Dress': ['g_dress'],
+               'Fx': ['blush', 'undershade', 'coins', 'candy']}
+from PIL import ImageFilter as _IF
+def page_maps(pg, W_, H_):
+    lst = [(P[n + '|co'], P[n + '|tri'], P[n + '|lv'], P[n + '|uv']) for n in PAGE_PIECES[pg] if n + '|co' in P]
+    pos, cov = raster(lst, W_, H_)
+    grow = np.asarray(Image.fromarray((cov * 255).astype(np.uint8)).filter(_IF.MaxFilter(5))) > 0
+    return pos, cov, grow
+def texel_size(pg, W_):
+    co, tri, lv, uv = P['g_' + pg.lower() + '|co'], P['g_' + pg.lower() + '|tri'], P['g_' + pg.lower() + '|lv'], P['g_' + pg.lower() + '|uv']
+    A3 = np.linalg.norm(np.cross(co[lv[tri[:, 1]]] - co[lv[tri[:, 0]]], co[lv[tri[:, 2]]] - co[lv[tri[:, 0]]]), axis=1)
+    U = uv[tri] * W_; d1 = U[:, 1] - U[:, 0]; d2 = U[:, 2] - U[:, 0]; A2 = np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0])
+    ok = A2 > 1; return float(np.median(np.sqrt(A3[ok] / A2[ok])))
+_N_LOOK = base_tone(Image.open(EXP + '/' + LOOK + '/face.png'))      # one base tone for both of the look's skin pages
+print('SKIN base tone', _N_LOOK, 'texel', texel_size('Face', 1024))
+_H_GRAIN = 2.5 * texel_size('Face', 1024)
 _pk = [round(255 * ((c * 12.92) if c <= 0.0031308 else (1.055 * c ** (1 / 2.4) - 0.055))) for c in BLUSH_TINT['pink'][:3]]
 _ramp = Image.new('RGBA', (64, 8)); _ramp.putdata([(*_pk, int(round(255 * x / 63))) for y in range(8) for x in range(64)]); _ramp.save(EXP + '/props/blush.png')
 for pg, path, al in PAGES:
     nm = 'Neli%s.blp' % pg if pg in ('Props', 'Blush', 'Brow') else 'Neli%s_%s.blp' % (CAP, pg)
-    img_ = reskin(Image.open(path)) if pg in ('Face', 'Dress') and os.environ.get('MOMSKIN', '1') == '1' else Image.open(path)   # her mother's skin (neli_skin.py)
+    img_ = Image.open(path)
+    if pg in PAGE_PIECES:
+        pos_, cov_, grow_ = page_maps(pg, *img_.size)
+        if pg in ('Face', 'Dress') and os.environ.get('MOMSKIN', '1') == '1': img_ = reskin3d(img_, pos_, cov_, _N_LOOK, _H_GRAIN)   # her mother's skin (neli_skin.py)
+        img_ = fill_gaps(img_, grow_)
     open(GAME + '/Creature/Neli/' + nm, 'wb').write(blp_dxt(img_, al)); TEXNAMES.append(MPQDIR + nm)
-    if pg in ('Face', 'Dress'): img_.save('/tmp/neli_tex/' + nm.replace('.blp', '.png'))
+    os.makedirs('/tmp/neli_tex', exist_ok=True); img_.save('/tmp/neli_tex/' + nm.replace('.blp', '.png'))     # what the game preview draws with
 
 # ---------------- tracks ----------------
 class Buf:
@@ -330,7 +415,14 @@ def bone_channel(bi, ch):
                 prev = v
             if np.abs(v - ident).max() > 1e-5: anyv = True
             vs.append(tuple(float(x) for x in v))
-        per.append(([int(round(t * 1000)) for t in s['ts']], vs))
+        tms = [int(round(t * 1000)) for t in s['ts']]
+        if ch == 2 and bi in VISB:                      # a switch: hold the old scale until 1 ms before the new one (no growing lids)
+            nt, nv = [], []
+            for k, (tm, v) in enumerate(zip(tms, vs)):
+                if k and v != vs[k - 1] and tm - 1 > tms[k - 1]: nt.append(tm - 1); nv.append(vs[k - 1])
+                nt.append(tm); nv.append(v)
+            tms, vs = nt, nv
+        per.append((tms, vs))
     return track_bytes(per, None, 1, 1e-5) if anyv else EMPTY
 def scalar_track(fn, interp=0):
     per = []
@@ -370,6 +462,7 @@ for i, b in enumerate(BONES):
     trs = [bone_channel(i, ch) for ch in range(3)]
     fl = FLAGS0.get(b['old'], 0) if b['old'] is not None and b['old'] < 52 else 0
     if any(t[1] for t in trs): fl |= 0x200
+    if i in BILLB: fl |= 0x8
     H.put(r, '<iIhH', kb, fl, b['parent'], 0)
     write_track(r + 12, trs[0], '<3f'); write_track(r + 40, trs[1], '<4f'); write_track(r + 68, trs[2], '<3f')
     H.put(r + 96, '<3f', *b['pivot'])
@@ -417,7 +510,7 @@ for i, n in enumerate(TRANS):
     else:
         write_track(tr_ofs + i * 0x1C, scalar_track(vis(n), 0), '<h')
 arr(0x7C, struct.pack('<%dh' % len(TEXNAMES), *([-1] * len(TEXNAMES))), len(TEXNAMES))
-RF = [(0, 0), (4, 0), (4, 1), (4, 2)]
+RF = [(0, 0), (4, 0), (4, 1), (4, 2), (5, 0), (0x15, 4)]      # ... 4 unlit two-sided (lantern glass), 5 unlit additive, no depth write (its glow)
 arr(0x84, b''.join(struct.pack('<HH', *r) for r in RF), len(RF))
 arr(0x8C, struct.pack('<%dH' % NBO, *range(NBO)), NBO)
 arr(0x94, struct.pack('<%dH' % len(TEXNAMES), *range(len(TEXNAMES))), len(TEXNAMES))
@@ -444,5 +537,9 @@ for off, vs in ((0x10, 36), (0x38, 36), (0x60, 12)):
     to = H.add(kb[o_t:o_t + 4 * n_t]); vo = H.add(kb[o_v:o_v + vs * n_v]); H.put(cam_ofs + off + 12, '<IIII', n_t, to, n_v, vo)
 arr(0x12C, struct.pack('<h', 0), 1)
 out = GAME + '/Creature/Neli/Neli%s.m2' % CAP
+if IRIS_STAND:
+    _sq = [r for r in set(IRIS_STAND) if r[1] > 0.5]; _op = [r for r in set(IRIS_STAND) if r[1] <= 0.5]
+    for nm_, L_ in (('squint', _sq), ('open', _op)):
+        if L_: print('IRIS_STAND', nm_, len(L_), 'max', max(L_), 'at rest', [r for r in L_ if r[2] == 0 and r[3] == 0][:2])
 open(out, 'wb').write(bytes(H.b))
 print('WROTE', out, len(H.b), 'bytes', '%.0fs' % (time.time() - T0))
