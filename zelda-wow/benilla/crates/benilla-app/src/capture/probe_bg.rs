@@ -1184,8 +1184,8 @@ fn report(arena: &Arena, net: &NetCommands, queue: &BattlefieldQueue, script: &m
         error!("PROBE bg: LUA ERROR {e}");
     }
 
-    // `LeaveBattlefield` sends nothing until the scoreboard's "ended" byte (`0x4abe66`), so a live
-    // match is left by a GM teleport; the server clears the slot on the map change.
+    // `LeaveBattlefield` leaves a live match (Zelda of Warcraft lets it, unlike the reference's "ended"
+    // gate at `0x4abe66`); the GM teleport below makes sure of it, and the server clears the slot.
     info!(
         "PROBE bg: LEAVING map {} (active_map={:?})",
         arena.map,

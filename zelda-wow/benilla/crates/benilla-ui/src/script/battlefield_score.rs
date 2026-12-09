@@ -120,8 +120,8 @@ impl super::UiScript {
         std::mem::take(&mut self.model_mut().battlefield_score_requests)
     }
 
-    /// `LeaveBattlefield()` calls that passed the "ended" gate; the app sends
-    /// `CMSG_LEAVE_BATTLEFIELD` with the active slot's map.
+    /// `LeaveBattlefield()` calls; the app sends `CMSG_LEAVE_BATTLEFIELD` with the active slot's map
+    /// while a battleground is active.
     pub fn take_battlefield_leave_requests(&mut self) -> u32 {
         std::mem::take(&mut self.model_mut().battlefield_leave_requests)
     }
@@ -285,14 +285,14 @@ pub(super) fn install(lua: &Lua) -> mlua::Result<()> {
         })?,
     )?;
 
-    // Nothing at all until the scoreboard's "ended" byte has arrived (`0x4abe66`).
+    // Deviates: the reference sends nothing until the scoreboard's "ended" byte (`0x4abe66`); Zelda of
+    // Warcraft lets the player leave a battleground at any time (ZeldaHUD's "Leave Battleground"
+    // button), so every call counts and the app sends it while a battleground is active.
     g.set(
         "LeaveBattlefield",
         lua.create_function(|lua, ()| {
             let mut model = lua.app_data_mut::<Model>().expect("model app_data");
-            if model.battlefield_board.scores.ended {
-                model.battlefield_leave_requests += 1;
-            }
+            model.battlefield_leave_requests += 1;
             Ok(())
         })?,
     )?;
@@ -437,8 +437,8 @@ mod tests {
         s.run("LeaveBattlefield()").unwrap();
         assert_eq!(
             s.take_battlefield_leave_requests(),
-            0,
-            "not ended: LeaveBattlefield sends nothing"
+            1,
+            "not ended: LeaveBattlefield still leaves (Zelda of Warcraft)"
         );
         s.set_battlefield_scores(BattlefieldScores {
             ended: true,

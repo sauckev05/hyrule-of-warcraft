@@ -150,9 +150,9 @@ fn drain_battlefield_score(
         }
     }
     if script.take_battlefield_leave_requests() > 0 {
-        let _ = commands.0.send(ClientCommand::LeaveBattlefield {
-            map_id: queue.active_map().unwrap_or(0),
-        });
+        if let Some(map_id) = queue.active_map() {
+            let _ = commands.0.send(ClientCommand::LeaveBattlefield { map_id });
+        }
     }
 }
 

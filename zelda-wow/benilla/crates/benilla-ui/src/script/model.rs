@@ -491,7 +491,7 @@ pub(crate) struct Model {
     pub(crate) battlefield_run_time_ms: u32,
     /// `RequestBattlefieldScoreData()` calls.
     pub(crate) battlefield_score_requests: u32,
-    /// `LeaveBattlefield()` calls that passed the "ended" gate.
+    /// `LeaveBattlefield()` calls.
     pub(crate) battlefield_leave_requests: u32,
     /// The battleground instance list and its scalars, as pushed.
     pub(crate) battlefield_list: super::battlefield_queue::BattlefieldListView,
