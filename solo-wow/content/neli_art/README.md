@@ -15,7 +15,9 @@ Every script used to make or fix Neli's game files is kept here, and a zip of th
 | mouth_closed.py | Repaints her lips closed on the face paint |
 | game_preview.py | Renders a model dump the way the game draws it (Blender `bpy`) |
 | m2tool.py | Reads a built Neli M2 and dumps it for game_preview.py (no Rust needed) |
-| texfix.py | Texture-only fixes on a built patch-N.MPQ: eye rim, gap filling, clean mip levels, overlay normals |
+| texfix.py | Texture-only fixes on a built patch-N.MPQ: eye rim, gap filling, clean mip levels, overlay normals (skips Blush and Glow pages, and any page its pieces barely cover) |
+| fix_brows.py | `fix_brows.py in.m2 out.m2`: keeps the eyebrows on the face in every animation (refits their keys to the skin) |
+| fix_twirl.py | `fix_twirl.py in.m2 out.m2 [aid=113]`: holds both arms in their hands-together pose through the twirl's spin |
 | blpmip.py | Decodes one mip level of each BLP, to preview how she looks at a distance |
 
 ## Rebuilt toolchain: edit a built model in Blender (Neli, and Vanessa on Neli's skeleton)

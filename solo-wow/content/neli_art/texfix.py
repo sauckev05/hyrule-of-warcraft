@@ -150,13 +150,14 @@ def main(src, dst):
     for n in names:
         if not n.lower().endswith('.blp'): continue
         b = files[n]; alpha = b[9] != 0
-        if 'blush' in n.lower(): continue               # the flush's colour ramp (64 x 8): left as it is
+        if 'blush' in n.lower() or 'glow' in n.lower(): continue   # the flush's colour ramp and the lantern's glow: left as they are
         a = np.asarray(Image.open(io.BytesIO(b)).convert('RGBA')).astype(np.float32); H_, W_ = a.shape[:2]
         us = users.get(n.lower(), [])
         if 'face' in n.lower() and us: a = fix_rim(a, models[us[0][0]], us[0][1]['tex'])
         if us and W_ >= 64:
             cov = np.zeros((H_, W_), bool)
             for mn, s in us: cov |= raster([sub_geo(models[mn], s)], W_, H_)[1]
+            if cov.mean() < 0.005: print(n, 'left as it is: its pieces cover almost none of the page'); continue
             grow = np.asarray(Image.fromarray((cov * 255).astype(np.uint8)).filter(__import__('PIL.ImageFilter', fromlist=['x']).MaxFilter(5))) > 0
             a = fill_gaps(a, grow)
         files[n] = blp_dxt(a, alpha); print(n, W_, H_, 'alpha' if alpha else 'opaque', len(us), 'batches')
