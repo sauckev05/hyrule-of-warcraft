@@ -18,6 +18,24 @@ Every script used to make or fix Neli's game files is kept here, and a zip of th
 | texfix.py | Texture-only fixes on a built patch-N.MPQ: eye rim, gap filling, clean mip levels, overlay normals |
 | blpmip.py | Decodes one mip level of each BLP, to preview how she looks at a distance |
 
+## Rebuilt toolchain: edit a built model in Blender (Neli, and Vanessa on Neli's skeleton)
+| Script | What it does |
+| --- | --- |
+| m2io.py | Reads and writes Neli-style v256 M2 files completely (bones, keys, batches, colours, transparency, attachments, camera). `python3 m2io.py X.m2` checks a byte-exact round trip |
+| blender_import.py | M2 -> .blend: armature 'Rig' (bones b000..., rest at the pivots, no rotation, so pose keys are the file's keys), one skinned mesh per batch, one Action per sequence, the rest in the text block 'm2_extra' |
+| blender_export.py | .blend -> M2: bones, every Action with m2_aid, every mesh with m2_batch (four strongest vertex groups per vertex) |
+
+Checked on all four looks (2026-12-09): M2 -> Blender -> M2 gives the same model (bones, every key, weights, UVs,
+batches; normals within 0.006, Blender's own precision), and Blender's pose equals the game's skinning exactly.
+
+### Making Vanessa from Neli
+1. `python3 blender_import.py NeliDay.m2 vanessa.blend <folder with Neli's .blp>`
+2. In vanessa.blend: give her own meshes (triangles; vertex groups named b### for the bones; a 'UVMap'; copy the
+   m2_batch / m2_mesh / m2_unit properties from the Neli batch each replaces), rename the textures in 'm2_extra'
+   (Creature\\Vanessa\\...), and keep or edit any Action (pose bones are keyed directly).
+3. `python3 blender_export.py vanessa.blend Vanessa.m2`, BLP pages with texfix.py's blp_dxt (box mips, gaps filled).
+4. Pack and register like content/build_neli.py does for Neli (its own patch MPQ + CreatureModelData/DisplayInfo rows).
+
 ## Early versions (for reference only)
 `early/` holds the first versions of neli_rig.py, neli_anim.py and clips.py.
 
