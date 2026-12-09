@@ -676,3 +676,18 @@ installed on the PC with models in `E:\.ollama` (unused).
   (GO 191511, display 443 MonestaryBossDoor, size 0.8) at both ends of each passage, the front doors GO 191510 (0.95);
   guids 5409010-5409016, gameobject_addon animprogress 0. Core: doors 191510-191539 toggle by hand (GameObject::Use).
   Installed: patch-V 5a40d932, 028 06320a9c, mangosd faf19f1e (backup mangosd.before-manor-doors.exe 24723aab).
+
+## Neli fixes + manor front doors (installed 2026-12-08 evening)
+- Neli (art in /home/claude/neli; copies of the changed scripts in solo-wow/content/neli_art): back-of-skirt panels skb_l/r
+  swing back with her heels (walk/run); the rigid game iris is fitted to the eye's curve while she glances (squint and
+  blinks untouched - the user wants the squint exactly as it was); brows draw from their own texture NeliBrow.blp
+  (page 6); sleep_down/up (99/101) = bed_climb.py (back to the bed's side, hop up, knees up, curl up), the sleep loop
+  lies where it ends (BED_X -0.86, BED_H 0.546). No teleports in the bed scripts.
+- Beds: manor InnBedCanopy at 0.6 (child size, head to the wall, centre (-9138.45, -1125.78)); she walks round the foot
+  to the middle of its south side. Stormwind test bed DuskwoodBed 0.642 turned round (orientation pi).
+- Front doors 191510: display 7900 ValemontIronDoor (BlackRockIronDoor01 copy with its own texture,
+  valemont/build_front_door.py); client GameObjectDisplayInfo.dbc in patch-V is the server's table + that row.
+- Installed: patch-N a99b81c7, patch-V 4e1b9219, 027 4084ec62, 028 537514ac, server data\dbc\GameObjectDisplayInfo
+  ebc72f39 (backups *.before-nelifix, GameObjectDisplayInfo.dbc.before-frontdoor).
+- Pending: Neli's skin from her mother's (Katrana, display 8769, bake 30abbecf8ccfbe8811853bf67425e2e6.blp) - the
+  user extracts it with MPQEditor into _download\extract.
