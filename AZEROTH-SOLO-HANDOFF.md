@@ -704,3 +704,19 @@ installed on the PC with models in `E:\.ollama` (unused).
   (BattleGroundHandler.cpp, solocraft.patch) no longer refuses the leave in combat; deserter rules unchanged.
 - Installed: ZeldaWoW\benilla.exe 49dff8a5 (backup benilla.before-bgleave2.exe 04e41f1a), server\mangosd.exe
   8161dec3 (backup mangosd.before-bgleave.exe faf19f1e). Untested live.
+
+## Checklist batch 1 (installed 2026-12-08, commit 3db1a5dd)
+- Plunge only from height: Benilla publishes ZeldaPlungeReady() (player/zelda_roll.rs: airborne and either the double
+  jump was used or she has dropped >= PLUNGE_MIN_DROP 1.6 yd); ZeldaControls.lua sends it as .zslash's 3rd arg and the
+  server (ZeldaCommands.cpp) only plunges when it is 1. A plain jump + attack is a normal air slash.
+- Mana potions restore mana again: Zelda.ManaPotionShield default false; patch-Z Spell.dbc descriptions back to
+  'Restores $s1 mana.' (437 438 2023 11903 17530 17531 21395 21396); Navi guide text (023) without the shield line.
+  Warriors still can't drink them until the magic meter exists.
+- Dungeon doors stay open: GameObject::SetGoState hook records opened doors per instance (characters table
+  zelda_instance_doors, created on startup) and reopens them when the instance reloads; Zelda.DoorsStayOpen (default on).
+- Keys 8 and 9 (subscreen.lua): opening is refused in combat ("You can't open that during combat."); closing still works.
+- Darkmoon Faire follows the in-game week (ZeldaGameDayIndex, Monday = 0): building Mon-Wed (event 23) and Thu-Fri
+  (26), open Sat-Sun (4); 28/37/5 off. Zelda.FaireWeek (default on), GameEventMgr overrides.
+- Installed: benilla.exe 347516c2 (backup benilla.before-checklist1.exe 49dff8a5), mangosd.exe 4df0dd85 (backup
+  mangosd.before-checklist1.exe 8161dec3), patch-Z 4f4ae6c9 (.before-potions fb7aeb35), 023 9acd0075
+  (.before-potions 2f897425), ZeldaControls.lua 8beb9ec1 / subscreen.lua 264eba14 (*.before-checklist1.bak). Untested live.
