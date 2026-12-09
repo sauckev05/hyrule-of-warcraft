@@ -691,3 +691,8 @@ installed on the PC with models in `E:\.ollama` (unused).
   ebc72f39 (backups *.before-nelifix, GameObjectDisplayInfo.dbc.before-frontdoor).
 - Pending: Neli's skin from her mother's (Katrana, display 8769, bake 30abbecf8ccfbe8811853bf67425e2e6.blp) - the
   user extracts it with MPQEditor into _download\extract.
+- Skin (installed 2026-12-08): neli_skin.py re-tones her face/dress pages toward her mother's (Katrana's bake
+  30abbecf...blp, extracted from texture.MPQ into _download\extract\textures) with its grain. In use: the middle,
+  SKINMIX 0.5 - patch-N 08d2fd81. Saved beside it in Data\ (not loaded): patch-N.MPQ.skin-old a99b81c7 (her old pale
+  skin, = the previous install), .skin-middle 08d2fd81, .skin-mother 2a38a8d8 (SKINMIX 1.0). To switch, copy one over
+  patch-N.MPQ with the game closed.
