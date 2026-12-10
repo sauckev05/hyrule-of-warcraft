@@ -32,7 +32,7 @@ STONE_N = (CX - 148.0, CY, WALK_Z)                         # where it leaves the
 WOOD = None                                                # (the footbridge was dropped: the little island now joins the west bank)
 DRIVE = [(CX - 42.0, CY), (CX - 148.0, CY)]                # the manor's drive: from the short gravel apron at the door to the bridge
 MAIN_ROAD = (-9577.0, -900.0)                              # the top of the main road's bend, south-west of the lake
-VIA = [(-9339.0, -1036.5), (-9356.0, -1023.0), (-9378.0, -1006.0), (-9420.0, -990.0), (-9475.0, -963.0), (-9530.0, -930.0)]
+VIA = [(-9333.0, -1040.27), (-9339.0, -1040.27), (-9346.0, -1038.0), (-9356.0, -1023.0), (-9378.0, -1006.0), (-9420.0, -990.0), (-9475.0, -963.0), (-9530.0, -930.0)]
 # the west channel between the little island and the west bank, filled from the lake's edge to where it meets the east channel
 FILL = [(-9316.0, -995.0), (-9303.0, -1022.0), (-9322.0, -1036.0), (-9343.0, -1040.0), (-9360.0, -1046.0), (-9371.0, -1054.0),
         (-9383.0, -1049.0), (-9379.0, -1035.0), (-9369.0, -1023.0), (-9356.0, -1013.0), (-9340.0, -1005.0), (-9326.0, -997.0)]
@@ -142,7 +142,7 @@ def route(ter):
     each point with the height the ground should have there"""
     R = dict(fill=fill_field(ter))
     K = np.array([STONE_S[:2]] + VIA + [(MAIN_ROAD[0] + 6.0, MAIN_ROAD[1] - 4.0), MAIN_ROAD])
-    tck, _ = splprep([K[:, 0], K[:, 1]], s=6.0, k=3); x, y = splev(np.linspace(0, 1, 320), tck); road = np.c_[x, y]
+    tck, _ = splprep([K[:, 0], K[:, 1]], s=1.0, k=3); x, y = splev(np.linspace(0, 1, 320), tck); road = np.c_[x, y]
     L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(road, axis=0), axis=1))]
     hr = base_height(R, road[:, 0], road[:, 1], ter.h(road[:, 0], road[:, 1]))
     # profile: the ground smoothed along the road (25 yd), leaving the bridge at its deck height
@@ -184,13 +184,19 @@ def new_height(R, X, Y, h0):
 def road_masks(R, X, Y, seed=7):
     """cobble, dirt and grass weights (0..1) at ground points"""
     d, _ = nearest_on(R['road'], R['zroad'], X, Y); d2, _ = nearest_on(R['island'], R['zisland'], X, Y)
-    rng = np.random.default_rng(seed); n = ndimage.gaussian_filter(rng.standard_normal((64, 64)), 3) * 6
-    jit = n[(np.abs(np.asarray(X) * 0.7).astype(int)) % 64, (np.abs(np.asarray(Y) * 0.7).astype(int)) % 64]
+    # edge wobble: smooth noise that wraps seamlessly (a plain lookup jumped where its index wrapped round, putting a
+    # step in the road's edges every 91 yards)
+    rng = np.random.default_rng(seed); n = ndimage.gaussian_filter(rng.standard_normal((64, 64)), 3, mode='wrap'); n *= 0.6 / n.std()
+    jit = ndimage.map_coordinates(n, [np.ravel(np.asarray(X, float) * 0.7) % 64, np.ravel(np.asarray(Y, float) * 0.7) % 64], order=1, mode='grid-wrap').reshape(np.shape(X))
     dc = np.minimum(d, d2 - 0.6) + jit * 0.8                                                   # the drive a little wider
     cob = np.clip((4.6 - dc) / 1.6, 0, 1)
     dirt = np.clip((7.5 - dc) / 2.2, 0, 1) * (1 - cob) * 0.85
-    for (px, py, pz), r in ((STONE_S, 8.5), (STONE_N, 8.5)):
-        dd = np.hypot(X - px, Y - py) + jit * 0.8; cp = np.clip((r - dd) / 1.6, 0, 1); cob = np.maximum(cob, cp); dirt = dirt * (1 - cp)
+    # aprons at both bridge ends: as wide as the deck where it meets the ground, narrowing evenly to the road over 12 yd
+    for (px, py, pz), out_dir in ((STONE_S, -1.0), (STONE_N, 1.0)):
+        a = (np.asarray(X) - px) * out_dir; l = np.abs(np.asarray(Y) - py)
+        t = np.clip(a / 12.0, 0, 1); hw = 8.6 - (8.6 - 4.6) * t * t * (3 - 2 * t)
+        cp = np.clip((hw - l - jit * 0.4) / 1.4, 0, 1) * np.clip((a + 3.0) / 1.0, 0, 1) * np.clip((13.0 - a) / 1.0, 0, 1)
+        cob = np.maximum(cob, cp); dirt = np.maximum(dirt * (1 - cp), np.clip((hw + 2.8 - l - jit * 0.4) / 2.0, 0, 1) * (1 - cob) * 0.85 * (a > -3) * (a < 13))
     # the new land (grown island, filled channel) and the old shores now inland: grass, with dirt along the water
     edge = np.minimum((grow_s(X, Y) - 1.0) * min(GROW['aX'], GROW['aY']), poly_sdf(FILL, X, Y))
     zone = np.clip((9.0 - edge) / 3.0, 0, 1)
