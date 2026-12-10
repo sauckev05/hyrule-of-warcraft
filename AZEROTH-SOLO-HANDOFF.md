@@ -826,3 +826,15 @@ installed on the PC with models in `E:\.ollama` (unused).
   Neli's scripted bed walk now paths on the navmesh: if it misbehaves, put the stub tiles back.
 - Extractor note: World\Dreaming\Passivedoodads\Flowers\Dreampurpleflower01.m2 (used in the manor garden) does not exist
   in this client, so those flowers are invisible in game. Log: AzerothSolo\valemont-collision.log.
+
+## Valemont recolour: less purple (installed 2026-12-10)
+- User: the hall/house/wing were far too purple next to the stable. `valemont/recolor_exterior.py` re-tints 17 VM_ textures
+  from their own brightness (old tints were proportional to luminance): Stormwind walls/supports/trim + the house/wing
+  INT_ walls, trim, ceilings -> dark weathered timber (0.40,0.31,0.24) blending to warm grey plaster (0.50,0.47,0.43);
+  posts/beams/int trim/ceilings all timber; STRMWND_WINDOWS_01 + DUSKWOOD_WND_EXT__01 -> dark frames, warm amber panes;
+  STRMWND_HROOF_02 (light pink) -> the stable roof's deep purple; STAINEDGLASS -> red/blue/gold/green/violet jewel tones.
+  Kept: all other roofs (purple), checker floor, runner, banners, stable/tower/wall/greenhouse textures.
+- `valemont/install_recolor.py` rebuilds patch-V from the installed one with those files replaced (65 files, all re-read
+  and compared). `valemont/render_recolor.py` = textured Blender before/after (fixes blp_png's backslash basename).
+- Installed: patch-V 66e6d899 (backup patch-V.MPQ.before-recolor e81dba6a). Textures only: no collision re-run needed.
+  NOTE for the elevation install: build on top of THIS patch-V (66e6d899), not the /tmp/el/in copy (e81dba6a).
