@@ -10,7 +10,7 @@ ValemontManor_000.wmo, and the server's 0004933.map), so the lost /tmp/wmo pipel
   - doodads (trees, bushes, rocks) on the road, the landing and the paths are removed;
   - the server height tile gets the same terrain.
     python3 entrance.py <in_dir> <out_dir>
-in_dir holds World/Maps/Azeroth/Azeroth_33_49.adt, World/wmo/Azeroth/Buildings/Valemont/ValemontManor_000.wmo and
+in_dir holds World/Maps/Azeroth/Azeroth_33_49.adt, World/wmo/Azeroth/Buildings/Valemont/ValemontManor_000.wmo and _007.wmo and
 server/0004933.map; out_dir gets the same paths."""
 import sys, os, struct, math, json, numpy as np
 from scipy import ndimage
@@ -434,10 +434,120 @@ def main(IN, OUT):
     json.dump({k: np.asarray(v).tolist() for k, v in R.items() if k not in ('fill', 'shore')}, open(os.path.join(OUT, 'route.json'), 'w')) if os.path.isdir(OUT) else None
     gone = edit_adt(os.path.join(IN, adt), os.path.join(OUT, adt), R, ter)
     os.makedirs(os.path.dirname(os.path.join(OUT, wmo)), exist_ok=True); strip_plank(os.path.join(IN, wmo), os.path.join(OUT, wmo))
+    w7 = wmo.replace('_000.wmo', '_007.wmo'); symmetric_gate(os.path.join(IN, w7), os.path.join(OUT, w7), mirror_count=2)
     edit_map(os.path.join(IN, 'server/0004933.map'), os.path.join(OUT, 'server/0004933.map'), R)
     L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(R['road'], axis=0), axis=1))]
     print('  road %.0f yd, %.1f -> %.1f high, steepest %.0f%%' % (L[-1], R['zroad'][0], R['zroad'][-1], 100 * np.abs(np.diff(R['zroad']) / np.maximum(np.diff(L), 1e-3)).max()))
     return R
+
+
+# ---------------------------------------------------------------- the shore wall: symmetric either side of the gate
+def wall_components(V, F):
+    import scipy.sparse as sp, scipy.sparse.csgraph as cg
+    n = len(V); rows = np.r_[F[:, 0], F[:, 1], F[:, 2]]; cols = np.r_[F[:, 1], F[:, 2], F[:, 0]]
+    nc, lab = cg.connected_components(sp.coo_matrix((np.ones(len(rows)), (rows, cols)), shape=(n, n)), directed=False)
+    return lab
+
+def symmetric_gate(src, dst, mirror_count=4):
+    """The wall's left side (local +y) gets the right side's posts mirrored across the drive (y = 0) for `mirror_count`
+    posts past the gate post; left posts in between that have no mirror are taken out, and the last moved post is joined
+    to the first unchanged one. Pieces move rigidly with their post; wall panels are re-laid between their new posts."""
+    b = bytearray(open(src, 'rb').read()); off = 0
+    while b[off:off + 4][::-1] != b'MOGP': off += 8 + struct.unpack_from('<I', b, off + 4)[0]
+    end = off + 8 + struct.unpack_from('<I', b, off + 4)[0]; sub = {}; p = off + 8 + 0x44
+    while p + 8 <= end:
+        t2 = b[p:p + 4][::-1].decode('latin1'); m = struct.unpack_from('<I', b, p + 4)[0]; sub[t2] = (p + 8, m); p += 8 + m
+    get = lambda t, dt, k: np.frombuffer(bytes(b[sub[t][0]:sub[t][0] + sub[t][1]]), dt).reshape(-1, k).copy()
+    V = get('MOVT', '<f4', 3); N = get('MONR', '<f4', 3); F = get('MOVI', '<u2', 3).astype(int); M = get('MOPY', 'u1', 2)[:, 1]
+    lab = wall_components(V, F); flab = lab[F[:, 0]]
+    caps = []
+    for c in sorted(set(flab[M == 63])):
+        P = V[np.unique(F[flab == c].ravel())]; caps.append(((P[:, 0].min() + P[:, 0].max()) / 2, (P[:, 1].min() + P[:, 1].max()) / 2))
+    caps = np.array(caps); caps = caps[np.argsort(np.arctan2(caps[:, 1], caps[:, 0]))]
+    # the two gate posts: nearest the drive's line, on each side
+    gx = caps[:, 0] < -100
+    right = [i for i in np.argsort(-caps[:, 1]) if gx[i] and caps[i, 1] < 0]           # walking away from the gate on -y
+    left = [i for i in np.argsort(caps[:, 1]) if gx[i] and caps[i, 1] > 0]
+    # follow each side by angle order from its gate post
+    n = len(caps); gR = right[0]; gL = left[0]
+    ang = np.arctan2(caps[:, 1], caps[:, 0])
+    stepR = -1 if ang[(gR - 1) % n] < ang[gR] or True else 1
+    def chain(start, direction, k):
+        return [(start + direction * i) % n for i in range(k)]
+    # right side runs to decreasing angle (-174 -> -165 -> ...), left side to increasing negative... use the y sign
+    R_ = chain(gR, 1 if caps[(gR + 1) % n, 1] < caps[gR, 1] else -1, mirror_count + 2)
+    L_ = chain(gL, 1 if caps[(gL + 1) % n, 1] > caps[gL, 1] else -1, 12)
+    target = {L_[i]: np.array([caps[R_[i], 0], -caps[R_[i], 1]]) for i in range(mirror_count + 1)}
+    # the first left post that is already beyond the mirrored chain's last post (further along the wall) stays and joins
+    last = target[L_[mirror_count]]; keep_from = None
+    sgn = np.sign(np.arctan2(caps[L_[1], 1], caps[L_[1], 0]) - np.arctan2(caps[L_[0], 1], caps[L_[0], 0]))
+    for j in range(mirror_count + 1, len(L_)):
+        q = caps[L_[j]]
+        if sgn * (np.arctan2(q[1], q[0]) - np.arctan2(last[1], last[0])) > 0.08: keep_from = j; break
+    dropped = L_[mirror_count + 1:keep_from]
+    newpos = {i: caps[i].copy() for i in range(n)}; newpos.update(target)
+    # chain on the left after the change: L_0..L_m (moved), then L_keep_from (unchanged)
+    def owner(ci):
+        P = V[np.unique(F[flab == ci].ravel())][:, :2]; cen = (P.min(0) + P.max(0)) / 2; ext = (P.max(0) - P.min(0)).max()
+        dp = np.linalg.norm(caps - cen, axis=1); j = int(np.argmin(dp))
+        if ext < 7.5 and dp[j] < 5.5: return ('post', j)
+        best = None
+        for a_, b_ in zip(L_[:-1] + R_[:-1], L_[1:] + R_[1:]):
+            pa, pb = caps[a_], caps[b_]; v = pb - pa; Ls = np.linalg.norm(v); t = np.clip((cen - pa) @ v / Ls ** 2, 0, 1)
+            dd = np.linalg.norm(cen - (pa + t * v))
+            if dd < 6.0 and (best is None or dd < best[0]): best = (dd, a_, b_)
+        if best: return ('seg', best[1], best[2])
+        return ('post', j) if dp[j] < 6.5 else None
+    moved = set(target) | set(dropped)
+    newseg = {}
+    for i in range(mirror_count): newseg[(L_[i], L_[i + 1])] = (L_[i], L_[i + 1])
+    newseg[(L_[mirror_count], L_[mirror_count + 1])] = (L_[mirror_count], L_[keep_from])       # re-laid to the kept post
+    killed = 0; movedc = 0; global UNOWNED; UNOWNED = []
+    for ci in set(flab):
+        if ci < 0: continue
+        own = owner(ci)
+        if own is None:
+            Pq = V[np.unique(F[flab == ci].ravel())][:, :2]
+            dl = min(np.linalg.norm(Pq - caps[j], axis=1).min() for j in L_[:keep_from + 1])
+            if dl < 12: UNOWNED.append((ci, Pq.mean(0).round(1), Pq.min(0).round(1), Pq.max(0).round(1), sorted(set(M[flab == ci]))))
+            continue
+        vi = np.unique(F[flab == ci].ravel())
+        if own[0] == 'post':
+            j = own[1]
+            if j in dropped: F[flab == ci] = F[flab == ci][:, :1]; killed += 1; continue
+            if j not in target: continue
+            d = newpos[j] - caps[j]
+            # a mirrored post faces like its mirror: reflect its pieces across its own centre line (y), keep z
+            V[vi, :2] = np.c_[V[vi, 0] - caps[j, 0] + newpos[j][0], V[vi, 1] - caps[j, 1] + newpos[j][1]]; movedc += 1
+            continue
+        a_, b_ = own[1], own[2]; key = (a_, b_) if (a_, b_) in newseg or (a_, b_) not in newseg else (a_, b_)
+        k2 = (a_, b_) if (a_, b_) in newseg else ((b_, a_) if (b_, a_) in newseg else None)
+        if a_ in dropped or b_ in dropped:
+            if k2 is None or (newseg.get(k2, (None, None))[1] not in (a_, b_) and False):
+                pass
+        if k2 is None:
+            if a_ in dropped or b_ in dropped: F[flab == ci] = F[flab == ci][:, :1]; killed += 1
+            continue
+        s0, s1 = k2; t0_, t1_ = newseg[k2]
+        pa, pb = caps[s0], caps[s1]; qa, qb = newpos[t0_], newpos[t1_]
+        v = pb - pa; Lo = np.linalg.norm(v); e = v / Lo; nrm = np.array([-e[1], e[0]])
+        v2 = qb - qa; Ln = np.linalg.norm(v2); e2 = v2 / Ln; n2 = np.array([-e2[1], e2[0]])
+        P = V[vi, :2] - pa; u = P @ e; w = P @ nrm
+        V[vi, :2] = qa + np.outer(u * Ln / Lo, e2) + np.outer(w, n2)
+        ca, sa = e2 @ e, e2 @ nrm                                                      # rotate normals by the same turn
+        N2 = N[vi, :2] @ np.array([[ca, sa], [-sa, ca]]); N[vi, :2] = N2; movedc += 1
+    b[sub['MOVT'][0]:sub['MOVT'][0] + sub['MOVT'][1]] = V.astype('<f4').tobytes()
+    b[sub['MONR'][0]:sub['MONR'][0] + sub['MONR'][1]] = N.astype('<f4').tobytes()
+    b[sub['MOVI'][0]:sub['MOVI'][0] + sub['MOVI'][1]] = F.astype('<u2').tobytes()
+    # render batches: bounding boxes from their faces
+    mb = sub['MOBA']
+    for i in range(mb[1] // 24):
+        f = struct.unpack_from('<6hIHHHBB', b, mb[0] + i * 24); s0, cnt = f[6], f[7]
+        idx = F.ravel()[s0:s0 + cnt]
+        if len(idx): lo = np.floor(V[idx].min(0)).astype(int); hi = np.ceil(V[idx].max(0)).astype(int); struct.pack_into('<6h', b, mb[0] + i * 24, *lo, *hi)
+    open(dst, 'wb').write(b)
+    print('  shore wall: left of the gate mirrored from the right (%d posts moved, %d dropped, %d pieces moved, %d taken out)' % (len(target), len(dropped), movedc, killed))
+    return {int(k): v.tolist() for k, v in target.items()}, [int(x) for x in dropped], caps
 
 if __name__ == '__main__':
     os.makedirs(sys.argv[2], exist_ok=True); main(sys.argv[1], sys.argv[2])
