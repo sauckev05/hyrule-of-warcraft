@@ -817,3 +817,12 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Road edge noise now wraps seamlessly (the old lookup stepped every 91 yd).
 - Installed: patch-V e81dba6a (backup patch-V.MPQ.before-entrance2 ce3eeffa), server 0004933.map 1263c30f (backup
   .before-entrance2 54e80481). 029 unchanged (0c98256c). Record: valemont/removed (283 client models now).
+
+## Valemont collision data (run 2026-12-10)
+- The user ran AzerothSolo\VALEMONT-COLLISION.bat (content/valemont/collision): vmaps rebuilt for every map with patch-V
+  copied to patch-99.MPQ for the run (the extractor only reads numbered patches) - manor, Plaguelands bridge and the iron
+  door extracted, tile 000_33_49 holds the manor and the bridge; old vmaps kept as server\data\vmaps.before-valemont.
+  mmaps 0004833/34, 0004933/34 built for real (were stubs; old stubs *.before-valemont). vmap LOS/height and mmaps are on.
+  Neli's scripted bed walk now paths on the navmesh: if it misbehaves, put the stub tiles back.
+- Extractor note: World\Dreaming\Passivedoodads\Flowers\Dreampurpleflower01.m2 (used in the manor garden) does not exist
+  in this client, so those flowers are invisible in game. Log: AzerothSolo\valemont-collision.log.
