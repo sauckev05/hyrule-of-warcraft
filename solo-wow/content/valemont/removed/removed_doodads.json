@@ -1,0 +1,4422 @@
+[
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10787,
+  "X": -8980.85,
+  "Y": -981.97,
+  "Z": 65.39,
+  "rotation": [
+   0.0,
+   21.54,
+   0.0
+  ],
+  "scale": 0.769,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10788,
+  "X": -8982.0,
+  "Y": -979.52,
+  "Z": 65.45,
+  "rotation": [
+   0.0,
+   229.88,
+   0.0
+  ],
+  "scale": 1.11,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10789,
+  "X": -8981.74,
+  "Y": -978.49,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   33.99,
+   0.0
+  ],
+  "scale": 0.97,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10790,
+  "X": -8984.18,
+  "Y": -997.51,
+  "Z": 65.42,
+  "rotation": [
+   0.0,
+   222.41,
+   0.0
+  ],
+  "scale": 0.901,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10791,
+  "X": -8980.68,
+  "Y": -981.04,
+  "Z": 66.09,
+  "rotation": [
+   0.0,
+   210.85,
+   0.0
+  ],
+  "scale": 0.896,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120701,
+  "X": -8969.66,
+  "Y": -981.14,
+  "Z": 63.0,
+  "rotation": [
+   0.0,
+   1332.73,
+   0.0
+  ],
+  "scale": 1.132,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10792,
+  "X": -8987.85,
+  "Y": -1002.6,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   300.22,
+   0.0
+  ],
+  "scale": 0.756,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10793,
+  "X": -8996.48,
+  "Y": -1024.12,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   14.32,
+   0.0
+  ],
+  "scale": 0.945,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad01.mdx",
+  "uid": 10794,
+  "X": -8990.1,
+  "Y": -1016.35,
+  "Z": 65.47,
+  "rotation": [
+   0.0,
+   308.27,
+   0.0
+  ],
+  "scale": 0.849,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad01.mdx",
+  "uid": 10795,
+  "X": -8989.0,
+  "Y": -1011.06,
+  "Z": 65.5,
+  "rotation": [
+   0.0,
+   112.13,
+   0.0
+  ],
+  "scale": 0.835,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 10796,
+  "X": -8991.83,
+  "Y": -1012.8,
+  "Z": 65.54,
+  "rotation": [
+   0.0,
+   313.75,
+   0.0
+  ],
+  "scale": 0.884,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 10797,
+  "X": -8991.02,
+  "Y": -1026.88,
+  "Z": 65.51,
+  "rotation": [
+   0.0,
+   250.81,
+   0.0
+  ],
+  "scale": 0.907,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 10798,
+  "X": -8988.25,
+  "Y": -1022.29,
+  "Z": 65.47,
+  "rotation": [
+   0.0,
+   255.15,
+   0.0
+  ],
+  "scale": 0.985,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10799,
+  "X": -8998.61,
+  "Y": -1063.78,
+  "Z": 65.47,
+  "rotation": [
+   0.0,
+   234.28,
+   0.0
+  ],
+  "scale": 0.776,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10800,
+  "X": -8993.89,
+  "Y": -1033.97,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   280.73,
+   0.0
+  ],
+  "scale": 1.179,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10801,
+  "X": -8992.28,
+  "Y": -1036.85,
+  "Z": 65.13,
+  "rotation": [
+   0.0,
+   7.48,
+   0.0
+  ],
+  "scale": 1.113,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10802,
+  "X": -8994.54,
+  "Y": -1036.04,
+  "Z": 65.56,
+  "rotation": [
+   0.0,
+   105.64,
+   0.0
+  ],
+  "scale": 1.155,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10803,
+  "X": -8994.03,
+  "Y": -1033.83,
+  "Z": 65.4,
+  "rotation": [
+   0.0,
+   79.84,
+   0.0
+  ],
+  "scale": 1.067,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10804,
+  "X": -8999.3,
+  "Y": -1063.92,
+  "Z": 65.58,
+  "rotation": [
+   0.0,
+   259.24,
+   0.0
+  ],
+  "scale": 0.856,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10815,
+  "X": -9030.39,
+  "Y": -930.36,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   276.48,
+   0.0
+  ],
+  "scale": 0.781,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10816,
+  "X": -9028.14,
+  "Y": -932.56,
+  "Z": 65.49,
+  "rotation": [
+   0.0,
+   276.13,
+   0.0
+  ],
+  "scale": 1.225,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10817,
+  "X": -9031.9,
+  "Y": -929.58,
+  "Z": 65.43,
+  "rotation": [
+   0.0,
+   210.19,
+   0.0
+  ],
+  "scale": 1.24,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10819,
+  "X": -9013.8,
+  "Y": -951.8,
+  "Z": 65.31,
+  "rotation": [
+   0.0,
+   301.49,
+   0.0
+  ],
+  "scale": 1.179,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10820,
+  "X": -9006.55,
+  "Y": -959.61,
+  "Z": 65.25,
+  "rotation": [
+   0.0,
+   177.41,
+   0.0
+  ],
+  "scale": 1.168,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10821,
+  "X": -9005.09,
+  "Y": -961.64,
+  "Z": 65.41,
+  "rotation": [
+   0.0,
+   11.53,
+   0.0
+  ],
+  "scale": 1.075,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10822,
+  "X": -9004.2,
+  "Y": -961.26,
+  "Z": 65.25,
+  "rotation": [
+   0.0,
+   278.82,
+   0.0
+  ],
+  "scale": 0.964,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10823,
+  "X": -9005.32,
+  "Y": -959.73,
+  "Z": 66.01,
+  "rotation": [
+   0.0,
+   72.74,
+   0.0
+  ],
+  "scale": 1.034,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10824,
+  "X": -9012.59,
+  "Y": -952.05,
+  "Z": 65.83,
+  "rotation": [
+   0.0,
+   59.57,
+   0.0
+  ],
+  "scale": 0.85,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10825,
+  "X": -9015.97,
+  "Y": -949.2,
+  "Z": 65.46,
+  "rotation": [
+   0.0,
+   202.77,
+   0.0
+  ],
+  "scale": 1.213,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10826,
+  "X": -9014.29,
+  "Y": -950.08,
+  "Z": 65.25,
+  "rotation": [
+   0.0,
+   327.92,
+   0.0
+  ],
+  "scale": 1.119,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10827,
+  "X": -9024.18,
+  "Y": -935.44,
+  "Z": 65.45,
+  "rotation": [
+   0.0,
+   343.04,
+   0.0
+  ],
+  "scale": 1.209,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad01.mdx",
+  "uid": 10828,
+  "X": -9001.86,
+  "Y": -956.43,
+  "Z": 65.49,
+  "rotation": [
+   0.0,
+   40.67,
+   0.0
+  ],
+  "scale": 0.756,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad01.mdx",
+  "uid": 10829,
+  "X": -9006.53,
+  "Y": -955.24,
+  "Z": 65.52,
+  "rotation": [
+   0.0,
+   64.26,
+   0.0
+  ],
+  "scale": 1.013,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 10830,
+  "X": -9003.19,
+  "Y": -952.58,
+  "Z": 65.43,
+  "rotation": [
+   0.0,
+   49.46,
+   0.0
+  ],
+  "scale": 1.198,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 10831,
+  "X": -9008.73,
+  "Y": -948.88,
+  "Z": 65.47,
+  "rotation": [
+   0.0,
+   351.14,
+   0.0
+  ],
+  "scale": 0.994,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 10832,
+  "X": -9009.97,
+  "Y": -946.73,
+  "Z": 65.47,
+  "rotation": [
+   0.0,
+   243.22,
+   0.0
+  ],
+  "scale": 0.811,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy02.mdx",
+  "uid": 10833,
+  "X": -9019.14,
+  "Y": -1013.28,
+  "Z": 69.89,
+  "rotation": [
+   0.0,
+   31.0,
+   0.0
+  ],
+  "scale": 1.015,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 10834,
+  "X": -9021.94,
+  "Y": -1009.55,
+  "Z": 70.33,
+  "rotation": [
+   0.0,
+   144.0,
+   0.0
+  ],
+  "scale": 0.833,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 10835,
+  "X": -9016.54,
+  "Y": -1059.76,
+  "Z": 68.35,
+  "rotation": [
+   0.0,
+   11.66,
+   0.0
+  ],
+  "scale": 0.802,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 10836,
+  "X": -9015.04,
+  "Y": -1062.59,
+  "Z": 68.4,
+  "rotation": [
+   0.0,
+   315.31,
+   0.0
+  ],
+  "scale": 1.174,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10840,
+  "X": -9066.39,
+  "Y": -910.06,
+  "Z": 65.54,
+  "rotation": [
+   0.0,
+   62.66,
+   0.0
+  ],
+  "scale": 0.93,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10841,
+  "X": -9065.65,
+  "Y": -910.15,
+  "Z": 65.56,
+  "rotation": [
+   0.0,
+   106.81,
+   0.0
+  ],
+  "scale": 0.989,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120726,
+  "X": -9057.53,
+  "Y": -908.94,
+  "Z": 61.87,
+  "rotation": [
+   0.0,
+   1287.23,
+   0.0
+  ],
+  "scale": 1.322,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120727,
+  "X": -9058.61,
+  "Y": -906.93,
+  "Z": 62.6,
+  "rotation": [
+   0.0,
+   1371.73,
+   0.0
+  ],
+  "scale": 1.132,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy02.mdx",
+  "uid": 10842,
+  "X": -9066.64,
+  "Y": -954.69,
+  "Z": 69.03,
+  "rotation": [
+   0.0,
+   4.0,
+   0.0
+  ],
+  "scale": 1.074,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy01.mdx",
+  "uid": 10843,
+  "X": -9049.78,
+  "Y": -985.36,
+  "Z": 69.59,
+  "rotation": [
+   0.0,
+   117.0,
+   0.0
+  ],
+  "scale": 1.17,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 10844,
+  "X": -9042.39,
+  "Y": -979.37,
+  "Z": 69.53,
+  "rotation": [
+   0.0,
+   328.3,
+   0.0
+  ],
+  "scale": 1.036,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 10845,
+  "X": -9044.79,
+  "Y": -988.9,
+  "Z": 70.23,
+  "rotation": [
+   0.0,
+   327.68,
+   0.0
+  ],
+  "scale": 0.987,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13613,
+  "X": -9067.4,
+  "Y": -907.13,
+  "Z": 65.31,
+  "rotation": [
+   0.0,
+   38.87,
+   0.0
+  ],
+  "scale": 0.776,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy02.mdx",
+  "uid": 13614,
+  "X": -9071.47,
+  "Y": -953.55,
+  "Z": 69.4,
+  "rotation": [
+   0.0,
+   157.0,
+   0.0
+  ],
+  "scale": 0.859,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy03.mdx",
+  "uid": 10902,
+  "X": -9023.25,
+  "Y": -1071.3,
+  "Z": 69.88,
+  "rotation": [
+   0.0,
+   -5.0,
+   0.0
+  ],
+  "scale": 1.215,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy02.mdx",
+  "uid": 10925,
+  "X": -9048.14,
+  "Y": -1088.14,
+  "Z": 71.1,
+  "rotation": [
+   0.0,
+   301.0,
+   0.0
+  ],
+  "scale": 0.965,
+  "flags": 0,
+  "tile": "33_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 10903,
+  "X": -9015.56,
+  "Y": -1078.74,
+  "Z": 68.07,
+  "rotation": [
+   0.0,
+   106.55,
+   0.0
+  ],
+  "scale": 0.773,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10904,
+  "X": -9006.25,
+  "Y": -1092.5,
+  "Z": 65.41,
+  "rotation": [
+   0.0,
+   296.35,
+   0.0
+  ],
+  "scale": 1.225,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10905,
+  "X": -9007.14,
+  "Y": -1094.8,
+  "Z": 65.4,
+  "rotation": [
+   0.0,
+   72.94,
+   0.0
+  ],
+  "scale": 0.79,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10906,
+  "X": -9006.22,
+  "Y": -1092.85,
+  "Z": 65.39,
+  "rotation": [
+   0.0,
+   21.38,
+   0.0
+  ],
+  "scale": 0.778,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10907,
+  "X": -9005.85,
+  "Y": -1090.91,
+  "Z": 65.45,
+  "rotation": [
+   0.0,
+   323.95,
+   0.0
+  ],
+  "scale": 1.123,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10908,
+  "X": -9020.87,
+  "Y": -1130.3,
+  "Z": 65.29,
+  "rotation": [
+   0.0,
+   196.05,
+   0.0
+  ],
+  "scale": 0.848,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10909,
+  "X": -9020.96,
+  "Y": -1129.64,
+  "Z": 65.36,
+  "rotation": [
+   0.0,
+   178.94,
+   0.0
+  ],
+  "scale": 1.101,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad01.mdx",
+  "uid": 10910,
+  "X": -9031.42,
+  "Y": -1147.06,
+  "Z": 65.5,
+  "rotation": [
+   0.0,
+   275.03,
+   0.0
+  ],
+  "scale": 0.922,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad01.mdx",
+  "uid": 10911,
+  "X": -9028.59,
+  "Y": -1141.7,
+  "Z": 65.45,
+  "rotation": [
+   0.0,
+   71.46,
+   0.0
+  ],
+  "scale": 1.037,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 10912,
+  "X": -9024.62,
+  "Y": -1141.95,
+  "Z": 65.41,
+  "rotation": [
+   0.0,
+   272.63,
+   0.0
+  ],
+  "scale": 1.174,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 10913,
+  "X": -9024.68,
+  "Y": -1139.32,
+  "Z": 65.43,
+  "rotation": [
+   0.0,
+   216.01,
+   0.0
+  ],
+  "scale": 1.093,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 10914,
+  "X": -9031.59,
+  "Y": -1144.57,
+  "Z": 65.57,
+  "rotation": [
+   0.0,
+   2.07,
+   0.0
+  ],
+  "scale": 0.861,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 10915,
+  "X": -9021.56,
+  "Y": -1136.47,
+  "Z": 65.12,
+  "rotation": [
+   0.0,
+   255.28,
+   0.0
+  ],
+  "scale": 0.757,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 10926,
+  "X": -9043.54,
+  "Y": -1086.52,
+  "Z": 70.87,
+  "rotation": [
+   0.0,
+   147.54,
+   0.0
+  ],
+  "scale": 0.838,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 10927,
+  "X": -9042.51,
+  "Y": -1087.97,
+  "Z": 70.71,
+  "rotation": [
+   0.0,
+   82.45,
+   0.0
+  ],
+  "scale": 0.93,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 10928,
+  "X": -9045.99,
+  "Y": -1095.01,
+  "Z": 71.23,
+  "rotation": [
+   0.0,
+   345.66,
+   0.0
+  ],
+  "scale": 1.217,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy02.mdx",
+  "uid": 10929,
+  "X": -9055.75,
+  "Y": -1108.47,
+  "Z": 71.25,
+  "rotation": [
+   0.0,
+   248.0,
+   0.0
+  ],
+  "scale": 0.899,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 10930,
+  "X": -9053.59,
+  "Y": -1105.32,
+  "Z": 71.5,
+  "rotation": [
+   0.0,
+   225.79,
+   0.0
+  ],
+  "scale": 1.11,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10931,
+  "X": -9036.74,
+  "Y": -1139.8,
+  "Z": 65.45,
+  "rotation": [
+   0.0,
+   97.8,
+   0.0
+  ],
+  "scale": 1.17,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10932,
+  "X": -9035.29,
+  "Y": -1139.46,
+  "Z": 65.34,
+  "rotation": [
+   0.0,
+   337.2,
+   0.0
+  ],
+  "scale": 1.239,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10933,
+  "X": -9033.72,
+  "Y": -1137.4,
+  "Z": 65.36,
+  "rotation": [
+   0.0,
+   33.44,
+   0.0
+  ],
+  "scale": 0.805,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10934,
+  "X": -9038.86,
+  "Y": -1140.11,
+  "Z": 65.66,
+  "rotation": [
+   0.0,
+   317.2,
+   0.0
+  ],
+  "scale": 1.113,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 10935,
+  "X": -9034.86,
+  "Y": -1150.99,
+  "Z": 65.43,
+  "rotation": [
+   0.0,
+   107.71,
+   0.0
+  ],
+  "scale": 1.238,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 10936,
+  "X": -9034.14,
+  "Y": -1152.68,
+  "Z": 65.39,
+  "rotation": [
+   0.0,
+   315.02,
+   0.0
+  ],
+  "scale": 1.024,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10937,
+  "X": -9058.21,
+  "Y": -1169.69,
+  "Z": 65.42,
+  "rotation": [
+   0.0,
+   222.22,
+   0.0
+  ],
+  "scale": 0.967,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 10938,
+  "X": -9057.14,
+  "Y": -1170.17,
+  "Z": 65.27,
+  "rotation": [
+   0.0,
+   217.0,
+   0.0
+  ],
+  "scale": 1.237,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 10939,
+  "X": -9056.35,
+  "Y": -1169.73,
+  "Z": 65.27,
+  "rotation": [
+   0.0,
+   322.96,
+   0.0
+  ],
+  "scale": 1.11,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy03.mdx",
+  "uid": 14134,
+  "X": -9119.11,
+  "Y": -1142.41,
+  "Z": 71.71,
+  "rotation": [
+   0.0,
+   179.0,
+   0.0
+  ],
+  "scale": 1.18,
+  "flags": 0,
+  "tile": "34_48",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13610,
+  "X": -9081.95,
+  "Y": -903.92,
+  "Z": 65.42,
+  "rotation": [
+   0.0,
+   213.04,
+   0.0
+  ],
+  "scale": 0.988,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13611,
+  "X": -9083.14,
+  "Y": -904.69,
+  "Z": 65.55,
+  "rotation": [
+   0.0,
+   258.38,
+   0.0
+  ],
+  "scale": 1.205,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13612,
+  "X": -9085.54,
+  "Y": -903.86,
+  "Z": 65.31,
+  "rotation": [
+   0.0,
+   206.77,
+   0.0
+  ],
+  "scale": 0.874,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13615,
+  "X": -9077.76,
+  "Y": -949.77,
+  "Z": 69.45,
+  "rotation": [
+   0.0,
+   288.31,
+   0.0
+  ],
+  "scale": 1.149,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13625,
+  "X": -9106.44,
+  "Y": -926.9,
+  "Z": 65.55,
+  "rotation": [
+   0.0,
+   82.17,
+   0.0
+  ],
+  "scale": 0.782,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad01.mdx",
+  "uid": 13626,
+  "X": -9119.93,
+  "Y": -925.1,
+  "Z": 65.55,
+  "rotation": [
+   0.0,
+   8.44,
+   0.0
+  ],
+  "scale": 0.991,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad01.mdx",
+  "uid": 13627,
+  "X": -9123.57,
+  "Y": -927.17,
+  "Z": 65.47,
+  "rotation": [
+   0.0,
+   350.58,
+   0.0
+  ],
+  "scale": 0.785,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 13628,
+  "X": -9123.53,
+  "Y": -923.73,
+  "Z": 65.47,
+  "rotation": [
+   0.0,
+   207.76,
+   0.0
+  ],
+  "scale": 1.001,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 13629,
+  "X": -9115.29,
+  "Y": -925.58,
+  "Z": 65.44,
+  "rotation": [
+   0.0,
+   227.23,
+   0.0
+  ],
+  "scale": 1.11,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 13630,
+  "X": -9114.96,
+  "Y": -923.95,
+  "Z": 65.56,
+  "rotation": [
+   0.0,
+   115.67,
+   0.0
+  ],
+  "scale": 0.774,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy01.mdx",
+  "uid": 13631,
+  "X": -9109.64,
+  "Y": -956.18,
+  "Z": 68.53,
+  "rotation": [
+   0.0,
+   272.0,
+   0.0
+  ],
+  "scale": 1.229,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13632,
+  "X": -9115.27,
+  "Y": -963.61,
+  "Z": 69.03,
+  "rotation": [
+   0.0,
+   115.78,
+   0.0
+  ],
+  "scale": 0.962,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13633,
+  "X": -9117.89,
+  "Y": -955.1,
+  "Z": 68.86,
+  "rotation": [
+   0.0,
+   135.61,
+   0.0
+  ],
+  "scale": 1.016,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13634,
+  "X": -9117.58,
+  "Y": -957.27,
+  "Z": 68.93,
+  "rotation": [
+   0.0,
+   208.63,
+   0.0
+  ],
+  "scale": 0.926,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13635,
+  "X": -9105.57,
+  "Y": -951.73,
+  "Z": 68.47,
+  "rotation": [
+   0.0,
+   58.91,
+   0.0
+  ],
+  "scale": 1.191,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\lordaeron\\arathi\\passivedoodads\\rocks\\arathirock03.mdx",
+  "uid": 13636,
+  "X": -9128.52,
+  "Y": -1031.89,
+  "Z": 72.08,
+  "rotation": [
+   0.0,
+   434.29,
+   0.0
+  ],
+  "scale": 1.698,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 13637,
+  "X": -9132.04,
+  "Y": -1032.17,
+  "Z": 71.91,
+  "rotation": [
+   0.0,
+   43.39,
+   0.0
+  ],
+  "scale": 0.838,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 13638,
+  "X": -9131.67,
+  "Y": -1033.0,
+  "Z": 71.89,
+  "rotation": [
+   0.0,
+   293.26,
+   0.0
+  ],
+  "scale": 1.109,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 13639,
+  "X": -9129.71,
+  "Y": -1030.14,
+  "Z": 72.1,
+  "rotation": [
+   0.0,
+   269.57,
+   0.0
+  ],
+  "scale": 1.146,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\lordaeron\\arathi\\passivedoodads\\rocks\\arathirock01.mdx",
+  "uid": 13640,
+  "X": -9113.65,
+  "Y": -1049.84,
+  "Z": 70.68,
+  "rotation": [
+   -2.5,
+   -181.11,
+   -2.5
+  ],
+  "scale": 3.222,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13641,
+  "X": -9114.23,
+  "Y": -1042.09,
+  "Z": 71.62,
+  "rotation": [
+   0.0,
+   350.82,
+   0.0
+  ],
+  "scale": 1.116,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13642,
+  "X": -9117.11,
+  "Y": -1044.04,
+  "Z": 71.34,
+  "rotation": [
+   0.0,
+   350.16,
+   0.0
+  ],
+  "scale": 0.818,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 13643,
+  "X": -9110.03,
+  "Y": -1047.1,
+  "Z": 72.05,
+  "rotation": [
+   0.0,
+   357.5,
+   0.0
+  ],
+  "scale": 1.008,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 13644,
+  "X": -9110.44,
+  "Y": -1046.3,
+  "Z": 71.99,
+  "rotation": [
+   0.0,
+   253.56,
+   0.0
+  ],
+  "scale": 1.02,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 13645,
+  "X": -9130.31,
+  "Y": -1048.57,
+  "Z": 70.64,
+  "rotation": [
+   0.0,
+   24.7,
+   0.0
+  ],
+  "scale": 0.785,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13649,
+  "X": -9166.03,
+  "Y": -930.59,
+  "Z": 65.13,
+  "rotation": [
+   0.0,
+   196.08,
+   0.0
+  ],
+  "scale": 1.191,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13650,
+  "X": -9144.85,
+  "Y": -924.88,
+  "Z": 65.53,
+  "rotation": [
+   0.0,
+   199.03,
+   0.0
+  ],
+  "scale": 1.138,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13651,
+  "X": -9141.02,
+  "Y": -927.23,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   213.64,
+   0.0
+  ],
+  "scale": 1.101,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13652,
+  "X": -9143.38,
+  "Y": -925.42,
+  "Z": 65.41,
+  "rotation": [
+   0.0,
+   154.23,
+   0.0
+  ],
+  "scale": 0.827,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13653,
+  "X": -9145.08,
+  "Y": -924.6,
+  "Z": 65.5,
+  "rotation": [
+   0.0,
+   52.48,
+   0.0
+  ],
+  "scale": 1.243,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120753,
+  "X": -9155.47,
+  "Y": -914.63,
+  "Z": 60.38,
+  "rotation": [
+   0.0,
+   1347.73,
+   0.0
+  ],
+  "scale": 1.322,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120755,
+  "X": -9159.98,
+  "Y": -915.12,
+  "Z": 60.14,
+  "rotation": [
+   0.0,
+   1406.73,
+   0.0
+  ],
+  "scale": 1.132,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\lordaeron\\arathi\\passivedoodads\\rocks\\arathirock01.mdx",
+  "uid": 13654,
+  "X": -9148.89,
+  "Y": -1039.04,
+  "Z": 71.34,
+  "rotation": [
+   -9.5,
+   -28.14,
+   -3.5
+  ],
+  "scale": 1.478,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\lordaeron\\arathi\\passivedoodads\\rocks\\arathirock02.mdx",
+  "uid": 13655,
+  "X": -9150.95,
+  "Y": -1057.83,
+  "Z": 71.13,
+  "rotation": [
+   0.0,
+   207.32,
+   0.0
+  ],
+  "scale": 1.63,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13656,
+  "X": -9151.67,
+  "Y": -1055.07,
+  "Z": 71.14,
+  "rotation": [
+   0.0,
+   254.81,
+   0.0
+  ],
+  "scale": 1.095,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13658,
+  "X": -9139.81,
+  "Y": -1043.9,
+  "Z": 70.81,
+  "rotation": [
+   0.0,
+   230.81,
+   0.0
+  ],
+  "scale": 0.914,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13659,
+  "X": -9138.3,
+  "Y": -1055.06,
+  "Z": 70.71,
+  "rotation": [
+   0.0,
+   207.81,
+   0.0
+  ],
+  "scale": 0.534,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13660,
+  "X": -9136.19,
+  "Y": -1055.75,
+  "Z": 70.67,
+  "rotation": [
+   0.0,
+   251.81,
+   0.0
+  ],
+  "scale": 0.725,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 13661,
+  "X": -9139.87,
+  "Y": -1053.54,
+  "Z": 70.73,
+  "rotation": [
+   0.0,
+   266.26,
+   0.0
+  ],
+  "scale": 1.079,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 13662,
+  "X": -9139.24,
+  "Y": -1045.61,
+  "Z": 70.72,
+  "rotation": [
+   0.0,
+   163.7,
+   0.0
+  ],
+  "scale": 0.809,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 13663,
+  "X": -9139.65,
+  "Y": -1046.27,
+  "Z": 70.71,
+  "rotation": [
+   0.0,
+   10.34,
+   0.0
+  ],
+  "scale": 1.016,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 13664,
+  "X": -9151.32,
+  "Y": -1039.87,
+  "Z": 71.41,
+  "rotation": [
+   0.0,
+   17.48,
+   0.0
+  ],
+  "scale": 1.2,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 13665,
+  "X": -9151.04,
+  "Y": -1041.01,
+  "Z": 71.44,
+  "rotation": [
+   0.0,
+   155.54,
+   0.0
+  ],
+  "scale": 0.873,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 13666,
+  "X": -9152.48,
+  "Y": -1058.94,
+  "Z": 71.09,
+  "rotation": [
+   0.0,
+   325.32,
+   0.0
+  ],
+  "scale": 1.125,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 13667,
+  "X": -9149.27,
+  "Y": -1059.34,
+  "Z": 71.18,
+  "rotation": [
+   0.0,
+   78.16,
+   0.0
+  ],
+  "scale": 0.879,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13688,
+  "X": -9167.75,
+  "Y": -932.78,
+  "Z": 65.51,
+  "rotation": [
+   0.0,
+   223.52,
+   0.0
+  ],
+  "scale": 0.815,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy03.mdx",
+  "uid": 13689,
+  "X": -9174.14,
+  "Y": -963.14,
+  "Z": 69.42,
+  "rotation": [
+   0.0,
+   229.0,
+   0.0
+  ],
+  "scale": 1.104,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13690,
+  "X": -9184.11,
+  "Y": -959.36,
+  "Z": 69.44,
+  "rotation": [
+   0.0,
+   25.65,
+   0.0
+  ],
+  "scale": 1.124,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13691,
+  "X": -9199.97,
+  "Y": -936.46,
+  "Z": 65.36,
+  "rotation": [
+   0.0,
+   302.64,
+   0.0
+  ],
+  "scale": 1.057,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13692,
+  "X": -9197.12,
+  "Y": -936.92,
+  "Z": 65.49,
+  "rotation": [
+   0.0,
+   230.59,
+   0.0
+  ],
+  "scale": 1.188,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13693,
+  "X": -9168.28,
+  "Y": -933.72,
+  "Z": 65.65,
+  "rotation": [
+   0.0,
+   128.86,
+   0.0
+  ],
+  "scale": 1.131,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13694,
+  "X": -9197.27,
+  "Y": -937.36,
+  "Z": 65.65,
+  "rotation": [
+   0.0,
+   74.93,
+   0.0
+  ],
+  "scale": 1.14,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13695,
+  "X": -9169.14,
+  "Y": -973.36,
+  "Z": 69.48,
+  "rotation": [
+   0.0,
+   16.43,
+   0.0
+  ],
+  "scale": 0.766,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13696,
+  "X": -9171.75,
+  "Y": -973.77,
+  "Z": 69.19,
+  "rotation": [
+   0.0,
+   313.3,
+   0.0
+  ],
+  "scale": 0.879,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\critter\\birds\\bird01.mdx",
+  "uid": 13697,
+  "X": -9182.29,
+  "Y": -1058.13,
+  "Z": 74.91,
+  "rotation": [
+   0.0,
+   270.32,
+   0.0
+  ],
+  "scale": 1.228,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13709,
+  "X": -9219.82,
+  "Y": -952.66,
+  "Z": 65.78,
+  "rotation": [
+   0.0,
+   10.37,
+   0.0
+  ],
+  "scale": 0.766,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13710,
+  "X": -9220.72,
+  "Y": -951.58,
+  "Z": 65.32,
+  "rotation": [
+   0.0,
+   30.62,
+   0.0
+  ],
+  "scale": 1.141,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 13712,
+  "X": -9227.61,
+  "Y": -944.51,
+  "Z": 65.47,
+  "rotation": [
+   0.0,
+   326.0,
+   0.0
+  ],
+  "scale": 0.869,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 13713,
+  "X": -9224.88,
+  "Y": -947.49,
+  "Z": 65.51,
+  "rotation": [
+   0.0,
+   283.54,
+   0.0
+  ],
+  "scale": 1.11,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 13714,
+  "X": -9221.85,
+  "Y": -942.98,
+  "Z": 65.47,
+  "rotation": [
+   0.0,
+   253.19,
+   0.0
+  ],
+  "scale": 1.038,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy01.mdx",
+  "uid": 13715,
+  "X": -9219.58,
+  "Y": -994.17,
+  "Z": 69.91,
+  "rotation": [
+   0.0,
+   238.0,
+   0.0
+  ],
+  "scale": 0.994,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13716,
+  "X": -9214.72,
+  "Y": -997.24,
+  "Z": 69.83,
+  "rotation": [
+   0.0,
+   27.63,
+   0.0
+  ],
+  "scale": 0.816,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13756,
+  "X": -9248.21,
+  "Y": -957.21,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   321.94,
+   0.0
+  ],
+  "scale": 1.132,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13757,
+  "X": -9243.78,
+  "Y": -959.44,
+  "Z": 65.37,
+  "rotation": [
+   0.0,
+   290.7,
+   0.0
+  ],
+  "scale": 0.871,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13758,
+  "X": -9239.64,
+  "Y": -959.75,
+  "Z": 65.34,
+  "rotation": [
+   0.0,
+   249.09,
+   0.0
+  ],
+  "scale": 0.9,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13759,
+  "X": -9244.41,
+  "Y": -958.52,
+  "Z": 65.23,
+  "rotation": [
+   0.0,
+   356.07,
+   0.0
+  ],
+  "scale": 0.803,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13760,
+  "X": -9244.93,
+  "Y": -959.9,
+  "Z": 65.59,
+  "rotation": [
+   0.0,
+   298.25,
+   0.0
+  ],
+  "scale": 1.159,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13761,
+  "X": -9245.98,
+  "Y": -958.72,
+  "Z": 65.42,
+  "rotation": [
+   0.0,
+   292.43,
+   0.0
+  ],
+  "scale": 0.982,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13762,
+  "X": -9248.53,
+  "Y": -956.55,
+  "Z": 65.29,
+  "rotation": [
+   0.0,
+   309.56,
+   0.0
+  ],
+  "scale": 0.996,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13763,
+  "X": -9243.35,
+  "Y": -958.87,
+  "Z": 65.21,
+  "rotation": [
+   0.0,
+   188.94,
+   0.0
+  ],
+  "scale": 0.901,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad01.mdx",
+  "uid": 13764,
+  "X": -9236.57,
+  "Y": -950.53,
+  "Z": 65.48,
+  "rotation": [
+   0.0,
+   51.64,
+   0.0
+  ],
+  "scale": 1.093,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13766,
+  "X": -9260.03,
+  "Y": -994.43,
+  "Z": 65.37,
+  "rotation": [
+   0.0,
+   267.48,
+   0.0
+  ],
+  "scale": 0.908,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13767,
+  "X": -9261.33,
+  "Y": -993.49,
+  "Z": 65.36,
+  "rotation": [
+   0.0,
+   267.74,
+   0.0
+  ],
+  "scale": 0.829,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13768,
+  "X": -9265.23,
+  "Y": -1026.71,
+  "Z": 65.37,
+  "rotation": [
+   0.0,
+   312.71,
+   0.0
+  ],
+  "scale": 1.136,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 13771,
+  "X": -9261.78,
+  "Y": -1006.53,
+  "Z": 65.47,
+  "rotation": [
+   0.0,
+   230.45,
+   0.0
+  ],
+  "scale": 0.954,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 13772,
+  "X": -9261.85,
+  "Y": -1008.29,
+  "Z": 65.43,
+  "rotation": [
+   0.0,
+   103.87,
+   0.0
+  ],
+  "scale": 1.231,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy02.mdx",
+  "uid": 13773,
+  "X": -9244.65,
+  "Y": -1039.47,
+  "Z": 70.53,
+  "rotation": [
+   0.0,
+   38.0,
+   0.0
+  ],
+  "scale": 0.975,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13774,
+  "X": -9237.82,
+  "Y": -1042.67,
+  "Z": 69.92,
+  "rotation": [
+   0.0,
+   152.57,
+   0.0
+  ],
+  "scale": 0.771,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13775,
+  "X": -9238.7,
+  "Y": -1043.94,
+  "Z": 69.85,
+  "rotation": [
+   0.0,
+   214.35,
+   0.0
+  ],
+  "scale": 0.811,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13776,
+  "X": -9256.96,
+  "Y": -1062.39,
+  "Z": 65.41,
+  "rotation": [
+   0.0,
+   347.04,
+   0.0
+  ],
+  "scale": 1.144,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13777,
+  "X": -9255.96,
+  "Y": -1064.31,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   173.8,
+   0.0
+  ],
+  "scale": 0.805,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13778,
+  "X": -9256.67,
+  "Y": -1063.13,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   110.48,
+   0.0
+  ],
+  "scale": 1.22,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120606,
+  "X": -9279.48,
+  "Y": -963.59,
+  "Z": 62.07,
+  "rotation": [
+   0.0,
+   756.73,
+   0.0
+  ],
+  "scale": 1.322,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120607,
+  "X": -9278.03,
+  "Y": -960.02,
+  "Z": 62.22,
+  "rotation": [
+   0.0,
+   756.73,
+   0.0
+  ],
+  "scale": 1.322,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120608,
+  "X": -9277.09,
+  "Y": -956.45,
+  "Z": 61.95,
+  "rotation": [
+   0.0,
+   756.73,
+   0.0
+  ],
+  "scale": 1.322,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13803,
+  "X": -9270.52,
+  "Y": -987.84,
+  "Z": 65.36,
+  "rotation": [
+   0.0,
+   43.03,
+   0.0
+  ],
+  "scale": 0.878,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13804,
+  "X": -9269.36,
+  "Y": -987.25,
+  "Z": 65.55,
+  "rotation": [
+   0.0,
+   264.05,
+   0.0
+  ],
+  "scale": 0.855,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13805,
+  "X": -9272.69,
+  "Y": -986.32,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   192.23,
+   0.0
+  ],
+  "scale": 1.124,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13806,
+  "X": -9277.0,
+  "Y": -979.88,
+  "Z": 65.37,
+  "rotation": [
+   0.0,
+   338.08,
+   0.0
+  ],
+  "scale": 0.984,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13807,
+  "X": -9272.1,
+  "Y": -987.32,
+  "Z": 65.28,
+  "rotation": [
+   0.0,
+   215.75,
+   0.0
+  ],
+  "scale": 1.204,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13808,
+  "X": -9276.99,
+  "Y": -979.02,
+  "Z": 65.39,
+  "rotation": [
+   0.0,
+   76.84,
+   0.0
+  ],
+  "scale": 1.073,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13811,
+  "X": -9268.29,
+  "Y": -1046.98,
+  "Z": 65.34,
+  "rotation": [
+   0.0,
+   111.38,
+   0.0
+  ],
+  "scale": 0.793,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13812,
+  "X": -9268.04,
+  "Y": -1047.41,
+  "Z": 65.34,
+  "rotation": [
+   0.0,
+   116.26,
+   0.0
+  ],
+  "scale": 1.181,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13813,
+  "X": -9268.04,
+  "Y": -1045.11,
+  "Z": 65.54,
+  "rotation": [
+   0.0,
+   261.71,
+   0.0
+  ],
+  "scale": 1.123,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 14144,
+  "X": -9134.8,
+  "Y": -1068.1,
+  "Z": 71.03,
+  "rotation": [
+   0.0,
+   65.73,
+   0.0
+  ],
+  "scale": 1.121,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy01.mdx",
+  "uid": 14172,
+  "X": -9213.05,
+  "Y": -1089.03,
+  "Z": 70.5,
+  "rotation": [
+   0.0,
+   60.0,
+   0.0
+  ],
+  "scale": 1.1,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120535,
+  "X": -9282.93,
+  "Y": -1041.13,
+  "Z": 62.44,
+  "rotation": [
+   0.0,
+   575.73,
+   0.0
+  ],
+  "scale": 1.132,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120536,
+  "X": -9283.22,
+  "Y": -1043.41,
+  "Z": 61.96,
+  "rotation": [
+   0.0,
+   601.23,
+   0.0
+  ],
+  "scale": 1.132,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120537,
+  "X": -9284.09,
+  "Y": -1045.52,
+  "Z": 60.46,
+  "rotation": [
+   0.0,
+   516.73,
+   0.0
+  ],
+  "scale": 1.322,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120538,
+  "X": -9298.65,
+  "Y": -1040.76,
+  "Z": 55.21,
+  "rotation": [
+   0.0,
+   575.73,
+   0.0
+  ],
+  "scale": 1.132,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120539,
+  "X": -9298.93,
+  "Y": -1043.04,
+  "Z": 55.42,
+  "rotation": [
+   0.0,
+   601.23,
+   0.0
+  ],
+  "scale": 1.132,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120540,
+  "X": -9299.8,
+  "Y": -1045.15,
+  "Z": 55.18,
+  "rotation": [
+   0.0,
+   516.73,
+   0.0
+  ],
+  "scale": 1.322,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120598,
+  "X": -9282.67,
+  "Y": -1048.02,
+  "Z": 60.26,
+  "rotation": [
+   0.0,
+   756.73,
+   0.0
+  ],
+  "scale": 1.322,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13850,
+  "X": -9331.01,
+  "Y": -1037.75,
+  "Z": 65.56,
+  "rotation": [
+   0.0,
+   121.57,
+   0.0
+  ],
+  "scale": 0.845,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13851,
+  "X": -9322.82,
+  "Y": -1040.02,
+  "Z": 65.45,
+  "rotation": [
+   0.0,
+   260.89,
+   0.0
+  ],
+  "scale": 0.852,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13852,
+  "X": -9321.5,
+  "Y": -1040.35,
+  "Z": 65.29,
+  "rotation": [
+   0.0,
+   69.01,
+   0.0
+  ],
+  "scale": 0.836,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13853,
+  "X": -9312.09,
+  "Y": -1056.14,
+  "Z": 65.48,
+  "rotation": [
+   0.0,
+   305.42,
+   0.0
+  ],
+  "scale": 0.923,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13854,
+  "X": -9312.18,
+  "Y": -1053.31,
+  "Z": 65.28,
+  "rotation": [
+   0.0,
+   79.42,
+   0.0
+  ],
+  "scale": 0.823,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13855,
+  "X": -9333.33,
+  "Y": -1036.31,
+  "Z": 65.29,
+  "rotation": [
+   0.0,
+   337.64,
+   0.0
+  ],
+  "scale": 0.899,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120532,
+  "X": -9309.53,
+  "Y": -1035.56,
+  "Z": 63.14,
+  "rotation": [
+   0.0,
+   621.73,
+   0.0
+  ],
+  "scale": 1.132,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120533,
+  "X": -9308.09,
+  "Y": -1037.35,
+  "Z": 62.98,
+  "rotation": [
+   0.0,
+   647.23,
+   0.0
+  ],
+  "scale": 1.132,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120534,
+  "X": -9307.17,
+  "Y": -1039.44,
+  "Z": 61.66,
+  "rotation": [
+   0.0,
+   562.73,
+   0.0
+  ],
+  "scale": 1.322,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\cliffrocks\\elwynncliffrock02.mdx",
+  "uid": 13869,
+  "X": -9338.03,
+  "Y": -1009.8,
+  "Z": 62.83,
+  "rotation": [
+   0.0,
+   237.96,
+   0.0
+  ],
+  "scale": 0.989,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\cliffrocks\\elwynncliffrock01.mdx",
+  "uid": 13870,
+  "X": -9344.79,
+  "Y": -1012.34,
+  "Z": 57.76,
+  "rotation": [
+   0.0,
+   151.76,
+   0.0
+  ],
+  "scale": 1.089,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13871,
+  "X": -9351.21,
+  "Y": -1011.35,
+  "Z": 62.93,
+  "rotation": [
+   0.0,
+   87.18,
+   0.0
+  ],
+  "scale": 0.979,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13872,
+  "X": -9350.85,
+  "Y": -1008.32,
+  "Z": 64.56,
+  "rotation": [
+   0.0,
+   248.1,
+   0.0
+  ],
+  "scale": 1.229,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\cliffrocks\\elwynncliffrock01.mdx",
+  "uid": 13877,
+  "X": -9337.26,
+  "Y": -1039.78,
+  "Z": 59.32,
+  "rotation": [
+   0.0,
+   275.14,
+   0.0
+  ],
+  "scale": 1.237,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13881,
+  "X": -9347.79,
+  "Y": -1044.17,
+  "Z": 65.3,
+  "rotation": [
+   0.0,
+   256.25,
+   0.0
+  ],
+  "scale": 0.8,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13883,
+  "X": -9336.07,
+  "Y": -1042.19,
+  "Z": 66.74,
+  "rotation": [
+   0.0,
+   350.45,
+   0.0
+  ],
+  "scale": 1.145,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13884,
+  "X": -9334.75,
+  "Y": -1039.68,
+  "Z": 66.3,
+  "rotation": [
+   0.0,
+   215.3,
+   0.0
+  ],
+  "scale": 0.885,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13885,
+  "X": -9334.21,
+  "Y": -1037.09,
+  "Z": 65.59,
+  "rotation": [
+   0.0,
+   267.34,
+   0.0
+  ],
+  "scale": 0.974,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\cliffrocks\\elwynncliffrock02.mdx",
+  "uid": 13889,
+  "X": -9346.54,
+  "Y": -1035.37,
+  "Z": 60.22,
+  "rotation": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "scale": 0.6,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13961,
+  "X": -9438.95,
+  "Y": -989.7,
+  "Z": 61.73,
+  "rotation": [
+   0.0,
+   180.23,
+   0.0
+  ],
+  "scale": 1.035,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 81164,
+  "X": -9445.88,
+  "Y": -979.29,
+  "Z": 55.38,
+  "rotation": [
+   0.0,
+   308.31,
+   0.0
+  ],
+  "scale": 0.848,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 81165,
+  "X": -9437.66,
+  "Y": -974.67,
+  "Z": 55.59,
+  "rotation": [
+   0.0,
+   205.23,
+   0.0
+  ],
+  "scale": 0.705,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 81166,
+  "X": -9440.43,
+  "Y": -974.18,
+  "Z": 55.59,
+  "rotation": [
+   0.0,
+   188.73,
+   0.0
+  ],
+  "scale": 0.555,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreemid01.mdx",
+  "uid": 81167,
+  "X": -9438.3,
+  "Y": -974.12,
+  "Z": 55.31,
+  "rotation": [
+   0.0,
+   124.5,
+   0.0
+  ],
+  "scale": 1.193,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\detail\\elwynnrock2\\elwynnrock2.mdx",
+  "uid": 88345,
+  "X": -9441.44,
+  "Y": -974.02,
+  "Z": 55.48,
+  "rotation": [
+   0.0,
+   218.1,
+   0.0
+  ],
+  "scale": 2.087,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\detail\\elwynnrock2\\elwynnrock2.mdx",
+  "uid": 88346,
+  "X": -9444.11,
+  "Y": -975.22,
+  "Z": 55.42,
+  "rotation": [
+   0.0,
+   -50.5,
+   0.0
+  ],
+  "scale": 2.63,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\detail\\elwynnrock2\\elwynnrock2.mdx",
+  "uid": 88347,
+  "X": -9445.23,
+  "Y": -977.05,
+  "Z": 55.54,
+  "rotation": [
+   0.0,
+   126.63,
+   0.0
+  ],
+  "scale": 1.421,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\detail\\elwynnrock2\\elwynnrock2.mdx",
+  "uid": 88348,
+  "X": -9445.47,
+  "Y": -977.79,
+  "Z": 55.48,
+  "rotation": [
+   0.0,
+   122.58,
+   0.0
+  ],
+  "scale": 2.119,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\detail\\elwynnrock2\\elwynnrock2.mdx",
+  "uid": 88349,
+  "X": -9446.22,
+  "Y": -976.79,
+  "Z": 55.54,
+  "rotation": [
+   0.0,
+   61.61,
+   0.0
+  ],
+  "scale": 2.422,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy02.mdx",
+  "uid": 14058,
+  "X": -9559.42,
+  "Y": -902.82,
+  "Z": 44.95,
+  "rotation": [
+   0.0,
+   341.84,
+   0.0
+  ],
+  "scale": 0.763,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\elwynnfences\\elwynnwoodfence01.mdx",
+  "uid": 14103,
+  "X": -9571.13,
+  "Y": -896.69,
+  "Z": 44.22,
+  "rotation": [
+   0.0,
+   -93.5,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\elwynnfences\\elwynnwoodpost01.mdx",
+  "uid": 14111,
+  "X": -9571.35,
+  "Y": -900.91,
+  "Z": 44.06,
+  "rotation": [
+   0.0,
+   -1.5,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14120,
+  "X": -9070.05,
+  "Y": -1168.94,
+  "Z": 65.37,
+  "rotation": [
+   0.0,
+   95.42,
+   0.0
+  ],
+  "scale": 1.19,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad01.mdx",
+  "uid": 14121,
+  "X": -9086.59,
+  "Y": -1172.57,
+  "Z": 65.44,
+  "rotation": [
+   0.0,
+   11.34,
+   0.0
+  ],
+  "scale": 0.808,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 14122,
+  "X": -9091.76,
+  "Y": -1168.98,
+  "Z": 65.41,
+  "rotation": [
+   0.0,
+   47.87,
+   0.0
+  ],
+  "scale": 0.926,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 14123,
+  "X": -9089.57,
+  "Y": -1168.18,
+  "Z": 65.41,
+  "rotation": [
+   0.0,
+   92.71,
+   0.0
+  ],
+  "scale": 0.855,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 14124,
+  "X": -9080.98,
+  "Y": -1170.41,
+  "Z": 65.45,
+  "rotation": [
+   0.0,
+   74.37,
+   0.0
+  ],
+  "scale": 0.827,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 14125,
+  "X": -9081.07,
+  "Y": -1172.29,
+  "Z": 65.39,
+  "rotation": [
+   0.0,
+   191.83,
+   0.0
+  ],
+  "scale": 1.137,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad01.mdx",
+  "uid": 14126,
+  "X": -9077.53,
+  "Y": -1172.96,
+  "Z": 65.49,
+  "rotation": [
+   0.0,
+   187.38,
+   0.0
+  ],
+  "scale": 0.997,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\lordaeron\\arathi\\passivedoodads\\rocks\\arathirock04.mdx",
+  "uid": 14132,
+  "X": -9131.45,
+  "Y": -1071.45,
+  "Z": 71.12,
+  "rotation": [
+   0.0,
+   278.76,
+   0.0
+  ],
+  "scale": 2.18,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\khazmodan\\wetlands\\passivedoodads\\bushes\\wetlandgrass02.mdx",
+  "uid": 14133,
+  "X": -9128.66,
+  "Y": -1068.07,
+  "Z": 71.2,
+  "rotation": [
+   0.0,
+   145.12,
+   0.0
+  ],
+  "scale": 1.227,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 14135,
+  "X": -9102.56,
+  "Y": -1144.09,
+  "Z": 69.98,
+  "rotation": [
+   0.0,
+   189.15,
+   0.0
+  ],
+  "scale": 1.242,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 14136,
+  "X": -9102.94,
+  "Y": -1147.96,
+  "Z": 69.33,
+  "rotation": [
+   0.0,
+   111.15,
+   0.0
+  ],
+  "scale": 1.148,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 14137,
+  "X": -9117.55,
+  "Y": -1156.95,
+  "Z": 68.94,
+  "rotation": [
+   0.0,
+   245.12,
+   0.0
+  ],
+  "scale": 0.902,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14138,
+  "X": -9130.31,
+  "Y": -1176.78,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   298.13,
+   0.0
+  ],
+  "scale": 0.783,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14139,
+  "X": -9132.29,
+  "Y": -1176.66,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   163.99,
+   0.0
+  ],
+  "scale": 1.202,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120613,
+  "X": -9106.84,
+  "Y": -1185.17,
+  "Z": 63.26,
+  "rotation": [
+   0.0,
+   876.73,
+   0.0
+  ],
+  "scale": 1.132,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 14145,
+  "X": -9166.32,
+  "Y": -1107.89,
+  "Z": 71.58,
+  "rotation": [
+   0.0,
+   238.4,
+   0.0
+  ],
+  "scale": 1.037,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy01.mdx",
+  "uid": 14146,
+  "X": -9150.29,
+  "Y": -1138.83,
+  "Z": 70.62,
+  "rotation": [
+   0.0,
+   165.0,
+   0.0
+  ],
+  "scale": 0.93,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 14147,
+  "X": -9153.78,
+  "Y": -1143.02,
+  "Z": 70.0,
+  "rotation": [
+   0.0,
+   352.53,
+   0.0
+  ],
+  "scale": 0.787,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14148,
+  "X": -9157.57,
+  "Y": -1167.64,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   59.55,
+   0.0
+  ],
+  "scale": 0.818,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14149,
+  "X": -9155.89,
+  "Y": -1168.46,
+  "Z": 65.45,
+  "rotation": [
+   0.0,
+   154.78,
+   0.0
+  ],
+  "scale": 0.926,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14150,
+  "X": -9156.84,
+  "Y": -1168.46,
+  "Z": 65.35,
+  "rotation": [
+   0.0,
+   214.71,
+   0.0
+  ],
+  "scale": 0.977,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 14151,
+  "X": -9154.81,
+  "Y": -1168.95,
+  "Z": 65.49,
+  "rotation": [
+   0.0,
+   24.93,
+   0.0
+  ],
+  "scale": 1.039,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 14152,
+  "X": -9155.05,
+  "Y": -1167.65,
+  "Z": 65.66,
+  "rotation": [
+   0.0,
+   347.77,
+   0.0
+  ],
+  "scale": 1.102,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\trees\\elwynntreecanopy01.mdx",
+  "uid": 14159,
+  "X": -9172.21,
+  "Y": -1109.01,
+  "Z": 71.97,
+  "rotation": [
+   0.0,
+   115.0,
+   0.0
+  ],
+  "scale": 0.939,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 14160,
+  "X": -9173.82,
+  "Y": -1113.46,
+  "Z": 71.95,
+  "rotation": [
+   0.0,
+   325.38,
+   0.0
+  ],
+  "scale": 1.194,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad01.mdx",
+  "uid": 14161,
+  "X": -9183.82,
+  "Y": -1155.24,
+  "Z": 65.52,
+  "rotation": [
+   0.0,
+   10.84,
+   0.0
+  ],
+  "scale": 1.061,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad01.mdx",
+  "uid": 14162,
+  "X": -9179.07,
+  "Y": -1157.17,
+  "Z": 65.45,
+  "rotation": [
+   0.0,
+   337.39,
+   0.0
+  ],
+  "scale": 0.959,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 14164,
+  "X": -9174.58,
+  "Y": -1162.03,
+  "Z": 65.42,
+  "rotation": [
+   0.0,
+   335.28,
+   0.0
+  ],
+  "scale": 0.8,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampofsorrowlilypad02.mdx",
+  "uid": 14165,
+  "X": -9187.39,
+  "Y": -1156.2,
+  "Z": 65.41,
+  "rotation": [
+   0.0,
+   13.69,
+   0.0
+  ],
+  "scale": 1.05,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 14173,
+  "X": -9207.19,
+  "Y": -1095.28,
+  "Z": 70.71,
+  "rotation": [
+   0.0,
+   342.73,
+   0.0
+  ],
+  "scale": 1.135,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14174,
+  "X": -9226.17,
+  "Y": -1122.98,
+  "Z": 65.45,
+  "rotation": [
+   0.0,
+   46.53,
+   0.0
+  ],
+  "scale": 1.216,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14175,
+  "X": -9219.36,
+  "Y": -1130.54,
+  "Z": 65.4,
+  "rotation": [
+   0.0,
+   156.44,
+   0.0
+  ],
+  "scale": 1.012,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 14176,
+  "X": -9219.9,
+  "Y": -1130.07,
+  "Z": 65.36,
+  "rotation": [
+   0.0,
+   264.78,
+   0.0
+  ],
+  "scale": 1.151,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14177,
+  "X": -9217.6,
+  "Y": -1134.26,
+  "Z": 65.15,
+  "rotation": [
+   0.0,
+   61.03,
+   0.0
+  ],
+  "scale": 1.124,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14178,
+  "X": -9212.72,
+  "Y": -1137.64,
+  "Z": 65.68,
+  "rotation": [
+   0.0,
+   287.54,
+   0.0
+  ],
+  "scale": 1.148,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14179,
+  "X": -9214.9,
+  "Y": -1136.24,
+  "Z": 65.42,
+  "rotation": [
+   0.0,
+   269.65,
+   0.0
+  ],
+  "scale": 1.246,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 14180,
+  "X": -9214.19,
+  "Y": -1137.69,
+  "Z": 65.26,
+  "rotation": [
+   0.0,
+   276.51,
+   0.0
+  ],
+  "scale": 1.097,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14209,
+  "X": -9250.0,
+  "Y": -1082.62,
+  "Z": 65.21,
+  "rotation": [
+   0.0,
+   174.82,
+   0.0
+  ],
+  "scale": 0.959,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14210,
+  "X": -9248.57,
+  "Y": -1084.11,
+  "Z": 65.48,
+  "rotation": [
+   0.0,
+   83.66,
+   0.0
+  ],
+  "scale": 0.979,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14211,
+  "X": -9248.96,
+  "Y": -1086.18,
+  "Z": 65.28,
+  "rotation": [
+   0.0,
+   34.48,
+   0.0
+  ],
+  "scale": 1.083,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 14212,
+  "X": -9248.97,
+  "Y": -1084.12,
+  "Z": 65.38,
+  "rotation": [
+   0.0,
+   256.26,
+   0.0
+  ],
+  "scale": 0.833,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 14213,
+  "X": -9248.7,
+  "Y": -1086.68,
+  "Z": 65.31,
+  "rotation": [
+   0.0,
+   259.82,
+   0.0
+  ],
+  "scale": 1.22,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 14214,
+  "X": -9247.57,
+  "Y": -1083.58,
+  "Z": 65.74,
+  "rotation": [
+   0.0,
+   328.58,
+   0.0
+  ],
+  "scale": 1.197,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 14215,
+  "X": -9249.17,
+  "Y": -1085.29,
+  "Z": 65.27,
+  "rotation": [
+   0.0,
+   239.53,
+   0.0
+  ],
+  "scale": 0.877,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120561,
+  "X": -9234.61,
+  "Y": -1128.54,
+  "Z": 60.41,
+  "rotation": [
+   0.0,
+   614.23,
+   0.0
+  ],
+  "scale": 1.322,
+  "flags": 0,
+  "tile": "34_49",
+  "removed_by": "Valemont Manor build (island cleared)"
+ }
+]
