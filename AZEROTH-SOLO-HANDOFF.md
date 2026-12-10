@@ -838,3 +838,28 @@ installed on the PC with models in `E:\.ollama` (unused).
   and compared). `valemont/render_recolor.py` = textured Blender before/after (fixes blp_png's backslash basename).
 - Installed: patch-V 66e6d899 (backup patch-V.MPQ.before-recolor e81dba6a). Textures only: no collision re-run needed.
   NOTE for the elevation install: build on top of THIS patch-V (66e6d899), not the /tmp/el/in copy (e81dba6a).
+
+## Valemont round 2: raised houses, real passage floors, tower opened, doors fitted (installed 2026-12-10)
+- `valemont/manor_v2.py` (works on the installed patch-V contents + server maps; `wmo_geom.py` = WMO group edit/append lib):
+  passage floors (checker/runner/gold, 608 faces) faced DOWN -> flipped face-up (in game you saw grass through them);
+  tower passage sweep folded back after y 45.1 (walls crossing the passage = "just a wall") -> 48 faces removed, plus
+  60 tower faces (its outer window frames/floor) that poked into the passage end; the hall's wall piers standing in the
+  middle of the three hall-side doorways (the user's "stud in the middle of each door") removed; doorways were cut for
+  BlackRockIronDoor (7.66 wide, offset by its centre) but hold MonestaryBossDoor (8.06, pointed) -> jambs out to 4.10,
+  wall filled round the pointed top (both faces + reveal, ear-clipped), every passage door centred in its frame;
+  GHB +8.62 / GHA +7.65 (elevation.py numbers), passages lifted rigidly with a ~20 deg ramp that ends before the raised
+  building's base reaches under the passage (B arc 4.1-27.3, A 3.4-25.8), then level; stone (STRMWND_WALL_04, mat 8/35)
+  footings under every wall foot that left the ground; passage walls/roof that ran 7 yd into the house/wing removed;
+  house pieces poking into the passages removed; storage room (stone, plank door, decorative) closing the space under
+  Neli's wing's overhang (upper footprint minus the lower storey). Leftover: GHB's own sloped ceiling just inside its
+  door is jagged where the passage was originally cut (kept: removing it opens holes) - asked the user for a screenshot.
+- `valemont/build_passage_door.py`: display 7901 = MonestaryBossDoor copy `World\Generic\Valemont\ValemontPassageDoor`
+  with a painted texture (manor timber x1.38, plank panels, darker frame, no boss) - rows in client + server
+  GameObjectDisplayInfo.dbc; 028 DOOR_DISPLAY 7901; doors.json/coords.json moved (Neli/bed 77.71, doors 78.87/77.90).
+  (028 also picked up the current build_neli candy emote 92, same as 027.)
+- Installed: patch-V efac4997 (backup .before-round2 66e6d899), maps 0004833 4867b2fc / 0004933 949c6b28 /
+  0004934 6b51bf3d (backups .before-round2), server dbc GameObjectDisplayInfo 4d137a5c (backup
+  data\dbc-before-hero\GameObjectDisplayInfo.before-round2.dbc), 028 0888b3bd (backup .sql.before-round2).
+- Collision script now keeps the ORIGINAL vmaps/mmtiles once (*.before-valemont) and replaces earlier manor builds
+  (mmtiles -> *.prev-valemont) to save disk: scripts\valemont_collision.ps1 d38a0695. User must re-run
+  VALEMONT-COLLISION.bat for the ramps/raised floors. Renders: valemont/render_v2.py (+ render_v2_doors.py, raycast.py).

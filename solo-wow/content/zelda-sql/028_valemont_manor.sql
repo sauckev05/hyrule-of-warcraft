@@ -12,15 +12,15 @@ DELETE FROM `gameobject_template` WHERE `entry` IN (191510, 191511);
 
 INSERT INTO `gameobject_template` (`entry`,`type`,`displayId`,`name`,`faction`,`flags`,`size`,`data0`,`data1`,`data2`) VALUES
 (191510,0,7900,'Valemont Manor Doors',0,0,0.895,0,0,0),
-(191511,0,443,'Valemont Manor Door',0,0,0.8,0,0,0);
+(191511,0,7901,'Valemont Manor Door',0,0,0.8,0,0,0);
 INSERT INTO `gameobject` (`guid`,`id`,`map`,`spawnMask`,`position_x`,`position_y`,`position_z`,`orientation`,`rotation0`,`rotation1`,`rotation2`,`rotation3`,`spawntimesecsmin`,`spawntimesecsmax`) VALUES
 (5409010,191510,0,1,-9153.106,-1040.596,70.313,0.0000,0,0,0.000000,1.000000,0,0),
-(5409011,191511,0,1,-9092.920,-1039.834,70.262,3.2219,0,0,0.999194,-0.040145,0,0),
-(5409012,191511,0,1,-9046.379,-1035.297,70.262,2.4834,0,0,0.946327,0.323210,0,0),
-(5409013,191511,0,1,-9123.793,-1070.887,70.262,1.6240,0,0,0.725682,0.688031,0,0),
-(5409014,191511,0,1,-9113.163,-1105.734,70.262,1.6200,0,0,0.724280,0.689506,0,0),
-(5409015,191511,0,1,-9124.451,-1010.796,70.262,4.7124,0,0,0.707107,-0.707107,0,0),
-(5409016,191511,0,1,-9124.451,-994.778,70.262,4.7124,0,0,0.707107,-0.707106,0,0);
+(5409011,191511,0,1,-9093.293,-1040.154,70.250,3.2219,0,0,0.999194,-0.040145,0,0),
+(5409012,191511,0,1,-9046.869,-1035.283,78.870,2.4834,0,0,0.946327,0.323210,0,0),
+(5409013,191511,0,1,-9124.103,-1070.507,70.250,1.6240,0,0,0.725682,0.688031,0,0),
+(5409014,191511,0,1,-9113.471,-1105.352,77.900,1.6200,0,0,0.724280,0.689506,0,0),
+(5409015,191511,0,1,-9124.162,-1011.193,70.250,4.7124,0,0,0.707107,-0.707107,0,0),
+(5409016,191511,0,1,-9124.162,-995.174,70.250,4.7124,0,0,0.707107,-0.707106,0,0);
 INSERT INTO `gameobject_addon` (`guid`,`animprogress`,`state`,`StringId`) VALUES
 (5409010,0,-1,0),
 (5409011,0,-1,0),
@@ -33,7 +33,7 @@ INSERT INTO `gameobject_addon` (`guid`,`animprogress`,`state`,`StringId`) VALUES
 INSERT INTO `creature_template` (`Entry`,`Name`,`SubName`,`MinLevel`,`MaxLevel`,`DisplayId1`,`DisplayIdProbability1`,`Faction`,`Scale`,`CreatureType`,`InhabitType`,`RegenerateStats`,`NpcFlags`,`UnitFlags`,`SpeedWalk`,`SpeedRun`,`UnitClass`,`Rank`,`HealthMultiplier`,`PowerMultiplier`,`DamageMultiplier`,`ArmorMultiplier`,`ExperienceMultiplier`,`MeleeBaseAttackTime`,`RangedBaseAttackTime`,`EquipmentTemplateId`,`GossipMenuId`,`AIName`,`ScriptName`) VALUES
 (191501,'Neli','Valemont Manor',10,10,17561,100,35,1.0,7,3,3,1,768,1.0,1.14286,1,0,1.0,1.0,1.0,1.0,0,2000,2000,0,64910,'','');
 INSERT INTO `creature` (`guid`,`id`,`map`,`spawnMask`,`position_x`,`position_y`,`position_z`,`orientation`,`spawntimesecsmin`,`spawntimesecsmax`,`spawndist`,`MovementType`) VALUES
-(9109002,191501,0,1,-9126.45,-1126.28,70.06,1.5708,30,30,0,0);
+(9109002,191501,0,1,-9126.45,-1126.28,77.71,1.5708,30,30,0,0);
 INSERT INTO `gossip_menu` (`entry`,`text_id`,`script_id`,`condition_id`) VALUES
 (64910,909500,0,0),
 (64911,909501,0,0),
@@ -103,7 +103,7 @@ INSERT INTO `dbscripts_on_gossip` (`id`,`delay`,`priority`,`command`,`datalong`,
 (919613,0,0,28,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - stand up'),
 (919613,0,0,1,25,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - Hand over a coin'),
 (919614,0,0,28,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - stand up'),
-(919614,0,0,1,7,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - Eat a candy'),
+(919614,0,0,1,92,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - Eat a candy'),
 (919615,0,0,28,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - stand up'),
 (919615,0,0,1,16,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - Kneel'),
 (919616,0,0,28,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - stand up'),
@@ -127,11 +127,11 @@ INSERT INTO `dbscripts_on_gossip` (`id`,`delay`,`priority`,`command`,`datalong`,
 (919642,0,0,23,17563,0,0,0,0,8,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - sneak look'),
 (919643,0,0,23,17564,0,0,0,0,8,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - night look'),
 (919650,0,0,28,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - stand up for bed'),
-(919650,0,0,3,0,0,0,0,0,0,0,0,0,0,0,-9135.75,-1128.18,70.06,0.0000,0,0,'Zelda: Neli (manor) - walk toward the bed'),
-(919650,4200,0,3,0,0,0,0,0,0,0,0,0,0,0,-9138.45,-1127.65,70.06,4.7124,0,0,'Zelda: Neli (manor) - to the middle of its side'),
+(919650,0,0,3,0,0,0,0,0,0,0,0,0,0,0,-9135.75,-1128.18,77.71,0.0000,0,0,'Zelda: Neli (manor) - walk toward the bed'),
+(919650,4200,0,3,0,0,0,0,0,0,0,0,0,0,0,-9138.45,-1127.65,77.71,4.7124,0,0,'Zelda: Neli (manor) - to the middle of its side'),
 (919650,6000,0,3,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,4.7124,0,0,'Zelda: Neli (manor) - back to the bed'),
 (919650,6400,0,28,3,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - climb into bed and sleep'),
 (919651,0,0,28,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - wake up and climb out'),
-(919651,3600,0,3,0,0,0,0,0,0,0,0,0,0,0,-9135.75,-1128.18,70.06,0.0000,0,0,'Zelda: Neli (manor) - round the foot of the bed'),
+(919651,3600,0,3,0,0,0,0,0,0,0,0,0,0,0,-9135.75,-1128.18,77.71,0.0000,0,0,'Zelda: Neli (manor) - round the foot of the bed'),
 (919651,5000,0,3,0,0,0,0,0,0,1,0,0,0,0,0.00,0.00,0.00,0.0000,0,0,'Zelda: Neli (manor) - walk back to her spot'),
 (919651,10500,0,3,0,0,0,0,0,0,0,0,0,0,0,0.00,0.00,0.00,1.5708,0,0,'Zelda: Neli (manor) - face the door again');

@@ -7,7 +7,7 @@ import build_neli as N
 SQL_OUT = os.path.join(os.path.dirname(HERE), 'zelda-sql', '028_valemont_manor.sql')
 C = json.load(open(os.path.join(HERE, 'coords.json')))
 DOORS = json.load(open(os.path.join(HERE, 'doors.json')))     # world positions of the front doors and the six passage doors
-DOOR_DISPLAY = 443                                             # MonestaryBossDoor: a tall double door with Open/Close animations (the passage doors)
+DOOR_DISPLAY = 7901                                            # ValemontPassageDoor (build_passage_door.py): MonestaryBossDoor in the manor's timber, no stud
 FRONT_DISPLAY = 7900                                           # ValemontIronDoor (build_front_door.py): BlackRockIronDoor01 in the manor's own iron texture
 DOOR_GUID = 5409010
 ENTRY = 191501; GUID = 9109002

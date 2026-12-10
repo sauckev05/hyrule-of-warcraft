@@ -4,8 +4,10 @@
 # Why the extra steps: the CMaNGOS extractor only reads numbered patches (patch.MPQ, patch-2 .. patch-99.MPQ), and the
 # manor lives in patch-V.MPQ. So patch-V is copied to patch-99.MPQ for the run and removed again afterwards.
 # What it changes (with backups):
-#   server\data\vmaps                -> rebuilt for every map (old folder kept as vmaps.before-valemont)
-#   server\data\mmaps\00048xx/49xx   -> the four manor tiles rebuilt (old files kept as *.before-valemont)
+#   server\data\vmaps                -> rebuilt for every map (the ORIGINAL folder is kept once as vmaps.before-valemont;
+#                                       on later runs the previous manor build is replaced - it can always be rebuilt)
+#   server\data\mmaps\00048xx/49xx   -> the four manor tiles rebuilt (originals kept once as *.before-valemont, the
+#                                       previous manor build as *.prev-valemont)
 # It does NOT run ad.exe: the height maps (server\data\maps) hold the manor's hand-made terrain and must stay.
 . (Join-Path $PSScriptRoot 'common.ps1')
 
@@ -62,10 +64,16 @@ try {
     if (-not ($hasManor -and $hasBridge)) { throw 'The new tile does not hold the manor and the bridge - the old vmaps were kept. Send valemont-collision.log to Claude.' }
 
     $oldV = Join-Path $data 'vmaps'; $bakV = Join-Path $data 'vmaps.before-valemont'
-    if (Test-Path $bakV) { $bakV = "$bakV-" + (Get-Date -Format 'yyyyMMdd-HHmmss') }
-    if (Test-Path $oldV) { Rename-Item $oldV (Split-Path $bakV -Leaf) }
+    if (-not (Test-Path $bakV)) {
+        if (Test-Path $oldV) { Rename-Item $oldV (Split-Path $bakV -Leaf) }
+        $note = "the originals are in $(Split-Path $bakV -Leaf)"
+    } else {
+        # the originals are already kept: the current folder is an earlier manor build, replaced (disk space)
+        if (Test-Path $oldV) { Remove-Item -Recurse -Force $oldV }
+        $note = "the previous manor build replaced; the originals are still in $(Split-Path $bakV -Leaf)"
+    }
     Move-Item $newV $oldV
-    Write-Ok "vmaps replaced (the old ones are in $(Split-Path $bakV -Leaf))"
+    Write-Ok "vmaps replaced ($note)"
     Remove-Item -Recurse -Force $bld -ErrorAction SilentlyContinue
 
     # ---------------------------------------------------------------- mmaps: the four manor tiles
@@ -74,7 +82,8 @@ try {
     $mdir = Join-Path $data 'mmaps'
     foreach ($t in @(@(33, 48), @(34, 48), @(33, 49), @(34, 49))) {
         $x = $t[0]; $y = $t[1]; $name = '000{0:D2}{1:D2}.mmtile' -f $y, $x; $file = Join-Path $mdir $name
-        if (Test-Path $file) { Move-Item -Force $file "$file.before-valemont" }     # moved away: the builder skips tiles that exist
+        # moved away (the builder skips tiles that exist): the original once as .before-valemont, later builds as .prev-valemont
+        if (Test-Path $file) { if (Test-Path "$file.before-valemont") { Move-Item -Force $file "$file.prev-valemont" } else { Move-Item -Force $file "$file.before-valemont" } }
         $before = [datetime]::MinValue
         Write-Step "Building walking data for tile $x,$y ($name)..."
         Push-Location $data
@@ -85,7 +94,8 @@ try {
         else {
             $alt = Get-ChildItem $mdir -Filter '000*.mmtile' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
             Write-Warn2 "$name was not written; newest tile file is $($alt.Name) - send valemont-collision.log to Claude."
-            if (Test-Path "$file.before-valemont") { Copy-Item -Force "$file.before-valemont" $file; Write-Warn2 "$name put back as it was." }
+            $back = if (Test-Path "$file.prev-valemont") { "$file.prev-valemont" } else { "$file.before-valemont" }
+            if (Test-Path $back) { Copy-Item -Force $back $file; Write-Warn2 "$name put back as it was." }
         }
     }
 
