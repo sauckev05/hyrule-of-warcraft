@@ -783,3 +783,18 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed: patch-N 0a63c2f1 (= .skin-middle), .skin-old fe79eb19, .skin-mother fa966dc2. Backups
   patch-N.MPQ.before-browtwirl 28996673, .skin-old.before-browtwirl ed100350, .skin-mother.before-browtwirl fe937466.
   Untested live. Still open: the red spot under her mouth (need the animation).
+
+## Valemont entrance: bridges, bigger island, road (installed 2026-12-09)
+- `valemont/entrance.py` edits the INSTALLED files (patch-V's Azeroth_33_49.adt and ValemontManor_000.wmo, server
+  0004933.map), so the lost /tmp/wmo pipeline is not needed. Placeholder plank bridge (group 0, material 84, the pink one)
+  made degenerate. Caer Darrow's bridge (Lorderon\CollidableDoodads\PlagueLandBridge\PlaguelandsBridge.wmo, found via the
+  server vmtile 000_36_30) from the gate walkway (z 70) south to the little island at the outlet; the island grown
+  ~25 yd north (superellipse GROW, z 67.6, grass with a dirt shore) so the bridge foot stands on land. Elwynn footbridge
+  (FootBridge\ElwynnFootbridge.wmo) over the west channel just above its waterfall (waterfalls kept). Road (~260 yd,
+  ElwynnCobbleStoneBase core + ElwynnDirtBase2 edge, bed levelled) south-west to the main road's bend NE of the Tower of
+  Azora; fence opened there; 39 doodads on the way removed. Both WMOs are MODF uid 0x56A20001/2 in tile 33_49.
+- `valemont/build_entrance_sql.py` -> zelda-sql/029_valemont_entrance.sql: 92 spawns removed by guid (21 Defias Rogue
+  Wizards, 57 lake murlocs, 9 wolves, 4 prowlers, 1 boar). Henze Faulk kept (user to decide: leave / move / remove).
+- `valemont/render_entrance.py`: flat-colour Blender previews (terrain, water, manor, bridges, stand-in trees).
+- Installed: patch-V ce3eeffa (backup patch-V.MPQ.before-entrance 4e1b9219), server maps\0004933.map 54e80481 (backup
+  .before-entrance 948cfc88), zelda-sql\029 674074aa. No vmaps for the bridges (players walk on them client-side). Untested live.
