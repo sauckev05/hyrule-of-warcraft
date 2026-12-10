@@ -4,7 +4,7 @@ Everything taken away for the manor and its entrance, so it can be put back or m
 (the same numbers as `.gps` in game). Files: `removed_spawns.json` and `restore_removed_spawns.sql` (server spawns),
 `removed_doodads.json` (client models). To move a spawn, copy its row from the restore SQL and change position_x/y/z.
 
-## Server spawns removed by zelda-sql/029 (94)
+## Server spawns removed by zelda-sql/029 (101)
 
 | What | Guid | X | Y | Z |
 |---|---|---|---|---|
@@ -101,6 +101,13 @@ Everything taken away for the manor and its entrance, so it can be put back or m
 | Prowler | 80893 | -9450.7 | -957.8 | 55.7 |
 | Prowler | 80894 | -9439.8 | -972.6 | 55.8 |
 | Rockhide Boar | 80922 | -9619.8 | -884.4 | 48.4 |
+| Battered Chest (object) | 83076 | -9100.1 | -1033.6 | 72.9 |
+| Copper Vein (object) | 74880 | -9154.9 | -982.7 | 79.2 |
+| Copper Vein (object) | 74892 | -9217.3 | -1052.7 | 77.1 |
+| Copper Vein (object) | 74895 | -9136.8 | -1119.0 | 82.9 |
+| Earthroot (object) | 5492 | -9083.2 | -1084.1 | 82.3 |
+| Earthroot (object) | 27001 | -9205.2 | -1018.8 | 80.4 |
+| Peacebloom (object) | 30723 | -9185.5 | -1052.3 | 71.4 |
 | Stone of Remembrance (object) | 27002 | -9135.1 | -1050.4 | 70.5 |
 
 ## Client models removed from the Elwynn tiles (260)

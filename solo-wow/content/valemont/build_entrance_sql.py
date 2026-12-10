@@ -7,7 +7,9 @@ entrance.py), and removes by guid:
     the stone bridge.
   - Henze Faulk (6172), who lay at the old Defias camp, now inside the manor grounds (the game is for warriors only:
     his paladin quest is not needed);
-  - the Stone of Remembrance (game object 20923), which stood inside the manor.
+  - the Stone of Remembrance (game object 20923), which stood inside the manor;
+  - every other game object on the manor's island (inside the shore wall, island_outline.json): herbs, ore veins, the
+    Battered Chest... - only the manor's own objects (entries 191500+) stay.
 Critters (cows, deer, sheep) and the Riverpaw gnolls on the ridge are kept. Everything removed is recorded, with its
 original rows, in valemont/removed/ (build_removed_record.py).
     python3 build_entrance_sql.py <azeroth_solo.sql>"""
@@ -46,7 +48,11 @@ def main(dump):
         elif ents & {46, 732} and dm < 260: pick[g] = 'murloc'
         elif ents & set(WILD) and d_route(X, Y) < 70: pick[g] = WILD[min(ents & set(WILD))]
         elif 6172 in ents and dm < 150: pick[g] = 'Henze Faulk'
+    from matplotlib.path import Path
+    isl_poly = Path(json.load(open(os.path.join(HERE, 'island_outline.json'))))
     gpick = {g: 'Stone of Remembrance' for g, e, X, Y in gos if e == 20923 and np.hypot(X - CX, Y - CY) < 150}
+    for g, e, X, Y in gos:
+        if e < 191500 and g not in gpick and isl_poly.contains_point((X, Y)): gpick[g] = 'island object %d' % e
     gids = ','.join(map(str, sorted(gpick)))
     G = sorted(pick); ids = ','.join(map(str, G))
     from collections import Counter
@@ -60,7 +66,7 @@ def main(dump):
          'DELETE FROM `game_event_creature` WHERE `guid` IN (%s);' % ids,
          'DELETE FROM `creature` WHERE `guid` IN (%s);' % ids]
     if gpick:
-        L[1] += ', %d %s' % (len(gpick), 'Stone of Remembrance (object)')
+        L[1] += ', the Stone of Remembrance and %d other objects on the island' % (len(gpick) - 1)
         L += ['DELETE FROM `gameobject_addon` WHERE `guid` IN (%s);' % gids,
               'DELETE FROM `pool_gameobject` WHERE `guid` IN (%s);' % gids,
               'DELETE FROM `game_event_gameobject` WHERE `guid` IN (%s);' % gids,

@@ -795,7 +795,9 @@ installed on the PC with models in `E:\.ollama` (unused).
   Azora; fence opened there; 39 doodads on the way removed. Both WMOs are MODF uid 0x56A20001/2 in tile 33_49.
 - `valemont/build_entrance_sql.py` -> zelda-sql/029_valemont_entrance.sql: 92 spawns removed by guid (21 Defias Rogue
   Wizards, 57 lake murlocs, 9 wolves, 4 prowlers, 1 boar), plus Henze Faulk (the game is for warriors only) and the Stone of
-  Remembrance (GO 20923 guid 27002, stood inside the manor). 029 now a8e72848 (backup .before-henze 674074aa).
+  Remembrance (GO 20923 guid 27002, stood inside the manor) and every other game object on the island (inside the shore
+  wall, valemont/island_outline.json): 3 Copper Veins, 2 Earthroot, Peacebloom, Battered Chest. 029 now 0c98256c
+  (backups .before-henze 674074aa, .before-islandclear a8e72848).
 - Everything removed is recorded in valemont/removed/ (build_removed_record.py): REMOVED.md, removed_spawns.json and
   restore_removed_spawns.sql (original DB rows, not auto-loaded), removed_doodads.json (260 client models taken out by the
   manor build and the entrance, with position/rotation/scale). Copy on the PC: Claude outputs\valemont_removed\.
