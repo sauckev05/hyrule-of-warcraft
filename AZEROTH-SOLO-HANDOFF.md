@@ -804,3 +804,16 @@ installed on the PC with models in `E:\.ollama` (unused).
 - `valemont/render_entrance.py`: flat-colour Blender previews (terrain, water, manor, bridges, stand-in trees).
 - Installed: patch-V ce3eeffa (backup patch-V.MPQ.before-entrance 4e1b9219), server maps\0004933.map 54e80481 (backup
   .before-entrance 948cfc88), zelda-sql\029 674074aa. No vmaps for the bridges (players walk on them client-side). Untested live.
+
+## Valemont entrance v2 (installed 2026-12-09 late)
+- Gravel walkway (group 0, material 78) cut to a 17 yd apron at the door (x -45..-28); the drive from there to the bridge is
+  terrain painted with the main road's cobble (+ dirt edge), levelled at 69.95-70.0; the shore under the bridge's north end
+  raised (STONE_N pad) so the drive runs onto the deck. Aprons at both bridge ends widen evenly to the deck (8.6 half-width).
+- Little island joined to the west bank: the west channel (FILL polygon) filled from the lake to the confluence (height from
+  the surrounding dry land, kept 0.8 above the water), grass with dirt where it meets water; the Elwynn footbridge and the
+  channel's 3 waterfall doodads are gone. The grown island raised to z 68.4. One road: bridge south end -> main road.
+- Shore wall (group 7): left of the gate mirrored from the right for 3 posts (the hook toward the lake removed: 2 posts and
+  their panels made degenerate), joined to the unchanged wall; batch bboxes recomputed (the group's BSP is a single leaf).
+- Road edge noise now wraps seamlessly (the old lookup stepped every 91 yd).
+- Installed: patch-V e81dba6a (backup patch-V.MPQ.before-entrance2 ce3eeffa), server 0004933.map 1263c30f (backup
+  .before-entrance2 54e80481). 029 unchanged (0c98256c). Record: valemont/removed (283 client models now).
