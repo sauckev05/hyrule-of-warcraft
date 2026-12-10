@@ -868,3 +868,10 @@ installed on the PC with models in `E:\.ollama` (unused).
   PRE-round-2 positions from data/doors_before_round2.json + data/coords_before_round2.json (doors.json/coords.json are
   its installed output; reading them back would lift/shift twice). Rebuild reproduces round 2 exactly except group 0.
   Installed patch-V 11372167 (backup patch-V.MPQ.before-frontpost efac4997).
+
+## Under-world rescue lands 3 yd up (installed 2026-12-10)
+- ZeldaUnderWorldRescue (solocraft.patch, ZeldaCommands.cpp) put the hero back at safeZ + 0.5 (or surface + 1.0); now
+  both use Zelda.UnderWorldRescueLift (default 3.0 yd), the same drop as the innkeeper meeting-stone teleports (010).
+- Installed: server\mangosd.exe a7a9eb91 (CI run 48612871942, commit d53e6659; backup mangosd.before-rescuelift.exe
+  4df0dd85). Note: device_commit_files cannot read a >25 MB outputs file by path - send it with SendUserFile and commit
+  by fileUuid.
