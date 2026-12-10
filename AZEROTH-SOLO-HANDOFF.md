@@ -794,7 +794,11 @@ installed on the PC with models in `E:\.ollama` (unused).
   ElwynnCobbleStoneBase core + ElwynnDirtBase2 edge, bed levelled) south-west to the main road's bend NE of the Tower of
   Azora; fence opened there; 39 doodads on the way removed. Both WMOs are MODF uid 0x56A20001/2 in tile 33_49.
 - `valemont/build_entrance_sql.py` -> zelda-sql/029_valemont_entrance.sql: 92 spawns removed by guid (21 Defias Rogue
-  Wizards, 57 lake murlocs, 9 wolves, 4 prowlers, 1 boar). Henze Faulk kept (user to decide: leave / move / remove).
+  Wizards, 57 lake murlocs, 9 wolves, 4 prowlers, 1 boar), plus Henze Faulk (the game is for warriors only) and the Stone of
+  Remembrance (GO 20923 guid 27002, stood inside the manor). 029 now a8e72848 (backup .before-henze 674074aa).
+- Everything removed is recorded in valemont/removed/ (build_removed_record.py): REMOVED.md, removed_spawns.json and
+  restore_removed_spawns.sql (original DB rows, not auto-loaded), removed_doodads.json (260 client models taken out by the
+  manor build and the entrance, with position/rotation/scale). Copy on the PC: Claude outputs\valemont_removed\.
 - `valemont/render_entrance.py`: flat-colour Blender previews (terrain, water, manor, bridges, stand-in trees).
 - Installed: patch-V ce3eeffa (backup patch-V.MPQ.before-entrance 4e1b9219), server maps\0004933.map 54e80481 (backup
   .before-entrance 948cfc88), zelda-sql\029 674074aa. No vmaps for the bridges (players walk on them client-side). Untested live.
