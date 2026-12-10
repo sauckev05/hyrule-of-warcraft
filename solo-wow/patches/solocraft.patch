@@ -5104,8 +5104,8 @@ index 000000000..a6a0ce879
 +}
 +
 +// Falling through the world (Zelda.UnderWorldRescue, default on): a hero who has been falling for
-+// over a second and a half with no floor anywhere below and under the land's surface is put back on
-+// the last spot it stood on (or on the surface right above when there is none).
++// over a second and a half with no floor anywhere below and under the land's surface is put back
++// 3 yd over the last spot it stood on (or the surface above), dropping in like a meeting-stone teleport.
 +static void ZeldaUnderWorldRescue(Player* player, ZeldaState& state, uint32 diff)
 +{
 +    static bool const on = sConfig.GetBoolDefault("Zelda.UnderWorldRescue", true);
@@ -5153,9 +5153,9 @@ index 000000000..a6a0ce879
 +
 +    state.fallingSince = 0;
 +    if (state.safeMap == mapId)
-+        player->TeleportTo(mapId, state.safeX, state.safeY, state.safeZ + 0.5f, state.safeO);
++        player->TeleportTo(mapId, state.safeX, state.safeY, state.safeZ + sConfig.GetFloatDefault("Zelda.UnderWorldRescueLift", 3.0f), state.safeO);
 +    else if (surface > INVALID_HEIGHT)
-+        player->TeleportTo(mapId, x, y, surface + 1.0f, player->GetOrientation());
++        player->TeleportTo(mapId, x, y, surface + sConfig.GetFloatDefault("Zelda.UnderWorldRescueLift", 3.0f), player->GetOrientation());
 +    else
 +        player->TeleportToHomebind();
 +    ChatHandler(player).PSendSysMessage("|cff33ff99You fell through the world - back to solid ground.|r");
