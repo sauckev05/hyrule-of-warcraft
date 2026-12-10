@@ -863,3 +863,8 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Collision script now keeps the ORIGINAL vmaps/mmtiles once (*.before-valemont) and replaces earlier manor builds
   (mmtiles -> *.prev-valemont) to save disk: scripts\valemont_collision.ps1 d38a0695. User must re-run
   VALEMONT-COLLISION.bat for the ramps/raised floors. Renders: valemont/render_v2.py (+ render_v2_doors.py, raycast.py).
+- Front-entrance post (user screenshot 2026-12-10): the same hall wall pier (mat 79, x -28.9..-27.1, y +-0.9, full
+  height, 16 faces) stood behind the iron front doors -> removed in manor_v2.remove_posts. manor_v2 now reads the
+  PRE-round-2 positions from data/doors_before_round2.json + data/coords_before_round2.json (doors.json/coords.json are
+  its installed output; reading them back would lift/shift twice). Rebuild reproduces round 2 exactly except group 0.
+  Installed patch-V 11372167 (backup patch-V.MPQ.before-frontpost efac4997).

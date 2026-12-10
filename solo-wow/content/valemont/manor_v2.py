@@ -3,7 +3,7 @@
     turned face-up; the tower passage's last few sections were folded back (its walls crossed the passage and closed it
     off at the tower) -> those faces removed;
   - the hall's wall piers left standing in the middle of the three hall-side doorways (the 'stud' in front of each
-    door) removed;
+    door) removed, and the same pier behind the front entrance's iron doors;
   - passage doors (MonestaryBossDoor, a pointed double door): the doorways were cut for the front door's square iron door, so
     the door stuck into the jambs at the bottom and left gaps over its shoulders -> jambs moved out to fit it and the wall
     filled in around its pointed top (front, back and the reveal); every door centred in its doorway;
@@ -26,6 +26,8 @@ GHA_STONE = 35; GHA_TIMBER = 30              # group 2: STRMWND_WALL_04 (its sto
 GROUND = 69.3                                # footings go down to here (terrain 69.7-70.0 around the buildings)
 BR_C = np.array([0.49573, 0.36049])          # BlackRockIronDoor01's centre (x, y): the passage doors were offset by it
 MON = np.load(os.path.join(HERE, 'data', 'monastery_door.npz')) if os.path.exists(os.path.join(HERE, 'data', 'monastery_door.npz')) else None
+# the positions BEFORE this script (doors.json/coords.json are its output once installed, so it must not read them back)
+DOORS_IN = os.path.join(HERE, 'data', 'doors_before_round2.json'); COORDS_IN = os.path.join(HERE, 'data', 'coords_before_round2.json')
 DOOR_SCALE = 0.8; JAMB_OLD = 3.83; JAMB_NEW = 4.10; OPEN_TOP = 8.86; FRAME_T = 0.3
 
 # ------------------------------------------------------------------ passages
@@ -66,7 +68,7 @@ def unfold_tower(g):
 def door_frames():
     """the six passage doors: frame centre (local xy), frame angle a (thickness axis), door yaw"""
     out = []
-    for d in json.load(open(os.path.join(HERE, 'doors.json'))):
+    for d in json.load(open(DOORS_IN)):
         if d['entry'] != 191511: continue
         a = d['yaw'] - math.pi; R = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
         c = np.array([d['x'] - CX, d['y'] - CY]) - R @ (DOOR_SCALE * BR_C)
@@ -158,6 +160,12 @@ def remove_posts(g, frames):
         xl, u, w = to_local(f, P.reshape(-1, 3)); xl = xl.reshape(-1, 3); u = u.reshape(-1, 3); w = w.reshape(-1, 3)
         m = (M == 79) & (np.abs(u).max(1) < 1.1) & (np.abs(xl).max(1) < 4.6) & (xl.max(1) < 0.5) & (w.max(1) > 1.0) & (w.min(1) < 7.5)
         g.remove(m); n += int(m.sum())
+    # and the same pier in the middle of the front entrance (behind the iron front doors, hall side): x -28.9..-27.1
+    d = next(d for d in json.load(open(DOORS_IN)) if d['entry'] == 191510)
+    fx, fy = d['x'] - CX, d['y'] - CY
+    m = (M == 79) & (np.abs(P[:, :, 1] - fy).max(1) < 1.3) & (P[:, :, 0].min(1) > fx - 0.2) & (P[:, :, 0].max(1) < fx + 2.2) \
+        & (P[:, :, 2].max(1) > 72) & (P[:, :, 2].min(1) < 77)
+    g.remove(m); n += int(m.sum())
     return n
 
 # ------------------------------------------------------------------ the lift
@@ -380,7 +388,7 @@ def main(IN, OUT):
     lo, hi = G.update_root(os.path.join(IN, DIRW, 'ValemontManor.wmo'), os.path.join(OUT, DIRW, 'ValemontManor.wmo'), boxes)
     EL.edit_adts(IN, OUT, S, (lo, hi)); EL.edit_maps(IN, OUT, S)
     # Neli, her bed; the doors: every passage door centred in its (refitted) doorway, at its floor's new height
-    C = json.load(open(os.path.join(HERE, 'coords.json'))); D = json.load(open(os.path.join(HERE, 'doors.json')))
+    C = json.load(open(COORDS_IN)); D = json.load(open(DOORS_IN))
     for k in ('neli', 'bed', 'bedside'):
         p = C[k]; p[2] += float(S.lift([p[0] - CX], [p[1] - CY])[0])
     fr = {f['name']: f for f in frames}
