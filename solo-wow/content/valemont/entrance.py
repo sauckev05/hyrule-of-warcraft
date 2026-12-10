@@ -33,7 +33,14 @@ WOOD_E = (WOOD['X'], WOOD['Y'] - 13.2, WOOD['Z'] + 1.9)    # footbridge, island 
 WOOD_W = (WOOD['X'], WOOD['Y'] + 13.0, WOOD['Z'] + 1.9)    # footbridge, west bank end (local x 12.6)
 MAIN_ROAD = (-9577.0, -900.0)                              # the top of the main road's bend, south-west of the lake
 VIA = [(-9372.0, -1003.0), (-9420.0, -990.0), (-9475.0, -963.0), (-9530.0, -930.0)]   # along the line the user drew: south, then a long bend south-west
-COBBLE = 'Tileset\\Elwynn\\ElwynnCobbleStoneBase.blp'; DIRT = 'Tileset\\Elwynn\\ElwynnDirtBase2.blp'
+COBBLE = 'Tileset\\Elwynn\\ElwynnCobbleStoneBase.blp'; DIRT = 'Tileset\\Elwynn\\ElwynnDirtBase2.blp'; GRASS = 'Tileset\\Elwynn\\ElwynnGrassBase.blp'
+# the little island grows north (toward the manor) and a little east and west, so the stone bridge's whole foot stands on land
+GROW = dict(X=-9321.0, Y=-1041.0, aX=17.5, aY=17.0, p=2.5, z=67.6, shore=5.0)
+def grow_s(X, Y):
+    """superellipse measure: < 1 inside the grown land"""
+    dx = (np.asarray(X) - GROW['X']) / GROW['aX']; dy = (np.asarray(Y) - GROW['Y']) / GROW['aY']; th = np.arctan2(dy, dx)
+    wob = 1 + 0.07 * np.sin(3 * th + 1.0) + 0.04 * np.sin(5 * th + 2.3)                # a natural, uneven shore
+    return (np.abs(dx) ** GROW['p'] + np.abs(dy) ** GROW['p']) ** (1 / GROW['p']) / wob
 
 def flat_model(path):
     r, g = wmoread.read(path); return wmoread.flat(r, g)
@@ -122,6 +129,11 @@ def nearest_on(path, z, X, Y):
 
 def new_height(R, X, Y, h0):
     X = np.asarray(X, float); Y = np.asarray(Y, float); h0 = np.asarray(h0, float); out = h0.copy()
+    # grown island: flat land a little above the lake, its shore sloping into the old bed
+    sv = grow_s(X, Y); edge = (sv - 1.0) * min(GROW['aX'], GROW['aY'])            # ~ yards outside the outline
+    wg = np.clip(1 - edge / GROW['shore'], 0, 1); wg = wg * wg * (3 - 2 * wg)
+    out = np.maximum(out, out * (1 - wg) + GROW['z'] * wg)
+    h0 = out.copy()
     d, z = nearest_on(R['road'], R['zroad'], X, Y)
     wgt = np.clip((11.0 - d) / 6.0, 0, 1); wgt = wgt * wgt * (3 - 2 * wgt)                   # full inside 5 yd, gone at 11
     out = out * (1 - wgt) + (z - 0.05) * wgt
@@ -147,7 +159,11 @@ def road_masks(R, X, Y, seed=7):
     dirt = np.clip((7.5 - dc) / 2.2, 0, 1) * (1 - cob) * 0.85
     for (px, py, pz), r in ((STONE_S, 8.0), (WOOD_E, 3.5), (WOOD_W, 3.5)):
         dd = np.hypot(X - px, Y - py) + jit * 0.8; cp = np.clip((r - dd) / 1.6, 0, 1); cob = np.maximum(cob, cp); dirt = dirt * (1 - cp)
-    return cob, dirt
+    # the grown land: grass, with a dirt shore
+    edge = (grow_s(X, Y) - 1.0) * min(GROW['aX'], GROW['aY']) + jit * 0.6
+    grass = np.clip((-1.5 - edge) / 2.0, 0, 1) * (1 - cob - dirt)
+    shore = np.clip((GROW['shore'] - np.abs(edge + 0.5)) / GROW['shore'], 0, 1) * (1 - cob - dirt - grass) * 0.9
+    return cob, dirt + shore, grass
 
 # ---------------------------------------------------------------- ADT plumbing
 def mcnk_list(b):
@@ -249,6 +265,7 @@ def edit_adt(src, dst, R, ter):
         X, Y = C - d[4], C - d[2]; s = d[8] / 1024.0
         dr_, _ = nearest_on(R['road'], R['zroad'], X, Y); di, _ = nearest_on(R['island'], R['zisland'], X, Y)
         on = min(float(dr_), float(di)) < 7.0 + 2.0 * s or np.hypot(X - STONE_S[0], Y - STONE_S[1]) < 12.0
+        on = on or (grow_s(X, Y) < 1.25 and d[3] < WATER + 0.5)                     # water plants where the island now is
         for lo, hi in ext: on = on or (lo[0] - 2 < X < hi[0] + 2 and lo[1] - 2 < Y < hi[1] + 2)
         if 'waterfall' in names.get(mmid[d[0]], '').lower(): on = False
         keep.append(not on)
@@ -265,7 +282,7 @@ def edit_adt(src, dst, R, ter):
                                        *cmin, *cmax, 0, 0, 0, 0)))
         newW.append((len(W) - 1, lo, hi))
     # --- chunks ---
-    tc, td = mtex.index(COBBLE), mtex.index(DIRT); out_mcnk = []; nh = nt = 0
+    tc, td, tg_ = mtex.index(COBBLE), mtex.index(DIRT), mtex.index(GRASS); out_mcnk = []; nh = nt = 0
     for tg, p in top:
         if tg != 'MCNK': continue
         ch = Chunk(chunk_bytes('MCNK', p)); X, Y = ch.points()
@@ -275,9 +292,9 @@ def edit_adt(src, dst, R, ter):
             if np.abs(hn - h0).max() > 0.01: ch.set_heights(hn); nh += 1
             # textures, per alpha texel
             r_, c_ = np.mgrid[0:64, 0:64]; TXX = ch.wx - (r_ + 0.5) * CHUNK / 64; TYY = ch.wy - (c_ + 0.5) * CHUNK / 64
-            cob, dirt = road_masks(R, TXX, TYY)
-            if cob.max() > 0.02 or dirt.max() > 0.02:
-                paint(ch, cob, dirt, tc, td); nt += 1
+            cob, dirt, grass = road_masks(R, TXX, TYY)
+            if cob.max() > 0.02 or dirt.max() > 0.02 or grass.max() > 0.02:
+                paint(ch, cob, dirt, grass, tc, td, tg_); nt += 1
         dr, wr = ch.refs(); dr = [remap[i] for i in dr if i in remap]
         for wi, lo, hi in newW:
             if lo[0] < ch.wx and hi[0] > ch.wx - CHUNK and lo[1] < ch.wy and hi[1] > ch.wy - CHUNK: wr.append(wi)
@@ -297,19 +314,21 @@ def edit_adt(src, dst, R, ter):
     print('  %s: %d chunks reshaped, %d repainted, bridges in %d MODF entries, %d -> %d bytes' % (os.path.basename(dst), nh, nt, len(newW), len(b), len(out)))
     return gone
 
-def paint(ch, cob, dirt, tc, td):
+def paint(ch, cob, dirt, grass, tc, td, tg):
     lay, al = ch.layers(); n = len(lay)
     # final weights of the layers as the client blends them (each layer over the ones below)
     Wt = [np.ones((64, 64))]
     for a in al: Wt = [w * (1 - a) for w in Wt] + [a]
     tex = [l[0] for l in lay]; eff = {l[0]: l[3] for l in lay}
-    need = [t for t in (tc, td) if t not in tex]
+    ours = (tc, td, tg) if grass.max() > 0.02 else (tc, td)
+    need = [t for t in ours if t not in tex]
     while len(tex) + len(need) > 4:                                   # make room: drop the faintest layer (not the base, not ours)
-        cand = [i for i in range(1, len(tex)) if tex[i] not in (tc, td)]
+        cand = [i for i in range(1, len(tex)) if tex[i] not in ours]
         i = min(cand, key=lambda i: Wt[i].sum()); Wt[0] = Wt[0] + Wt[i]; del Wt[i]; del tex[i]
     for t in need: tex.append(t); Wt.append(np.zeros((64, 64)))
-    keepw = 1 - cob - dirt; Wt = [w * keepw for w in Wt]
+    keepw = np.clip(1 - cob - dirt - grass, 0, 1); Wt = [w * keepw for w in Wt]
     Wt[tex.index(tc)] += cob; Wt[tex.index(td)] += dirt
+    if tg in tex: Wt[tex.index(tg)] += grass
     S = sum(Wt); Wt = [w / np.maximum(S, 1e-6) for w in Wt]
     # back to layered alpha: alpha_k = w_k / sum_{j<=k} w_j
     acc = Wt[0].copy(); al2 = []
