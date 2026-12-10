@@ -27,15 +27,19 @@ PLAGUE = B + 'Lorderon\\CollidableDoodads\\PlagueLandBridge\\PlaguelandsBridge.w
 FOOT = B + 'Azeroth\\Collidable Doodads\\Elwynn\\FootBridge\\ElwynnFootbridge.wmo'
 # placements: world position of the model origin and phi = the world direction its local +x points to (deg, X toward Y)
 STONE = dict(path=PLAGUE, X=CX - 148.0 - 27.0, Y=CY, Z=WALK_Z - 12.9, phi=90.0, uid=0x56A20001)   # deck ends at local y=+-27, z 12.9
-WOOD = dict(path=FOOT, X=-9342.5, Y=-1024.5, Z=64.3, phi=90.0, uid=0x56A20002)                   # deck ends z 1.9 -> 66.2, crown 67.0
 STONE_S = (STONE['X'] - 27.0, CY, WALK_Z)                  # where the stone bridge comes down on the little island
-WOOD_E = (WOOD['X'], WOOD['Y'] - 13.2, WOOD['Z'] + 1.9)    # footbridge, island end (local x -13.7)
-WOOD_W = (WOOD['X'], WOOD['Y'] + 13.0, WOOD['Z'] + 1.9)    # footbridge, west bank end (local x 12.6)
+STONE_N = (CX - 148.0, CY, WALK_Z)                         # where it leaves the manor's gate
+WOOD = None                                                # (the footbridge was dropped: the little island now joins the west bank)
+DRIVE = [(CX - 42.0, CY), (CX - 148.0, CY)]                # the manor's drive: from the short gravel apron at the door to the bridge
 MAIN_ROAD = (-9577.0, -900.0)                              # the top of the main road's bend, south-west of the lake
-VIA = [(-9372.0, -1003.0), (-9420.0, -990.0), (-9475.0, -963.0), (-9530.0, -930.0)]   # along the line the user drew: south, then a long bend south-west
+VIA = [(-9339.0, -1036.5), (-9356.0, -1023.0), (-9378.0, -1006.0), (-9420.0, -990.0), (-9475.0, -963.0), (-9530.0, -930.0)]
+# the west channel between the little island and the west bank, filled from the lake's edge to where it meets the east channel
+FILL = [(-9316.0, -995.0), (-9303.0, -1022.0), (-9322.0, -1036.0), (-9343.0, -1040.0), (-9360.0, -1046.0), (-9371.0, -1054.0),
+        (-9383.0, -1049.0), (-9379.0, -1035.0), (-9369.0, -1023.0), (-9356.0, -1013.0), (-9340.0, -1005.0), (-9326.0, -997.0)]
+FILL_SHORE = 5.0
 COBBLE = 'Tileset\\Elwynn\\ElwynnCobbleStoneBase.blp'; DIRT = 'Tileset\\Elwynn\\ElwynnDirtBase2.blp'; GRASS = 'Tileset\\Elwynn\\ElwynnGrassBase.blp'
 # the little island grows north (toward the manor) and a little east and west, so the stone bridge's whole foot stands on land
-GROW = dict(X=-9321.0, Y=-1041.0, aX=17.5, aY=17.0, p=2.5, z=67.6, shore=5.0)
+GROW = dict(X=-9321.0, Y=-1041.0, aX=17.5, aY=17.0, p=2.5, z=68.4, shore=6.0)
 def grow_s(X, Y):
     """superellipse measure: < 1 inside the grown land"""
     dx = (np.asarray(X) - GROW['X']) / GROW['aX']; dy = (np.asarray(Y) - GROW['Y']) / GROW['aY']; th = np.arctan2(dy, dx)
@@ -99,24 +103,60 @@ def plan_leg(ter, A, Bp):
     while p[-1] != si: p.append(prev[p[-1]])
     return np.array([(X0 - i * S, Y0 - j * S) for i, j in p[::-1]])
 
+def poly_sdf(poly, X, Y):
+    """signed distance to a polygon (negative inside)"""
+    from matplotlib.path import Path
+    P = np.c_[np.ravel(X), np.ravel(Y)]; V = np.asarray(poly); d = np.full(len(P), np.inf)
+    for i in range(len(V)):
+        a_, b_ = V[i], V[(i + 1) % len(V)]; v = b_ - a_; t = np.clip(((P - a_) @ v) / (v @ v), 0, 1)
+        d = np.minimum(d, np.linalg.norm(P - (a_ + t[:, None] * v), axis=1))
+    ins = Path(V).contains_points(P); return np.where(ins, -d, d).reshape(np.shape(X))
+
+def fill_field(ter):
+    """ground height for the filled channel: the dry land round it carried smoothly across, kept above the water"""
+    S = 1.0; X0, X1 = max(p[0] for p in FILL) + 25, min(p[0] for p in FILL) - 25; Y0, Y1 = max(p[1] for p in FILL) + 25, min(p[1] for p in FILL) - 25
+    xs = np.arange(X0, X1, -S); ys = np.arange(Y0, Y1, -S); XX, YY = np.meshgrid(xs, ys, indexing='ij')
+    h = ter.h(XX.ravel(), YY.ravel()).reshape(XX.shape); w = ter.w(XX.ravel(), YY.ravel()).reshape(XX.shape)
+    h = grow_height(XX, YY, h)
+    dry = (h > w + 0.4).astype(float); out = poly_sdf(FILL, XX, YY) > 0; dry *= out
+    num = ndimage.gaussian_filter(h * dry, 7); den = ndimage.gaussian_filter(dry, 7); F = num / np.maximum(den, 1e-6)
+    wl = ndimage.maximum_filter(np.where(w > -100, w, -1e3), size=13); F = np.maximum(F, wl + 0.8)
+    return dict(X0=X0, Y0=Y0, S=S, F=F)
+def fill_at(FF, X, Y):
+    r = (FF['X0'] - np.asarray(X)) / FF['S']; c = (FF['Y0'] - np.asarray(Y)) / FF['S']
+    return ndimage.map_coordinates(FF['F'], [np.atleast_1d(r).ravel(), np.atleast_1d(c).ravel()], order=1, mode='nearest').reshape(np.shape(X))
+
+def grow_height(X, Y, h0):
+    sv = grow_s(X, Y); edge = (sv - 1.0) * min(GROW['aX'], GROW['aY'])            # ~ yards outside the outline
+    wg = np.clip(1 - edge / GROW['shore'], 0, 1); wg = wg * wg * (3 - 2 * wg)
+    return np.maximum(h0, h0 * (1 - wg) + GROW['z'] * wg)
+def base_height(R, X, Y, h0):
+    """the land itself: the grown island and the filled channel (before roads)"""
+    X = np.asarray(X, float); Y = np.asarray(Y, float); out = grow_height(X, Y, np.asarray(h0, float))
+    sd = poly_sdf(FILL, X, Y); wf = np.clip(1 - sd / FILL_SHORE, 0, 1); wf = wf * wf * (3 - 2 * wf)
+    if (wf > 0).any(): out = np.maximum(out, out * (1 - wf) + fill_at(R['fill'], X, Y) * wf)
+    return out
+
 def route(ter):
-    """centre line of everything walked on the ground: island path (landing -> footbridge) and the road (footbridge -> main road),
+    """centre lines walked on: the road (stone bridge's island end -> main road) and the manor's drive (door -> bridge),
     each point with the height the ground should have there"""
-    K = np.array([WOOD_W[:2], (WOOD_W[0] - 6.0, WOOD_W[1] + 4.0)] + VIA + [(MAIN_ROAD[0] + 6.0, MAIN_ROAD[1] - 4.0), MAIN_ROAD])
-    tck, _ = splprep([K[:, 0], K[:, 1]], s=8.0, k=3); x, y = splev(np.linspace(0, 1, 300), tck); road = np.c_[x, y]
+    R = dict(fill=fill_field(ter))
+    K = np.array([STONE_S[:2]] + VIA + [(MAIN_ROAD[0] + 6.0, MAIN_ROAD[1] - 4.0), MAIN_ROAD])
+    tck, _ = splprep([K[:, 0], K[:, 1]], s=6.0, k=3); x, y = splev(np.linspace(0, 1, 320), tck); road = np.c_[x, y]
     L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(road, axis=0), axis=1))]
-    hr = ter.h(road[:, 0], road[:, 1])
-    # profile: the ground smoothed along the road (25 yd), meeting the footbridge's end height at the start
+    hr = base_height(R, road[:, 0], road[:, 1], ter.h(road[:, 0], road[:, 1]))
+    # profile: the ground smoothed along the road (25 yd), leaving the bridge at its deck height
     u = np.arange(0, L[-1], 1.0); hu = np.interp(u, L, hr); hs = ndimage.gaussian_filter1d(hu, 12, mode='nearest')
-    t0 = np.clip(1 - u / 18.0, 0, 1); hs = hs * (1 - t0) + WOOD_W[2] * t0
+    t0 = np.clip(1 - u / 40.0, 0, 1); t0 = t0 * t0 * (3 - 2 * t0); hs = hs * (1 - t0) + STONE_S[2] * t0
     t1 = np.clip(1 - (L[-1] - u) / 15.0, 0, 1); hs = hs * (1 - t1) + hu * t1                # end flush with the main road
     zr = np.interp(L, u, hs)
-    isl = np.array([STONE_S[:2], (STONE_S[0] - 7.0, CY - 0.5), (WOOD_E[0] + 2.0, WOOD_E[1] - 3.5), WOOD_E[:2]])
-    zi = np.array([STONE_S[2], STONE_S[2] - 0.4, WOOD_E[2] + 0.4, WOOD_E[2]])
-    tck, _ = splprep([isl[:, 0], isl[:, 1]], s=0, k=2); uu = np.linspace(0, 1, 40); xi, yi = splev(uu, tck)
-    li = np.r_[0, np.cumsum(np.hypot(np.diff(xi), np.diff(yi)))]; lk = np.r_[0, np.cumsum(np.linalg.norm(np.diff(isl, axis=0), axis=1))]
-    zi2 = np.interp(li / li[-1] * lk[-1], lk, zi)
-    return dict(road=road, zroad=zr, island=np.c_[xi, yi], zisland=zi2)
+    drive = np.array(DRIVE); zd = np.array([69.95, WALK_Z])
+    # where the new land is, and how far each point of it is from open water once it is built (for grass and shores)
+    FF = R['fill']; F = FF['F']; n0, n1 = F.shape
+    XX = FF['X0'] - np.arange(n0)[:, None] * FF['S'] + 0 * np.arange(n1)[None, :]; YY = FF['Y0'] - np.arange(n1)[None, :] * FF['S'] + 0 * XX
+    hb = base_height(R, XX, YY, ter.h(XX.ravel(), YY.ravel()).reshape(XX.shape)); wv = ter.w(XX.ravel(), YY.ravel()).reshape(XX.shape)
+    wet = wv > hb; R['shore'] = dict(X0=FF['X0'], Y0=FF['Y0'], S=FF['S'], F=ndimage.distance_transform_edt(~wet) * FF['S'])
+    R.update(road=road, zroad=zr, island=drive, zisland=zd); return R
 
 def nearest_on(path, z, X, Y):
     """distance to a polyline and the interpolated z there, vectorised over points"""
@@ -128,41 +168,36 @@ def nearest_on(path, z, X, Y):
     return best.reshape(np.shape(X)), bz.reshape(np.shape(X))
 
 def new_height(R, X, Y, h0):
-    X = np.asarray(X, float); Y = np.asarray(Y, float); h0 = np.asarray(h0, float); out = h0.copy()
-    # grown island: flat land a little above the lake, its shore sloping into the old bed
-    sv = grow_s(X, Y); edge = (sv - 1.0) * min(GROW['aX'], GROW['aY'])            # ~ yards outside the outline
-    wg = np.clip(1 - edge / GROW['shore'], 0, 1); wg = wg * wg * (3 - 2 * wg)
-    out = np.maximum(out, out * (1 - wg) + GROW['z'] * wg)
-    h0 = out.copy()
+    X = np.asarray(X, float); Y = np.asarray(Y, float); out = base_height(R, X, Y, h0)
     d, z = nearest_on(R['road'], R['zroad'], X, Y)
     wgt = np.clip((11.0 - d) / 6.0, 0, 1); wgt = wgt * wgt * (3 - 2 * wgt)                   # full inside 5 yd, gone at 11
     out = out * (1 - wgt) + (z - 0.05) * wgt
     d2, z2 = nearest_on(R['island'], R['zisland'], X, Y)
-    w2 = np.clip((10.0 - d2) / 5.0, 0, 1); w2 = w2 * w2 * (3 - 2 * w2)
-    out = np.where(w2 > 0, out * (1 - w2) + (z2 - 0.05) * w2, out)
-    # pads: the stone bridge's foot on the island and both ends of the footbridge
-    for (px, py, pz), r in ((STONE_S, 9.5), (WOOD_E, 5.0), (WOOD_W, 5.0)):
+    w2 = np.clip((11.0 - d2) / 5.0, 0, 1); w2 = w2 * w2 * (3 - 2 * w2)
+    out = out * (1 - w2) + (z2 - 0.05) * w2
+    # pads: the stone bridge's two feet
+    for (px, py, pz), r in ((STONE_S, 9.5), (STONE_N, 9.0)):
         dd = np.hypot(X - px, Y - py); wp = np.clip((r + 4.0 - dd) / 4.0, 0, 1); wp = wp * wp * (3 - 2 * wp)
         out = out * (1 - wp) + (pz - 0.05) * wp
-    # under the footbridge the channel keeps its bed
-    a = math.radians(WOOD['phi']); lx = (X - WOOD['X']) * math.cos(a) + (Y - WOOD['Y']) * math.sin(a); ly = -(X - WOOD['X']) * math.sin(a) + (Y - WOOD['Y']) * math.cos(a)
-    under = (np.abs(lx) < 9.0) & (np.abs(ly) < 6.0)
-    return np.where(under, np.minimum(out, h0), out)
+    return out
 
 def road_masks(R, X, Y, seed=7):
-    """cobble and dirt weights (0..1) at ground points"""
-    d, _ = nearest_on(R['road'], R['zroad'], X, Y); d2, _ = nearest_on(R['island'], R['zisland'], X, Y); d = np.minimum(d, d2)
+    """cobble, dirt and grass weights (0..1) at ground points"""
+    d, _ = nearest_on(R['road'], R['zroad'], X, Y); d2, _ = nearest_on(R['island'], R['zisland'], X, Y)
     rng = np.random.default_rng(seed); n = ndimage.gaussian_filter(rng.standard_normal((64, 64)), 3) * 6
     jit = n[(np.abs(np.asarray(X) * 0.7).astype(int)) % 64, (np.abs(np.asarray(Y) * 0.7).astype(int)) % 64]
-    dc = d + jit * 0.8
+    dc = np.minimum(d, d2 - 0.6) + jit * 0.8                                                   # the drive a little wider
     cob = np.clip((4.6 - dc) / 1.6, 0, 1)
     dirt = np.clip((7.5 - dc) / 2.2, 0, 1) * (1 - cob) * 0.85
-    for (px, py, pz), r in ((STONE_S, 8.0), (WOOD_E, 3.5), (WOOD_W, 3.5)):
+    for (px, py, pz), r in ((STONE_S, 8.5), (STONE_N, 8.5)):
         dd = np.hypot(X - px, Y - py) + jit * 0.8; cp = np.clip((r - dd) / 1.6, 0, 1); cob = np.maximum(cob, cp); dirt = dirt * (1 - cp)
-    # the grown land: grass, with a dirt shore
-    edge = (grow_s(X, Y) - 1.0) * min(GROW['aX'], GROW['aY']) + jit * 0.6
-    grass = np.clip((-1.5 - edge) / 2.0, 0, 1) * (1 - cob - dirt)
-    shore = np.clip((GROW['shore'] - np.abs(edge + 0.5)) / GROW['shore'], 0, 1) * (1 - cob - dirt - grass) * 0.9
+    # the new land (grown island, filled channel) and the old shores now inland: grass, with dirt along the water
+    edge = np.minimum((grow_s(X, Y) - 1.0) * min(GROW['aX'], GROW['aY']), poly_sdf(FILL, X, Y))
+    zone = np.clip((9.0 - edge) / 3.0, 0, 1)
+    dw = fill_at(R['shore'], X, Y) + jit * 0.5                                              # yards to open water
+    free = np.clip(1 - cob - dirt, 0, 1)
+    shore = zone * np.clip((4.5 - dw) / 2.0, 0, 1) * free * 0.9
+    grass = zone * np.clip((dw - 3.5) / 2.0, 0, 1) * free
     return cob, dirt + shore, grass
 
 # ---------------------------------------------------------------- ADT plumbing
@@ -259,7 +294,7 @@ def edit_adt(src, dst, R, ter):
     D = [list(struct.unpack_from('<II3f3fHH', mddf, i * 36)) for i in range(len(mddf) // 36)]
     W = [bytearray(modf[i * 64:(i + 1) * 64]) for i in range(len(modf) // 64)]
     # --- doodads on the road, the paths, the landing and under the bridges go ---
-    ext = [wmo_extent(STONE), wmo_extent(WOOD)]
+    ext = [wmo_extent(STONE)]
     keep = []; gone = []
     for d in D:
         X, Y = C - d[4], C - d[2]; s = d[8] / 1024.0
@@ -267,14 +302,15 @@ def edit_adt(src, dst, R, ter):
         on = min(float(dr_), float(di)) < 7.0 + 2.0 * s or np.hypot(X - STONE_S[0], Y - STONE_S[1]) < 12.0
         on = on or (grow_s(X, Y) < 1.25 and d[3] < WATER + 0.5)                     # water plants where the island now is
         for lo, hi in ext: on = on or (lo[0] - 2 < X < hi[0] + 2 and lo[1] - 2 < Y < hi[1] + 2)
-        if 'waterfall' in names.get(mmid[d[0]], '').lower(): on = False
+        on = on or float(poly_sdf(FILL, X, Y)) < 3.0                                         # the filled channel (its waterfall too)
+        if 0x56A10000 <= d[1] < 0x56A30000: on = False                                      # the manor's own trees, fountains, furniture
         keep.append(not on)
         if on: gone.append((names.get(mmid[d[0]], '?').split('\\')[-1], round(X, 1), round(Y, 1)))
     remap = {i: k for k, i in enumerate([i for i in range(len(D)) if keep[i]])}; D2 = [D[i] for i in range(len(D)) if keep[i]]
     print('  doodads removed: %d (%s)' % (len(gone), ', '.join(sorted(set(g[0] for g in gone)))))
     # --- the two bridges ---
     newW = []
-    for p in (STONE, WOOD):
+    for p in (STONE,):
         o = len(mwmo); mwmo += p['path'].encode('latin1') + b'\0'; mwid.append(o)
         lo, hi = wmo_extent(p); corners = [adt_pos(x, y, z) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
         cmin = np.min(corners, 0); cmax = np.max(corners, 0)
@@ -362,6 +398,15 @@ def strip_plank(src, dst, mat=84):
             I = np.frombuffer(bytes(b[movi[0]:movi[0] + movi[1]]), '<u2').reshape(-1, 3).copy()
             sel = np.where(M == mat)[0]; I[sel] = I[sel, :1]; n_ = len(sel)
             b[movi[0]:movi[0] + movi[1]] = I.astype('<u2').tobytes()
+            # the gravel walkway (material 78) keeps only its piece at the door: its gate end moves to x = -45
+            p = off + 8 + 0x44; movt = None
+            while p + 8 <= end:
+                t2 = b[p:p + 4][::-1].decode('latin1'); m = struct.unpack_from('<I', b, p + 4)[0]
+                if t2 == 'MOVT': movt = (p + 8, m)
+                p += 8 + m
+            V = np.frombuffer(bytes(b[movt[0]:movt[0] + movt[1]]), '<f4').reshape(-1, 3).copy()
+            vi = np.unique(I[M == 78].ravel()); gate = vi[V[vi, 0] < -100]; V[gate, 0] = -45.0
+            b[movt[0]:movt[0] + movt[1]] = V.astype('<f4').tobytes(); print('  gravel walkway: %d vertices moved, now x -45 .. -28 at the door' % len(gate))
         off += 8 + n
     open(dst, 'wb').write(b); print('  plank bridge: %d faces taken out of %s' % (n_, os.path.basename(dst)))
 
@@ -386,7 +431,7 @@ def edit_map(src, dst, R):
 def main(IN, OUT):
     adt = 'World/Maps/Azeroth/Azeroth_33_49.adt'; wmo = 'World/wmo/Azeroth/Buildings/Valemont/ValemontManor_000.wmo'
     ter = Terrain(open(os.path.join(IN, adt), 'rb').read()); R = route(ter)
-    json.dump({k: np.asarray(v).tolist() for k, v in R.items()}, open(os.path.join(OUT, 'route.json'), 'w')) if os.path.isdir(OUT) else None
+    json.dump({k: np.asarray(v).tolist() for k, v in R.items() if k not in ('fill', 'shore')}, open(os.path.join(OUT, 'route.json'), 'w')) if os.path.isdir(OUT) else None
     gone = edit_adt(os.path.join(IN, adt), os.path.join(OUT, adt), R, ter)
     os.makedirs(os.path.dirname(os.path.join(OUT, wmo)), exist_ok=True); strip_plank(os.path.join(IN, wmo), os.path.join(OUT, wmo))
     edit_map(os.path.join(IN, 'server/0004933.map'), os.path.join(OUT, 'server/0004933.map'), R)

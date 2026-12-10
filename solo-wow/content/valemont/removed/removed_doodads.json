@@ -3113,6 +3113,125 @@
  {
   "kind": "doodad (M2)",
   "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13845,
+  "X": -9328.92,
+  "Y": -1000.61,
+  "Z": 65.32,
+  "rotation": [
+   0.0,
+   349.99,
+   0.0
+  ],
+  "scale": 0.978,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13846,
+  "X": -9331.13,
+  "Y": -1005.09,
+  "Z": 64.9,
+  "rotation": [
+   0.0,
+   5.52,
+   0.0
+  ],
+  "scale": 0.816,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13847,
+  "X": -9330.71,
+  "Y": -1006.36,
+  "Z": 64.51,
+  "rotation": [
+   0.0,
+   341.17,
+   0.0
+  ],
+  "scale": 0.907,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13848,
+  "X": -9329.42,
+  "Y": -1001.75,
+  "Z": 65.22,
+  "rotation": [
+   0.0,
+   79.69,
+   0.0
+  ],
+  "scale": 1.101,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13849,
+  "X": -9331.31,
+  "Y": -1003.82,
+  "Z": 65.22,
+  "rotation": [
+   0.0,
+   302.27,
+   0.0
+  ],
+  "scale": 1.114,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120596,
+  "X": -9306.03,
+  "Y": -1018.21,
+  "Z": 52.83,
+  "rotation": [
+   0.0,
+   756.73,
+   0.0
+  ],
+  "scale": 1.322,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 120597,
+  "X": -9303.08,
+  "Y": -1019.4,
+  "Z": 52.93,
+  "rotation": [
+   0.0,
+   756.73,
+   0.0
+  ],
+  "scale": 1.322,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
   "uid": 13850,
   "X": -9331.01,
   "Y": -1037.75,
@@ -3333,6 +3452,91 @@
  },
  {
   "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13873,
+  "X": -9360.1,
+  "Y": -1017.55,
+  "Z": 60.68,
+  "rotation": [
+   0.0,
+   19.07,
+   0.0
+  ],
+  "scale": 1.079,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13874,
+  "X": -9362.18,
+  "Y": -1018.78,
+  "Z": 60.73,
+  "rotation": [
+   0.0,
+   134.37,
+   0.0
+  ],
+  "scale": 0.929,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\generic\\passivedoodads\\waterfall\\newwaterfall.mdx",
+  "uid": 222681,
+  "X": -9349.63,
+  "Y": -1020.64,
+  "Z": 60.03,
+  "rotation": [
+   -61.5,
+   4.5,
+   -1.0
+  ],
+  "scale": 1.8,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\generic\\passivedoodads\\waterfall\\newwaterfall.mdx",
+  "uid": 222682,
+  "X": -9349.63,
+  "Y": -1027.6,
+  "Z": 60.03,
+  "rotation": [
+   -60.5,
+   -7.5,
+   -1.5
+  ],
+  "scale": 1.8,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\generic\\passivedoodads\\waterfall\\newwaterfall.mdx",
+  "uid": 222683,
+  "X": -9349.46,
+  "Y": -1024.92,
+  "Z": 60.07,
+  "rotation": [
+   -61.5,
+   1.0,
+   -1.0
+  ],
+  "scale": 1.8,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
   "model": "world\\azeroth\\elwynn\\passivedoodads\\cliffrocks\\elwynncliffrock01.mdx",
   "uid": 13877,
   "X": -9337.26,
@@ -3344,6 +3548,23 @@
    0.0
   ],
   "scale": 1.237,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\elwynn\\passivedoodads\\bush\\elwynnbush09.mdx",
+  "uid": 13880,
+  "X": -9356.37,
+  "Y": -1047.35,
+  "Z": 64.48,
+  "rotation": [
+   0.0,
+   29.88,
+   0.0
+  ],
+  "scale": 0.832,
   "flags": 0,
   "tile": "33_49",
   "removed_by": "manor entrance (road, bridges, bigger island)"
@@ -3418,6 +3639,57 @@
  },
  {
   "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13886,
+  "X": -9352.76,
+  "Y": -1035.85,
+  "Z": 60.42,
+  "rotation": [
+   0.0,
+   159.28,
+   0.0
+  ],
+  "scale": 1.223,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13887,
+  "X": -9351.76,
+  "Y": -1035.02,
+  "Z": 60.4,
+  "rotation": [
+   0.0,
+   342.53,
+   0.0
+  ],
+  "scale": 0.882,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13888,
+  "X": -9351.09,
+  "Y": -1036.22,
+  "Z": 60.97,
+  "rotation": [
+   0.0,
+   25.43,
+   0.0
+  ],
+  "scale": 0.839,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
   "model": "world\\azeroth\\elwynn\\passivedoodads\\cliffrocks\\elwynncliffrock02.mdx",
   "uid": 13889,
   "X": -9346.54,
@@ -3429,6 +3701,125 @@
    0.0
   ],
   "scale": 0.6,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13911,
+  "X": -9370.3,
+  "Y": -1045.13,
+  "Z": 60.73,
+  "rotation": [
+   0.0,
+   150.91,
+   0.0
+  ],
+  "scale": 1.174,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13912,
+  "X": -9372.2,
+  "Y": -1046.53,
+  "Z": 60.68,
+  "rotation": [
+   0.0,
+   302.31,
+   0.0
+  ],
+  "scale": 1.012,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13913,
+  "X": -9373.21,
+  "Y": -1048.17,
+  "Z": 60.73,
+  "rotation": [
+   0.0,
+   181.43,
+   0.0
+  ],
+  "scale": 0.887,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13914,
+  "X": -9376.88,
+  "Y": -1037.74,
+  "Z": 60.76,
+  "rotation": [
+   0.0,
+   267.94,
+   0.0
+  ],
+  "scale": 1.084,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant04.mdx",
+  "uid": 13915,
+  "X": -9375.35,
+  "Y": -1035.9,
+  "Z": 60.85,
+  "rotation": [
+   0.0,
+   142.27,
+   0.0
+  ],
+  "scale": 1.207,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13922,
+  "X": -9374.56,
+  "Y": -1034.3,
+  "Z": 60.99,
+  "rotation": [
+   0.0,
+   308.93,
+   0.0
+  ],
+  "scale": 0.903,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor entrance (road, bridges, bigger island)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "world\\azeroth\\swamposorrow\\passivedoodads\\plants\\swampplant05.mdx",
+  "uid": 13923,
+  "X": -9377.32,
+  "Y": -1037.91,
+  "Z": 60.8,
+  "rotation": [
+   0.0,
+   303.41,
+   0.0
+  ],
+  "scale": 1.22,
   "flags": 0,
   "tile": "33_49",
   "removed_by": "manor entrance (road, bridges, bigger island)"

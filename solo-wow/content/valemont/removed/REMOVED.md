@@ -110,7 +110,7 @@ Everything taken away for the manor and its entrance, so it can be put back or m
 | Peacebloom (object) | 30723 | -9185.5 | -1052.3 | 71.4 |
 | Stone of Remembrance (object) | 27002 | -9135.1 | -1050.4 | 70.5 |
 
-## Client models removed from the Elwynn tiles (260)
+## Client models removed from the Elwynn tiles (283)
 
 ### Valemont Manor build (island cleared) (221)
 
@@ -131,14 +131,15 @@ Everything taken away for the manor and its entrance, so it can be put back or m
 | bird01.mdx | 1 |
 | arathirock04.mdx | 1 |
 
-### manor entrance (road, bridges, bigger island) (39)
+### manor entrance (road, bridges, bigger island) (62)
 
 | Model | Count |
 |---|---|
-| swampplant04.mdx | 15 |
-| elwynnbush09.mdx | 9 |
+| swampplant04.mdx | 29 |
+| elwynnbush09.mdx | 10 |
+| swampplant05.mdx | 7 |
 | elwynnrock2.mdx | 5 |
-| swampplant05.mdx | 2 |
+| newwaterfall.mdx | 3 |
 | elwynncliffrock02.mdx | 2 |
 | elwynncliffrock01.mdx | 2 |
 | elwynntreemid01.mdx | 1 |

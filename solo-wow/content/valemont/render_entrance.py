@@ -180,12 +180,11 @@ def cam(loc, tgt, lens=32):
     o.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); bpy.context.scene.camera = o; return o
 
 VIEWS = {
-    'aerial':  ((-9470.0, -1120.0, 205.0), (-9360.0, -1000.0, 60.0), 30),
-    'road':    ((-9418.0, -982.0, 69.0), (-9330.0, -1040.0, 72.0), 30),
-    'island':  ((-9345.0, -1052.0, 73.5), (-9262.0, -1040.0, 78.0), 28),
-    'gate':    ((-9255.0, -1025.0, 76.0), (-9330.0, -1035.0, 68.0), 28),
-    'falls':   ((-9372.0, -1046.0, 66.0), (-9340.0, -1022.0, 66.5), 26),
+    'aerial':  ((-9470.0, -1120.0, 205.0), (-9330.0, -1020.0, 62.0), 30),
+    'drive':   ((-9205.0, -1043.0, 74.5), (-9300.0, -1040.0, 72.0), 32),
+    'landing': ((-9372.0, -1003.0, 72.0), (-9310.0, -1040.0, 72.0), 30),
     'side':    ((-9318.0, -1105.0, 80.0), (-9312.0, -1035.0, 68.0), 30),
+    'joined':  ((-9395.0, -1075.0, 82.0), (-9335.0, -1020.0, 64.0), 30),
 }
 def render(d, prefix, with_bridges=True, views=VIEWS):
     reset(); X0, X1, Y0, Y1 = -9200, -9640, -820, -1200
@@ -195,7 +194,8 @@ def render(d, prefix, with_bridges=True, views=VIEWS):
         b, top = terrain(p, X0, X1, Y0, Y1, tx, ty); trees(top, X0, X1, Y0, Y1)
     manor(d)
     if with_bridges:
-        wmo_object('stone', E.PLAGUE, E.STONE, stone_col); wmo_object('wood', E.FOOT, E.WOOD, wood_col)
+        wmo_object('stone', E.PLAGUE, E.STONE, stone_col)
+        if E.WOOD: wmo_object('wood', E.FOOT, E.WOOD, wood_col)
     outs = []
     for k, (loc, tgt, lens) in views.items():
         cam(loc, tgt, lens); p = '%s_%s.png' % (prefix, k); bpy.context.scene.render.filepath = p; bpy.ops.render.render(write_still=True); outs.append(p)
