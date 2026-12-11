@@ -90,9 +90,20 @@ def main():
     for sy in (1, -1):
         add.append(place('DuskWoodGate01', -132.6, sy * 5.2, 69.5, 90.0 if sy > 0 else 90.0, 2.5) if sy > 0 else
                    place('DuskWoodGate01', -132.6, sy * 5.2, 69.5, 90.0, 2.5))
-        add.append(place('LionStatue', -133.2, sy * 6.0, 75.9, 180.0, 0.16))
-    for s in (1, -1): add.append(place('LionStatue', -47.0, s * 9.5, 70.3, 180.0, 0.33))
-    fences = [((-30.0, -56.0), (-84.0, -96.0)), ((-36.0, 38.0), (-78.0, 100.0))]   # (GHA corner -> shore), (tower corner -> shore)
+        add.append(place('LionStatue', -133.2, sy * 6.0, 75.9, 90.0, 0.16))
+    # LionStatue is symmetric about its own x axis and faces its +y: yaw 90 turns both to face down the drive,
+    # so the pair is an exact mirror image across it
+    for s in (1, -1): add.append(place('LionStatue', -46.5, s * 6.6, 70.3, 90.0, 0.33))
+    # the two side fences are mirror images across the drive, each run on until it meets the shore wall
+    from shapely.geometry import Polygon, LineString
+    isl = Polygon(np.array(json.load(open(os.path.join(HERE, '..', 'island_outline.json')))) - (CX, CY)).buffer(-1.5)
+    fences = []
+    for s_ in (-1, 1):
+        a_ = np.array([-30.0, s_ * 56.0]); d_ = np.array([-54.0, s_ * 40.0]); d_ /= np.linalg.norm(d_)
+        hit = LineString([a_, a_ + d_ * 200]).intersection(isl.exterior)
+        pts = [np.array(q.coords[0]) for q in getattr(hit, 'geoms', [hit])]
+        b_ = min(pts, key=lambda q: np.linalg.norm(q - a_)); fences.append((tuple(a_), tuple(b_)))
+    print('fences:', [(np.round(a_, 1).tolist(), np.round(b_, 1).tolist()) for a_, b_ in fences])
     for (ax, ay), (bx, by) in fences:
         L = math.hypot(bx - ax, by - ay); n = int(L // 5.6) + 1; yaw = math.degrees(math.atan2(by - ay, bx - ax)) - 90.0
         for k in range(n + 1):
