@@ -167,3 +167,57 @@ Every one of them, with its exact position, rotation and scale, is in `removed_d
 | StormwindPlanter.MDX | 0x56A101AF | -9100.7 | -1016.8 | 70.83 | 0.80 |
 | StormWindBench01.MDX | 0x56A101B0 | -9140.9 | -1065.5 | 70.38 | 1.20 |
 | StormWindBench01.MDX | 0x56A101B1 | -9107.4 | -1065.5 | 70.38 | 1.20 |
+
+## Furniture taken out for the round-3 rebuild (manor_v3.py, 2026-12-11): the hall and the main house's north block
+
+| Model | Uid | X | Y | Z | Scale |
+|---|---|---|---|---|---|
+| KarazahnBookshelfLarge.MDX | 0x56A101B5 | -9028.1 | -1023.3 | 72.51 | 0.95 |
+| KarazahnBookshelfLarge.MDX | 0x56A101B6 | -9031.7 | -1023.3 | 72.51 | 0.95 |
+| KarazahnBookshelfLarge.MDX | 0x56A101B7 | -9035.3 | -1023.3 | 72.51 | 0.95 |
+| KarazahnBookshelfSmall.MDX | 0x56A101B8 | -9025.4 | -1027.0 | 72.50 | 0.95 |
+| KarazahnBookshelfSmall.MDX | 0x56A101B9 | -9025.4 | -1030.7 | 72.50 | 0.95 |
+| Scholme_PurpleRug.MDX | 0x56A101BA | -9031.9 | -1028.5 | 72.54 | 1.00 |
+| DwarvenTableOrnate01.MDX | 0x56A101BB | -9031.9 | -1028.6 | 72.52 | 1.00 |
+| GeneralChairHighEnd01.MDX | 0x56A101BC | -9029.9 | -1028.5 | 72.52 | 1.00 |
+| GeneralChairHighEnd01.MDX | 0x56A101BD | -9033.9 | -1028.5 | 72.52 | 1.00 |
+| Globe01.MDX | 0x56A101BE | -9036.4 | -1024.0 | 72.52 | 1.30 |
+| FancyDesk01.MDX | 0x56A101BF | -9036.3 | -1032.1 | 72.54 | 1.10 |
+| GeneralChairHighEnd01.MDX | 0x56A101C0 | -9035.1 | -1032.1 | 72.52 | 1.00 |
+| KarazanChandelier_01.MDX | 0x56A101C1 | -9031.8 | -1028.5 | 75.71 | 0.15 |
+| GeneralBearSkinRug01.MDX | 0x56A101C2 | -9034.3 | -1052.5 | 71.71 | 0.90 |
+| IronForgeChair_ornate01.MDX | 0x56A101C3 | -9030.8 | -1050.2 | 71.71 | 1.00 |
+| IronForgeChair_ornate01.MDX | 0x56A101C4 | -9038.0 | -1050.2 | 71.71 | 1.00 |
+| KarazahnRugPurple.MDX | 0x56A101C5 | -9033.8 | -1047.1 | 71.71 | 0.90 |
+| StormWindBench01.MDX | 0x56A101C6 | -9033.9 | -1044.7 | 71.75 | 1.10 |
+| KarazahnTableSmall.MDX | 0x56A101C7 | -9033.9 | -1047.0 | 71.69 | 0.90 |
+| GeneralChairHighEnd01.MDX | 0x56A101C8 | -9030.0 | -1047.0 | 71.68 | 1.00 |
+| GeneralChairHighEnd01.MDX | 0x56A101C9 | -9037.8 | -1047.0 | 71.68 | 1.00 |
+| Painting10.MDX | 0x56A101CB | -9028.4 | -1057.9 | 79.07 | 1.30 |
+| CandelabraTall01.MDX | 0x56A101CD | -9026.9 | -1054.5 | 71.68 | 1.10 |
+| KarazanChandelier_01.MDX | 0x56A101CF | -9033.3 | -1049.5 | 83.00 | 0.54 |
+| DuskwoodBed.MDX | 0x56A101EA | -9030.4 | -1024.2 | 78.95 | 1.00 |
+| DuskwoodWardrobe01.MDX | 0x56A101EB | -9036.1 | -1024.4 | 78.95 | 1.00 |
+| NE_Dresser01.MDX | 0x56A101EC | -9025.4 | -1031.0 | 78.95 | 0.95 |
+| Scholme_PurpleRug.MDX | 0x56A101ED | -9030.4 | -1029.7 | 78.98 | 0.80 |
+| GeneralChairHighEnd01.MDX | 0x56A101EE | -9034.6 | -1031.5 | 78.95 | 1.00 |
+| CandelabraTall01.MDX | 0x56A101EF | -9025.9 | -1023.7 | 78.95 | 0.90 |
+| KarazanChandelier_01.MDX | 0x56A101F0 | -9030.3 | -1028.5 | 86.23 | 0.34 |
+| KarazanChandelier_01.MDX | 0x56A10197 | -9137.3 | -1053.3 | 76.88 | 0.55 |
+| KarazanChandelier_01.MDX | 0x56A10198 | -9137.3 | -1027.3 | 76.88 | 0.55 |
+| KarazanChandelier_01.MDX | 0x56A10199 | -9111.3 | -1053.3 | 76.88 | 0.55 |
+| KarazanChandelier_01.MDX | 0x56A1019A | -9111.3 | -1027.3 | 76.88 | 0.55 |
+| GeneralBearSkinRug01.MDX | 0x56A1019F | -9144.4 | -1019.9 | 70.34 | 0.90 |
+| IronForgeChair_ornate01.MDX | 0x56A101A0 | -9147.8 | -1022.2 | 70.33 | 1.00 |
+| IronForgeChair_ornate01.MDX | 0x56A101A1 | -9140.8 | -1022.2 | 70.33 | 1.00 |
+| ArmorStand.MDX | 0x56A101A2 | -9149.7 | -1048.8 | 70.30 | 1.25 |
+| ArmorStand.MDX | 0x56A101A3 | -9149.7 | -1031.8 | 70.30 | 1.25 |
+| ArmorStand.MDX | 0x56A101A4 | -9098.7 | -1048.8 | 70.30 | 1.25 |
+| ArmorStand.MDX | 0x56A101A5 | -9098.7 | -1031.8 | 70.30 | 1.25 |
+| CandelabraTall01.MDX | 0x56A101A6 | -9098.4 | -1032.8 | 70.30 | 1.50 |
+| CandelabraTall01.MDX | 0x56A101A7 | -9098.4 | -1047.8 | 70.30 | 1.50 |
+| CandelabraTall01.MDX | 0x56A101A8 | -9116.7 | -1066.1 | 70.30 | 1.50 |
+| CandelabraTall01.MDX | 0x56A101A9 | -9131.7 | -1066.1 | 70.30 | 1.50 |
+| CandelabraTall01.MDX | 0x56A101AA | -9131.7 | -1014.5 | 70.30 | 1.50 |
+| CandelabraTall01.MDX | 0x56A101AB | -9116.7 | -1014.5 | 70.30 | 1.50 |
+| KarazahnTableSmall.MDX | 0x56A101B2 | -9138.1 | -1057.3 | 70.32 | 1.20 |

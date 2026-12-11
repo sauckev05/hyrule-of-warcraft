@@ -928,3 +928,20 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Follow-up (same day): HALL_FURNITURE in manor_extras.py removes the hall's 4 StormwindPlanter boxes and 2
   StormwindBench01 (uids 0x56A101AC-B1, recorded in removed/). The main house's bench 0x56A101C6 stays. Installed:
   patch-V fc34cfc8 (backup patch-V.MPQ.before-hall 98921d0e); only Azeroth_33_49.adt changed, no collision re-run.
+
+## Valemont round 3: two-floor hall + indoor garden (installed 2026-12-11)
+- manor_v3.py (in = installed manor dir = manor_v2 + manor_extras output; out = /tmp/v2/out3), WMO groups 0 and 1 + ADT doodads:
+  - hall (group 0, inside faces x -27.4..26.9, y -27.4..26.9): gutted below its ceiling (85.25) except the old floor
+    (checker/street/runner <= 70.6); new upper floor at 78.5 (checker top, INT_CEILING_01 underside, timber edges),
+    open foyer x -14..14 / y -7..7 with twin stairs at |y| 7.4..10.4 rising north x -14 -> 5 (20 steps), railings,
+    timber columns; partitions (STRMWND_WALL_02, timber door frames): ground cloakroom/guard room (SW), dining (NW),
+    servants' hall (SE), kitchen (NE), corridors x -4..4 to the tower/Neli doors; upper sitting room, study, two guest
+    bedrooms. Builder class B (quad/obox/wall with doors/slab via shapely constrained_delaunay/stairs/rail).
+  - main house north block (group 1, x 84.9..99.7, y -18.3..19.2): gutted 68.7..85.4; indoor garden: floor 71.66,
+    galleries 78.92 (the passage door landing level) with a landing strip x 84.9..86.5, opening x 86.5..97 / |y|<11,
+    twin stairs along the north wall rising outward from the middle (y +-1.2 -> +-17.2, 18 steps), raised bed with
+    vines (mat 53) + Stormwind fountain, bushes, two small Duskwood trees, flowers; plank ceiling 85.6 with beams.
+  - furniture: 170 new doodads (uids from 0x56A20000; round3.json lists them) incl. stable, greenhouse, crypt chapel;
+    49 old pieces out of the rebuilt spaces (recorded in removed/). Neli's wing and the tower unchanged.
+- Installed patch-V eee854de (backup patch-V.MPQ.before-round3 fc34cfc8). Re-run VALEMONT-COLLISION.bat (new floors,
+  stairs, walls). Renders: render_extras (dd_cache + cut_hook, views_r3.json).

@@ -4962,5 +4962,838 @@
   "flags": 0,
   "tile": "33_49",
   "removed_by": "manor_extras.py: hall planters and benches, taken out at the user's request (2026-12-10)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\BookShelves\\KarazahnBookshelfLarge.MDX",
+  "uid": 1453392309,
+  "X": -9028.11,
+  "Y": -1023.28,
+  "Z": 72.51,
+  "rotation": [
+   0.0,
+   179.99998474121094,
+   0.0
+  ],
+  "scale": 0.95,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\BookShelves\\KarazahnBookshelfLarge.MDX",
+  "uid": 1453392310,
+  "X": -9031.71,
+  "Y": -1023.28,
+  "Z": 72.51,
+  "rotation": [
+   0.0,
+   179.99998474121094,
+   0.0
+  ],
+  "scale": 0.95,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\BookShelves\\KarazahnBookshelfLarge.MDX",
+  "uid": 1453392311,
+  "X": -9035.31,
+  "Y": -1023.28,
+  "Z": 72.51,
+  "rotation": [
+   0.0,
+   179.99998474121094,
+   0.0
+  ],
+  "scale": 0.95,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\BookShelves\\KarazahnBookshelfSmall.MDX",
+  "uid": 1453392312,
+  "X": -9025.42,
+  "Y": -1026.99,
+  "Z": 72.5,
+  "rotation": [
+   0.0,
+   89.99999237060547,
+   0.0
+  ],
+  "scale": 0.95,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\BookShelves\\KarazahnBookshelfSmall.MDX",
+  "uid": 1453392313,
+  "X": -9025.42,
+  "Y": -1030.69,
+  "Z": 72.5,
+  "rotation": [
+   0.0,
+   89.99999237060547,
+   0.0
+  ],
+  "scale": 0.95,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Lordaeron\\Scholomance\\PassiveDoodads\\Candles\\Scholme_PurpleRug.MDX",
+  "uid": 1453392314,
+  "X": -9031.87,
+  "Y": -1028.52,
+  "Z": 72.54,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Dwarf\\Passive Doodads\\Tables\\DwarvenTableOrnate01.MDX",
+  "uid": 1453392315,
+  "X": -9031.87,
+  "Y": -1028.55,
+  "Z": 72.52,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Chairs\\GeneralChairHighEnd01.MDX",
+  "uid": 1453392316,
+  "X": -9029.88,
+  "Y": -1028.54,
+  "Z": 72.52,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Chairs\\GeneralChairHighEnd01.MDX",
+  "uid": 1453392317,
+  "X": -9033.87,
+  "Y": -1028.54,
+  "Z": 72.52,
+  "rotation": [
+   0.0,
+   179.99998474121094,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Globes\\Globe01.MDX",
+  "uid": 1453392318,
+  "X": -9036.4,
+  "Y": -1023.97,
+  "Z": 72.52,
+  "rotation": [
+   0.0,
+   179.99998474121094,
+   0.0
+  ],
+  "scale": 1.3,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Desks\\FancyDesk01.MDX",
+  "uid": 1453392319,
+  "X": -9036.3,
+  "Y": -1032.14,
+  "Z": 72.54,
+  "rotation": [
+   0.0,
+   179.99998474121094,
+   0.0
+  ],
+  "scale": 1.1,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Chairs\\GeneralChairHighEnd01.MDX",
+  "uid": 1453392320,
+  "X": -9035.09,
+  "Y": -1032.14,
+  "Z": 72.52,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\Chandeliers\\KarazanChandelier_01.MDX",
+  "uid": 1453392321,
+  "X": -9031.84,
+  "Y": -1028.53,
+  "Z": 75.71,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 0.152,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Rugs\\GeneralBearSkinRug01.MDX",
+  "uid": 1453392322,
+  "X": -9034.26,
+  "Y": -1052.54,
+  "Z": 71.71,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 0.9,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Dwarf\\Passive Doodads\\Chairs\\IronForgeChair_ornate01.MDX",
+  "uid": 1453392323,
+  "X": -9030.78,
+  "Y": -1050.18,
+  "Z": 71.71,
+  "rotation": [
+   0.0,
+   89.99999237060547,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Dwarf\\Passive Doodads\\Chairs\\IronForgeChair_ornate01.MDX",
+  "uid": 1453392324,
+  "X": -9037.98,
+  "Y": -1050.18,
+  "Z": 71.71,
+  "rotation": [
+   0.0,
+   89.99999237060547,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Rugs\\KarazahnRugPurple.MDX",
+  "uid": 1453392325,
+  "X": -9033.77,
+  "Y": -1047.06,
+  "Z": 71.71,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 0.9,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Benches\\StormWindBench01.MDX",
+  "uid": 1453392326,
+  "X": -9033.88,
+  "Y": -1044.65,
+  "Z": 71.75,
+  "rotation": [
+   0.0,
+   89.99999237060547,
+   0.0
+  ],
+  "scale": 1.1,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\Tables\\KarazahnTableSmall.MDX",
+  "uid": 1453392327,
+  "X": -9033.87,
+  "Y": -1047.03,
+  "Z": 71.69,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 0.9,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Chairs\\GeneralChairHighEnd01.MDX",
+  "uid": 1453392328,
+  "X": -9029.99,
+  "Y": -1047.04,
+  "Z": 71.68,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Chairs\\GeneralChairHighEnd01.MDX",
+  "uid": 1453392329,
+  "X": -9037.77,
+  "Y": -1047.04,
+  "Z": 71.68,
+  "rotation": [
+   0.0,
+   179.99998474121094,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Artwork\\Painting10.MDX",
+  "uid": 1453392331,
+  "X": -9028.38,
+  "Y": -1057.93,
+  "Z": 79.07,
+  "rotation": [
+   0.0,
+   270.0,
+   0.0
+  ],
+  "scale": 1.3,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Candelabras\\CandelabraTall01.MDX",
+  "uid": 1453392333,
+  "X": -9026.88,
+  "Y": -1054.54,
+  "Z": 71.68,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 1.1,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\Chandeliers\\KarazanChandelier_01.MDX",
+  "uid": 1453392335,
+  "X": -9033.25,
+  "Y": -1049.51,
+  "Z": 83.0,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 0.536,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Beds\\DuskwoodBed.MDX",
+  "uid": 1453392362,
+  "X": -9030.38,
+  "Y": -1024.18,
+  "Z": 78.95,
+  "rotation": [
+   0.0,
+   89.99999237060547,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Wardrobe\\DuskwoodWardrobe01.MDX",
+  "uid": 1453392363,
+  "X": -9036.12,
+  "Y": -1024.35,
+  "Z": 78.95,
+  "rotation": [
+   0.0,
+   179.99998474121094,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\NightElf\\Passive Doodads\\Dressers\\NE_Dresser01.MDX",
+  "uid": 1453392364,
+  "X": -9025.38,
+  "Y": -1031.04,
+  "Z": 78.95,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 0.95,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Lordaeron\\Scholomance\\PassiveDoodads\\Candles\\Scholme_PurpleRug.MDX",
+  "uid": 1453392365,
+  "X": -9030.37,
+  "Y": -1029.73,
+  "Z": 78.98,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 0.8,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Chairs\\GeneralChairHighEnd01.MDX",
+  "uid": 1453392366,
+  "X": -9034.58,
+  "Y": -1031.54,
+  "Z": 78.95,
+  "rotation": [
+   0.0,
+   179.99998474121094,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Candelabras\\CandelabraTall01.MDX",
+  "uid": 1453392367,
+  "X": -9025.88,
+  "Y": -1023.74,
+  "Z": 78.95,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 0.9,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\Chandeliers\\KarazanChandelier_01.MDX",
+  "uid": 1453392368,
+  "X": -9030.3,
+  "Y": -1028.52,
+  "Z": 86.23,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 0.345,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: main house's north block rebuilt as the indoor garden (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\Chandeliers\\KarazanChandelier_01.MDX",
+  "uid": 1453392279,
+  "X": -9137.29,
+  "Y": -1053.3,
+  "Z": 76.88,
+  "rotation": [
+   0.0,
+   180.0,
+   0.0
+  ],
+  "scale": 0.55,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\Chandeliers\\KarazanChandelier_01.MDX",
+  "uid": 1453392280,
+  "X": -9137.29,
+  "Y": -1027.3,
+  "Z": 76.88,
+  "rotation": [
+   0.0,
+   180.0,
+   0.0
+  ],
+  "scale": 0.55,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\Chandeliers\\KarazanChandelier_01.MDX",
+  "uid": 1453392281,
+  "X": -9111.29,
+  "Y": -1053.3,
+  "Z": 76.88,
+  "rotation": [
+   0.0,
+   180.0,
+   0.0
+  ],
+  "scale": 0.55,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\Chandeliers\\KarazanChandelier_01.MDX",
+  "uid": 1453392282,
+  "X": -9111.29,
+  "Y": -1027.3,
+  "Z": 76.88,
+  "rotation": [
+   0.0,
+   180.0,
+   0.0
+  ],
+  "scale": 0.55,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Rugs\\GeneralBearSkinRug01.MDX",
+  "uid": 1453392287,
+  "X": -9144.41,
+  "Y": -1019.87,
+  "Z": 70.34,
+  "rotation": [
+   0.0,
+   180.0,
+   0.0
+  ],
+  "scale": 0.9,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Dwarf\\Passive Doodads\\Chairs\\IronForgeChair_ornate01.MDX",
+  "uid": 1453392288,
+  "X": -9147.79,
+  "Y": -1022.24,
+  "Z": 70.33,
+  "rotation": [
+   0.0,
+   270.0,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Dwarf\\Passive Doodads\\Chairs\\IronForgeChair_ornate01.MDX",
+  "uid": 1453392289,
+  "X": -9140.79,
+  "Y": -1022.24,
+  "Z": 70.33,
+  "rotation": [
+   0.0,
+   270.0,
+   0.0
+  ],
+  "scale": 1.0,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Armor\\ArmorStand.MDX",
+  "uid": 1453392290,
+  "X": -9149.66,
+  "Y": -1048.77,
+  "Z": 70.3,
+  "rotation": [
+   0.0,
+   180.0,
+   0.0
+  ],
+  "scale": 1.25,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Armor\\ArmorStand.MDX",
+  "uid": 1453392291,
+  "X": -9149.66,
+  "Y": -1031.77,
+  "Z": 70.3,
+  "rotation": [
+   0.0,
+   180.0,
+   0.0
+  ],
+  "scale": 1.25,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Armor\\ArmorStand.MDX",
+  "uid": 1453392292,
+  "X": -9098.66,
+  "Y": -1048.77,
+  "Z": 70.3,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 1.25,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Armor\\ArmorStand.MDX",
+  "uid": 1453392293,
+  "X": -9098.66,
+  "Y": -1031.77,
+  "Z": 70.3,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 1.25,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Candelabras\\CandelabraTall01.MDX",
+  "uid": 1453392294,
+  "X": -9098.36,
+  "Y": -1032.77,
+  "Z": 70.3,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 1.5,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Candelabras\\CandelabraTall01.MDX",
+  "uid": 1453392295,
+  "X": -9098.36,
+  "Y": -1047.77,
+  "Z": 70.3,
+  "rotation": [
+   0.0,
+   360.0,
+   0.0
+  ],
+  "scale": 1.5,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Candelabras\\CandelabraTall01.MDX",
+  "uid": 1453392296,
+  "X": -9116.66,
+  "Y": -1066.08,
+  "Z": 70.3,
+  "rotation": [
+   0.0,
+   270.0,
+   0.0
+  ],
+  "scale": 1.5,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Candelabras\\CandelabraTall01.MDX",
+  "uid": 1453392297,
+  "X": -9131.66,
+  "Y": -1066.08,
+  "Z": 70.3,
+  "rotation": [
+   0.0,
+   270.0,
+   0.0
+  ],
+  "scale": 1.5,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Candelabras\\CandelabraTall01.MDX",
+  "uid": 1453392298,
+  "X": -9131.66,
+  "Y": -1014.47,
+  "Z": 70.3,
+  "rotation": [
+   0.0,
+   90.0,
+   0.0
+  ],
+  "scale": 1.5,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Candelabras\\CandelabraTall01.MDX",
+  "uid": 1453392299,
+  "X": -9116.66,
+  "Y": -1014.47,
+  "Z": 70.3,
+  "rotation": [
+   0.0,
+   90.0,
+   0.0
+  ],
+  "scale": 1.5,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Karazahn\\PassiveDoodads\\Tables\\KarazahnTableSmall.MDX",
+  "uid": 1453392306,
+  "X": -9138.15,
+  "Y": -1057.29,
+  "Z": 70.32,
+  "rotation": [
+   0.0,
+   270.0,
+   0.0
+  ],
+  "scale": 1.2,
+  "flags": 0,
+  "tile": "",
+  "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
  }
 ]
