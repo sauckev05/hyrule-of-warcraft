@@ -884,3 +884,22 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed: patch-Z fc0850b3 (backup patch-Z.MPQ.before-hearth 4f4ae6c9), 006 2f9443e6 (backup
   006_mastery.sql.before-hearth 7ee09490). The client has no WDB cache folder (only WDB.old).
 - Under-world rescue tested by the user: no fall damage from the 3 yd drop.
+
+## Benilla: never fall through unloaded ground (installed 2026-12-10, commit e9aed35c)
+- Cause found in code: the streamer's `focus_resident` meant "the tile's cells are drawn"; the tile's terrain
+  collider is built off-thread (PendingCollider) and attached later under a per-frame budget, behind doodad hulls,
+  and nothing waited for it while walking (the settle hold only ran after teleports). Mount speeds 2.5-3x + spur
+  outran the residency window onto bare tiles.
+- benilla-world: `WorldLoadProgress::focus_ground_ready` (furnished AND root collider attached); `PendingCollider::
+  ground()` marks tile terrain, which `finish_colliders` attaches first; `ViewFocus::with_ahead` - a second
+  `StreamWindow` around the predicted position (wanted + kept, residency still the body's tile).
+- benilla-app (player/world_focus.rs): `look_ahead` = smoothed planar velocity from the position delta x 6 s, capped
+  400 yd, off below 4 yd/s or on a snap; `hold_on_unready_ground` puts the body on the settle hold
+  (`Player::ground_hold`) when its tile is not ground-ready (not on boats/taxi/server splines); release on
+  focus_ground_ready alone, SETTLE_TIMEOUT stall budget; teleport settles take over cleanly. Loading screen
+  "ground not ready" after GROUND_HOLD_COVER_SECS 1.0 s.
+- FPS journal (`/console fpsJournal 1`, benilla-config\Diagnostics\fps-journal.csv): new tail columns max_ms (worst
+  frame of the second), stream_ms (streamer self-time per frame), hold_ms (ground-guard hold that second).
+- Verified: cargo check dev + player build (Linux, rustc 1.97 - 1.98.1 cannot be fetched from the sandbox),
+  cargo test -p benilla-world terrain_stream (45 pass). CI build-zelda-wow 48686432677 green.
+- Installed: ZeldaWoW\benilla.exe 26c5028e (backup benilla.before-groundguard.exe 347516c2). Untested live.
