@@ -1,0 +1,15 @@
+
+> build.log:923:D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\src\game\BattleGround\BattleGroundAV.cpp(119,65): error C2039: 'IsHostileTo': is not a member of 'Creature' [D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\bin\builddir\src\game\game.vcxproj]
+  build.log:924:  (compiling source file '../../../../src/game/BattleGround/BattleGroundAV.cpp')
+  build.log:925:      D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\src\game\Entities\Creature.h(591,7):
+> build.log:961:D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\src\game\Entities\Creature.cpp(1377,13): error C2248: 'WorldObject::m_currMap': cannot access private member declared in class 'WorldObject' [D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\bin\builddir\src\game\game.vcxproj]
+  build.log:962:  (compiling source file '../../../../src/game/Entities/Creature.cpp')
+  build.log:963:      D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\src\game\Entities\Object.h(1195,14):
+> build.log:968:D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\src\game\Entities\Creature.cpp(1377,26): error C2248: 'WorldObject::m_currMap': cannot access private member declared in class 'WorldObject' [D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\bin\builddir\src\game\game.vcxproj]
+  build.log:969:  (compiling source file '../../../../src/game/Entities/Creature.cpp')
+  build.log:970:      D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\src\game\Entities\Object.h(1195,14):
+> build.log:975:D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\src\game\Entities\Creature.cpp(1379,68): error C2248: 'WorldObject::m_currMap': cannot access private member declared in class 'WorldObject' [D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\bin\builddir\src\game\game.vcxproj]
+  build.log:976:  (compiling source file '../../../../src/game/Entities/Creature.cpp')
+  build.log:977:      D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\src\game\Entities\Object.h(1195,14):
+
+
