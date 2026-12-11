@@ -16,6 +16,10 @@ CX, CY, C = E.CX, E.CY, E.C
 CELL = E.CHUNK / 8.0
 UID0 = 0x56A1F000                                   # the extras' uniqueIds, inside the manor's range
 TREES_INSIDE = (0x56A10188, 0x56A10183, 0x56A10195)  # DuskwoodTree06, SpookyTree02, TreeCanopy01: 47/31/21% inside rooms
+HALL_FURNITURE = (0x56A101AC, 0x56A101AD, 0x56A101AE, 0x56A101AF,   # the hall's four Stormwind planter boxes
+                  0x56A101B0, 0x56A101B1)                           # and its two Stormwind benches (user, 2026-12-10)
+REMOVE = dict([(u, "grew into the manor's rooms (2026-12-10)") for u in TREES_INSIDE]
+              + [(u, 'hall planters and benches, taken out at the user\'s request (2026-12-10)') for u in HALL_FURNITURE])
 LAMP = 'World\\Generic\\Human\\Passive Doodads\\LampPosts\\DuskwoodLamppost.mdx'
 LAMP_SCALE = 1.4
 TREES = ['World\\Azeroth\\Duskwood\\PassiveDoodads\\Trees\\DuskwoodTree06.mdx',
@@ -131,7 +135,7 @@ def edit_tile(path, adds, remove_uids, foot, records):
         gone = d[1] in remove_uids
         if gone:
             records.append(dict(model=names[mmid[d[0]]], position=[C - d[4], C - d[2], d[3]], rotation=d[5:8], scale=d[8] / 1024.0,
-                                uid=d[1], why='grew into the manor\'s rooms (2026-12-10)'))
+                                uid=d[1], why=remove_uids[d[1]]))
         keep.append(not gone)
     remap = {i: k for k, i in enumerate([i for i in range(len(D)) if keep[i]])}; D2 = [D[i] for i in range(len(D)) if keep[i]]
     def name_index(model):
@@ -194,11 +198,11 @@ def main(DIR):
         by_tile.setdefault(tile_of(a[1], a[2]), []).append((UID0 + k, a))
     records = []
     for tx, ty in EL.TILES:
-        r = edit_tile(adt(tx, ty), by_tile.get((tx, ty), []), set(TREES_INSIDE), foot, records)
+        r = edit_tile(adt(tx, ty), by_tile.get((tx, ty), []), REMOVE, foot, records)
         print('  Azeroth_%d_%d: %d removed, %d new, %d clutter cells masked' % (tx, ty, r[0], r[1], r[2]))
     assert set(by_tile) <= set(EL.TILES), set(by_tile) - set(EL.TILES)
     lamps = sum(1 for a in adds if a[0] == LAMP); trees = sum(1 for a in adds if a[0] in TREES)
-    print('extras: %d lamps, %d roadside trees, %d storage items; %d trees removed from the rooms'
+    print('extras: %d lamps, %d roadside trees, %d storage items; %d doodads removed from the rooms'
           % (lamps, trees, len(adds) - lamps - trees, len(records)))
     json.dump(dict(added=[dict(uid=UID0 + k, model=a[0], X=a[1], Y=a[2], Z=a[3], yaw=a[4], scale=a[5]) for k, a in enumerate(adds)],
                    removed=records), open(os.path.join(DIR, 'extras.json'), 'w'), indent=1)
