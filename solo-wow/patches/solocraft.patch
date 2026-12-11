@@ -1950,7 +1950,7 @@ index c4b513eb9..9cb458cc6 100644
      DoUpdateBanner(node, m_nodeStatus[node], true);
  
 diff --git a/src/game/BattleGround/BattleGroundAV.cpp b/src/game/BattleGround/BattleGroundAV.cpp
-index 585da3bab..b0f8a8bd7 100644
+index 585da3bab..d21bfef85 100644
 --- a/src/game/BattleGround/BattleGroundAV.cpp
 +++ b/src/game/BattleGround/BattleGroundAV.cpp
 @@ -19,6 +19,7 @@
@@ -1968,7 +1968,7 @@ index 585da3bab..b0f8a8bd7 100644
 +        default:
 +            // Zelda of Warcraft: alone, every enemy soldier the hero cuts down thins the other side's
 +            // reinforcements (Zelda.AVKillReinforcements 1, elites Zelda.AVEliteKillReinforcements 2)
-+            if (ZeldaSoloBattlegrounds() && killer && creature->IsHostileTo(killer) &&
++            if (ZeldaSoloBattlegrounds() && killer && creature->IsEnemy(killer) &&
 +                creature->GetCreatureType() == CREATURE_TYPE_HUMANOID)
 +            {
 +                PvpTeamIndex const enemy = GetTeamIndexByTeamId(killer->GetTeam()) == TEAM_INDEX_ALLIANCE ? TEAM_INDEX_HORDE : TEAM_INDEX_ALLIANCE;
@@ -9474,7 +9474,7 @@ index 06567441e..40ccbe604 100644
      uint8 gender, skin, face, hairStyle, hairColor, facialHair, outfitId;
      recv_data >> gender >> skin >> face;
 diff --git a/src/game/Entities/Creature.cpp b/src/game/Entities/Creature.cpp
-index a10fdbb08..b1d15783c 100644
+index a10fdbb08..736d4a687 100644
 --- a/src/game/Entities/Creature.cpp
 +++ b/src/game/Entities/Creature.cpp
 @@ -17,6 +17,7 @@
@@ -9625,7 +9625,7 @@ index a10fdbb08..b1d15783c 100644
  void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
  {
      CreatureInfo const* cinfo = GetCreatureInfo();
-@@ -1276,7 +1370,15 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
+@@ -1276,7 +1370,16 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
      uint32 const maxlevel = cinfo->MaxLevel;
  
      if (level == USE_DEFAULT_DATABASE_LEVEL)
@@ -9633,15 +9633,16 @@ index a10fdbb08..b1d15783c 100644
          level = minlevel == maxlevel ? minlevel : urand(minlevel, maxlevel);
 +        // Zelda of Warcraft: in a battleground for one hero nobody stands far above the hero
 +        // (Zelda.BattlegroundLevelsAbove, bosses Zelda.BattlegroundBossLevelsAbove)
-+        if (m_currMap && m_currMap->IsBattleGround() && ZeldaSoloBattlegrounds() && !IsPet() &&
++        MapEntry const* levelMap = sMapStore.LookupEntry(GetMapId());
++        if (levelMap && levelMap->IsBattleGround() && ZeldaSoloBattlegrounds() && !IsPet() &&
 +            !(cinfo->Entry >= 190000 && cinfo->Entry < 191000))
-+            if (uint32 const cap = ZeldaBattlegroundLevelCap(this, m_currMap))
++            if (uint32 const cap = ZeldaBattlegroundLevelCap(this, IsInWorld() ? GetMap() : nullptr))
 +                level = std::min(level, cap);
 +    }
  
      SetLevel(level);
  
-@@ -1305,7 +1407,7 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
+@@ -1305,7 +1408,7 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
      float intellect = 0.f;
      float spirit = 0.f;
  
@@ -9650,7 +9651,7 @@ index a10fdbb08..b1d15783c 100644
      float damageMulti = cinfo->DamageMultiplier * damageMod;
      float damageMultiOLD = cinfo->DamageMultiplierOLD * damageMod;
      bool usedDamageMulti = false;
-@@ -1414,7 +1516,8 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
+@@ -1414,7 +1517,8 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
          }
      }
  
@@ -9660,7 +9661,7 @@ index a10fdbb08..b1d15783c 100644
      if (health < 1)
          health = 1;
  
-@@ -1875,6 +1978,9 @@ void Creature::SetDeathState(DeathState s)
+@@ -1875,6 +1979,9 @@ void Creature::SetDeathState(DeathState s)
          else if (m_respawnOverrideOnce)
              m_respawnOverriden = false;
  
@@ -9670,7 +9671,7 @@ index a10fdbb08..b1d15783c 100644
          if (m_settings.HasFlag(CreatureStaticFlags3::FOREVER_CORPSE_DURATION))
              m_corpseExpirationTime = GetMap()->GetCurrentClockTime() + std::chrono::hours(24*7);
          else
-@@ -2125,6 +2231,10 @@ bool Creature::IsVisibleInGridForPlayer(Player* pl) const
+@@ -2125,6 +2232,10 @@ bool Creature::IsVisibleInGridForPlayer(Player* pl) const
      if (IsInvisible())
          return false;
  
