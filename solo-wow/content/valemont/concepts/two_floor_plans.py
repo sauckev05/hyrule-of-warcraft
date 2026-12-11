@@ -16,7 +16,7 @@ GROUND = [
     (0, 'Servants\'\nhall', R(-32, -5, -14, -32), '#d8e4c8'), (0, 'Kitchen', R(5, 32, -14, -32), '#f0c8a8'),
     (0, '', R(-5, 5, 14, 32), '#ddd'), (0, '', R(-5, 5, -14, -32), '#ddd'),
     (1, 'Portrait\ngallery hall', R(44, 82, -24, 24), '#c8d8f0'),
-    (1, 'Indoor garden\n(two storeys)', R(84, 103, -18, 18), '#b8dca0'),
+    (1, 'INDOOR GARDEN\n(two storeys)', R(84, 103, -18, 18), '#9fd27f'),
     (1, '', R(82, 108, 18, 24), '#c8d8f0'), (1, '', R(82, 108, -18, -24), '#c8d8f0'), (1, '', R(103, 108, -18, 18), '#c8d8f0'),
     (2, 'Parlour', R(-23, 4, -49, -83), '#f0d0e0'), (2, 'Stair hall', R(4, 23, -49, -83), '#ddd'),
     (2, 'Storage room\n(kept)', R(-23, 23, -83, -101), '#d8c8b0'),
@@ -59,6 +59,8 @@ for ax, rooms, title in ((axs[0], GROUND, 'GROUND FLOOR'), (axs[1], UPPER, 'UPPE
             ax.text(-c.y, c.x, name, ha='center', va='center', fontsize=8.5)
     for st in STAIRS['g']:
         p = np.array(st.exterior.coords); ax.add_patch(MP(np.c_[-p[:, 1], p[:, 0]], fc='none', ec='#333', hatch='----', lw=0.6))
+    ax.text(-58, -72, 'Pond & flower\ngarden (outside,\nkept)', ha='center', va='center', fontsize=8.5, color='#2f5a1f')
+    ax.text(-75, 63, 'Round stone\ncourtyard\n(outside, kept)', ha='center', va='center', fontsize=8.5, color='#555')
     ax.set_aspect(1); ax.set_xlim(-112, 112); ax.set_ylim(-75, 125); ax.set_xticks([]); ax.set_yticks([])
     ax.set_title(title, fontsize=14)
     ax.annotate('front door', (0, -30), (0, -55), ha='center', fontsize=9, arrowprops=dict(arrowstyle='->'))
