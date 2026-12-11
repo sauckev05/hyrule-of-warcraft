@@ -945,3 +945,22 @@ installed on the PC with models in `E:\.ollama` (unused).
     49 old pieces out of the rebuilt spaces (recorded in removed/). Neli's wing and the tower unchanged.
 - Installed patch-V eee854de (backup patch-V.MPQ.before-round3 fc34cfc8). Re-run VALEMONT-COLLISION.bat (new floors,
   stairs, walls). Renders: render_extras (dd_cache + cut_hook, views_r3.json).
+
+## Alterac Valley for one hero (2026-12-11)
+- The user found AV unsoloable (everything hard to kill, heavy hitters). Cause: SoloCraftFactor's world branch only
+  scales factions hostile to *all* players, so AV's Frostwolf/Stormpike NPCs kept full strength, their levels are
+  60-63 elite, and ZeldaEnemyMeleeMultiplier gave them the world's x6 elite melee.
+- solocraft.patch (battlegrounds only, Zelda.SoloBattlegrounds on; the world/dungeon balance is untouched):
+  - Creature::SelectLevel: in a battleground nobody stands above the hero + Zelda.BattlegroundLevelsAbove (1),
+    bosses + Zelda.BattlegroundBossLevelsAbove (2) (hero = highest non-GM player in the map, else the last hero
+    seen in / queued for a battleground: ZeldaNoteBattlegroundHero in ZeldaSoloBattleground).
+  - SoloCraftFactor: every battleground creature (both sides; not Zelda 190xxx, not player-owned) x
+    Zelda.BattlegroundHealth 0.35 / Damage 0.4; bosses (ZeldaBattlegroundBoss: Drek'Thar, Vanndar, Galvangar,
+    Balinda, the 4 warmasters, 4 marshals, mine leaders, any rank-3) x BossHealth 0.25 / BossDamage 0.4.
+  - ZeldaEnemyMeleeMultiplier: in battlegrounds Zelda.BattlegroundMeleeDamageRate 1.5 instead of 4 / 6.
+  - ZeldaArmyVsBoss: the marching Stormpike/Frostwolf Soldiers (190980/1) do x Zelda.BattlegroundArmyVsBossRate
+    0.15 to bosses (melee and spells), so the armies can't kill a general by themselves.
+  - BattleGroundAV: reinforcements start at Zelda.AVReinforcements 350 (4 towers 300 + captain 100 can break a
+    side; the general still ends it at once); every hostile humanoid the hero kills costs its side
+    Zelda.AVKillReinforcements 1 (elites Zelda.AVEliteKillReinforcements 2).
+- Keys documented in the CI-built mangosd.conf; the PC conf doesn't list them, so the code defaults apply.

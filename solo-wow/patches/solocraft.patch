@@ -1949,6 +1949,50 @@ index c4b513eb9..9cb458cc6 100644
      // update banner object
      DoUpdateBanner(node, m_nodeStatus[node], true);
  
+diff --git a/src/game/BattleGround/BattleGroundAV.cpp b/src/game/BattleGround/BattleGroundAV.cpp
+index 585da3bab..b0f8a8bd7 100644
+--- a/src/game/BattleGround/BattleGroundAV.cpp
++++ b/src/game/BattleGround/BattleGroundAV.cpp
+@@ -19,6 +19,7 @@
+ #include "Entities/Player.h"
+ #include "BattleGround.h"
+ #include "BattleGroundAV.h"
++#include "Chat/ZeldaCommands.h"
+ #include "BattleGroundMgr.h"
+ #include "Entities/Creature.h"
+ #include "Entities/GameObject.h"
+@@ -112,6 +113,17 @@ void BattleGroundAV::HandleKillUnit(Creature* creature, Player* killer)
+         case BG_AV_NPC_MASHA_SWIFTCUT:
+             ChangeMineOwner(BG_AV_COLDTOOTH_MINE_ID, GetTeamIndexByTeamId(killer->GetTeam()));
+             break;
++        default:
++            // Zelda of Warcraft: alone, every enemy soldier the hero cuts down thins the other side's
++            // reinforcements (Zelda.AVKillReinforcements 1, elites Zelda.AVEliteKillReinforcements 2)
++            if (ZeldaSoloBattlegrounds() && killer && creature->IsHostileTo(killer) &&
++                creature->GetCreatureType() == CREATURE_TYPE_HUMANOID)
++            {
++                PvpTeamIndex const enemy = GetTeamIndexByTeamId(killer->GetTeam()) == TEAM_INDEX_ALLIANCE ? TEAM_INDEX_HORDE : TEAM_INDEX_ALLIANCE;
++                if (int32 const cost = ZeldaAVKillCost(creature))
++                    UpdateScore(enemy, -cost);
++            }
++            break;
+     }
+ }
+ 
+@@ -866,8 +878,11 @@ void BattleGroundAV::Reset()
+     GetBgMap()->GetVariableManager().SetVariableData(BG_AV_STATE_SCORE_SHOW_H, true, 0, 0);
+     GetBgMap()->GetVariableManager().SetVariableData(BG_AV_STATE_SCORE_SHOW_A, true, 0, 0);
+ 
+-    GetBgMap()->GetVariableManager().SetVariable(BG_AV_STATE_SCORE_A, BG_AV_SCORE_INITIAL_POINTS);
+-    GetBgMap()->GetVariableManager().SetVariable(BG_AV_STATE_SCORE_H, BG_AV_SCORE_INITIAL_POINTS);
++    // Zelda of Warcraft: one hero's battle - fewer reinforcements (Zelda.AVReinforcements, 350: the four
++    // towers and the captain are enough to break a side, the general's fall still ends it at once)
++    int32 const initialPoints = ZeldaSoloBattlegrounds() ? ZeldaAVReinforcements() : BG_AV_SCORE_INITIAL_POINTS;
++    GetBgMap()->GetVariableManager().SetVariable(BG_AV_STATE_SCORE_A, initialPoints);
++    GetBgMap()->GetVariableManager().SetVariable(BG_AV_STATE_SCORE_H, initialPoints);
+ 
+     // initialize team variables
+     for (uint8 i = 0; i < PVP_TEAM_COUNT; ++i)
 diff --git a/src/game/BattleGround/BattleGroundHandler.cpp b/src/game/BattleGround/BattleGroundHandler.cpp
 index 101bf1602..3000ea4a3 100644
 --- a/src/game/BattleGround/BattleGroundHandler.cpp
@@ -2146,10 +2190,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..a6a0ce879
+index 000000000..191d6c4a5
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,6806 @@
+@@ -0,0 +1,6899 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2618,8 +2662,26 @@ index 000000000..a6a0ce879
 +// every enemy blow and spell against the hero - melee, ranged, abilities, spells and their damage over time -
 +// can hit harder (Zelda.EnemyDamageRate, 1 = as is), out in the world, in dungeons and raids, elites included;
 +// not the slow telegraphed Heavy Blow and Charged Bolt
++// the battleground armies (Stormpike / Frostwolf Soldiers) wear the generals, captains, marshals,
++// warmasters and mine leaders down only slowly (Zelda.BattlegroundArmyVsBossRate, 0.15): the hero has to
++// finish them, so neither army can take a general's life on its own
++static float ZeldaArmyVsBoss(Unit const* attacker, Unit const* victim)
++{
++    if (!attacker || !victim || attacker->GetTypeId() != TYPEID_UNIT || victim->GetTypeId() != TYPEID_UNIT)
++        return 1.0f;
++    if (attacker->GetEntry() != 190980 && attacker->GetEntry() != 190981)
++        return 1.0f;
++    if (!ZeldaBattlegroundBoss(static_cast<Creature const*>(victim)))
++        return 1.0f;
++    static float const rate = std::max(0.0f, sConfig.GetFloatDefault("Zelda.BattlegroundArmyVsBossRate", 0.15f));
++    return rate;
++}
++
 +float ZeldaEnemyDamageMultiplier(Unit const* attacker, Unit const* victim, SpellEntry const* spellInfo)
 +{
++    float const armyVsBoss = ZeldaArmyVsBoss(attacker, victim);
++    if (armyVsBoss != 1.0f)
++        return armyVsBoss;
 +    const uint32 HEAVY_BLOW = 40011, CHARGED_BOLT = 40012;
 +    static float const rate = std::max(0.0f, sConfig.GetFloatDefault("Zelda.EnemyDamageRate", 1.0f));
 +    if (!attacker || !victim || attacker->GetTypeId() != TYPEID_UNIT || attacker->IsPlayerControlled())
@@ -2636,6 +2698,9 @@ index 000000000..a6a0ce879
 +    // normal (not elite) enemies' melee and ranged attacks - not spells or effects - hit heroes
 +    // harder (Zelda.EnemyMeleeDamageRate, 4), times Zelda.EnemyDamageRate (ZeldaEnemyDamageMultiplier)
 +    static float const rate = std::max(0.0f, sConfig.GetFloatDefault("Zelda.EnemyMeleeDamageRate", 4.0f));
++    float const armyVsBoss = ZeldaArmyVsBoss(attacker, victim);
++    if (armyVsBoss != 1.0f)
++        return armyVsBoss;
 +    if (!attacker || !victim || attacker->GetTypeId() != TYPEID_UNIT || attacker->IsPlayerControlled())
 +        return 1.0f;
 +    // elites, rare elites and bosses hit harder still (Zelda.EliteMeleeDamageRate, 6), out in the world,
@@ -2643,6 +2708,12 @@ index 000000000..a6a0ce879
 +    static float const eliteRate = std::max(0.0f, sConfig.GetFloatDefault("Zelda.EliteMeleeDamageRate", 6.0f));
 +    if (victim->GetTypeId() != TYPEID_PLAYER && !victim->IsPlayerControlled())
 +        return 1.0f;
++    // in a battleground for one hero, everyone there hits with their own (scaled) strength
++    if (ZeldaSoloBattlegrounds() && attacker->IsInWorld() && attacker->GetMap()->IsBattleGround())
++    {
++        static float const bgRate = std::max(0.0f, sConfig.GetFloatDefault("Zelda.BattlegroundMeleeDamageRate", 1.5f));
++        return bgRate * ZeldaEnemyDamageMultiplier(attacker, victim, nullptr);
++    }
 +    uint32 const rank = static_cast<Creature const*>(attacker)->GetCreatureInfo()->Rank;
 +    float const all = ZeldaEnemyDamageMultiplier(attacker, victim, nullptr);
 +    if (rank != CREATURE_ELITE_NORMAL && rank != CREATURE_ELITE_RARE)
@@ -5212,6 +5283,70 @@ index 000000000..a6a0ce879
 +    return on;
 +}
 +
++// Alterac Valley (and every battleground) for one hero: nobody there stands far above the hero's level
++// (Creature::SelectLevel), its people are scaled down like a dungeon's for one (SoloCraftFactor), hit with
++// their own strength rather than the world's harder elite blows (ZeldaEnemyMeleeMultiplier), and Alterac
++// Valley's reinforcements are fewer and thinned by every enemy the hero cuts down (BattleGroundAV)
++static uint32 s_bgHeroLevel = 0;
++
++void ZeldaNoteBattlegroundHero(Player* player)
++{
++    if (player && !player->IsGameMaster())
++        s_bgHeroLevel = player->GetLevel();
++}
++
++uint32 ZeldaBattlegroundHeroLevel(Map const* map)
++{
++    uint32 level = 0;
++    if (map)
++        for (auto const& ref : map->GetPlayers())
++            if (Player* p = ref.getSource())
++                if (!p->IsGameMaster())
++                    level = std::max(level, p->GetLevel());
++    return level ? level : s_bgHeroLevel;
++}
++
++bool ZeldaBattlegroundBoss(Creature const* creature)
++{
++    if (!creature)
++        return false;
++    switch (creature->GetEntry())
++    {
++        case 11946: case 11948:                 // Drek'Thar, Vanndar Stormpike
++        case 11947: case 11949:                 // Captain Galvangar, Captain Balinda Stonehearth
++        case 14772: case 14773: case 14776: case 14777:     // the four Frostwolf warmasters
++        case 14762: case 14763: case 14764: case 14765:     // the four Stormpike marshals
++        case 11657: case 13078: case 13079: case 11677: case 13086: case 13088:     // the mine leaders
++            return true;
++    }
++    CreatureInfo const* info = creature->GetCreatureInfo();
++    return info && info->Rank == CREATURE_ELITE_WORLDBOSS;
++}
++
++uint32 ZeldaBattlegroundLevelCap(Creature const* creature, Map const* map)
++{
++    uint32 const hero = ZeldaBattlegroundHeroLevel(map);
++    if (!hero)
++        return 0;
++    static uint32 const above = sConfig.GetIntDefault("Zelda.BattlegroundLevelsAbove", 1);
++    static uint32 const bossAbove = sConfig.GetIntDefault("Zelda.BattlegroundBossLevelsAbove", 2);
++    return hero + (ZeldaBattlegroundBoss(creature) ? bossAbove : above);
++}
++
++int32 ZeldaAVReinforcements()
++{
++    static int32 const points = std::max(1, sConfig.GetIntDefault("Zelda.AVReinforcements", 350));
++    return points;
++}
++
++int32 ZeldaAVKillCost(Creature const* creature)
++{
++    static int32 const normal = std::max(0, sConfig.GetIntDefault("Zelda.AVKillReinforcements", 1));
++    static int32 const elite = std::max(0, sConfig.GetIntDefault("Zelda.AVEliteKillReinforcements", 2));
++    CreatureInfo const* info = creature ? creature->GetCreatureInfo() : nullptr;
++    return info && info->Rank != CREATURE_ELITE_NORMAL ? elite : normal;
++}
++
 +namespace
 +{
 +    uint32 const BG_SOLDIER_ALLIANCE = 190980;   // Stormpike Soldier (faction 1216)
@@ -5350,6 +5485,8 @@ index 000000000..a6a0ce879
 +    BattleGround* bg = player->InBattleGround() ? player->GetBattleGround() : nullptr;
 +    bool const inBg = bg && player->IsInWorld() && player->GetMap()->IsBattleGround();
 +    SetCrossFactionSuspended(player, state, inBg);
++    if (inBg || player->InBattleGroundQueue())
++        ZeldaNoteBattlegroundHero(player);
 +    if (!inBg || !ZeldaSoloBattlegrounds())
 +    {
 +        if (state.bgInstance)
@@ -8958,10 +9095,10 @@ index 000000000..a6a0ce879
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..88f2c72b3
+index 000000000..8ad70aef9
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,342 @@
+@@ -0,0 +1,350 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -9162,6 +9299,14 @@ index 000000000..88f2c72b3
 +bool ZeldaBuyBackSold(Player* player, uint32 id, std::string& why);
 +// Zelda of Warcraft: battlegrounds for one hero, with armies of elite soldiers (Zelda.SoloBattlegrounds)
 +bool ZeldaSoloBattlegrounds();
++// Alterac Valley / battlegrounds for one hero: levels kept near the hero's, bosses, reinforcements
++class Map;
++void ZeldaNoteBattlegroundHero(Player* player);
++uint32 ZeldaBattlegroundHeroLevel(Map const* map);
++bool ZeldaBattlegroundBoss(Creature const* creature);
++uint32 ZeldaBattlegroundLevelCap(Creature const* creature, Map const* map);
++int32 ZeldaAVReinforcements();
++int32 ZeldaAVKillCost(Creature const* creature);
 +// Dungeons and raids never reset by themselves (Zelda.NeverResetInstances); Navi resets them all
 +bool ZeldaNeverResetInstances();
 +bool ZeldaResetAllInstances(Player* player, std::string& why);
@@ -9329,7 +9474,7 @@ index 06567441e..40ccbe604 100644
      uint8 gender, skin, face, hairStyle, hairColor, facialHair, outfitId;
      recv_data >> gender >> skin >> face;
 diff --git a/src/game/Entities/Creature.cpp b/src/game/Entities/Creature.cpp
-index a10fdbb08..ab2cff258 100644
+index a10fdbb08..b1d15783c 100644
 --- a/src/game/Entities/Creature.cpp
 +++ b/src/game/Entities/Creature.cpp
 @@ -17,6 +17,7 @@
@@ -9407,7 +9552,7 @@ index a10fdbb08..ab2cff258 100644
      }
  
      if (m_lootStatus == CREATURE_LOOT_STATUS_LOOTED && !HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SKINNABLE))
-@@ -1262,6 +1290,57 @@ void Creature::SaveToDB(uint32 mapid)
+@@ -1262,6 +1290,72 @@ void Creature::SaveToDB(uint32 mapid)
      WorldDatabase.CommitTransaction();
  }
  
@@ -9435,6 +9580,21 @@ index a10fdbb08..ab2cff258 100644
 +    // Zelda of Warcraft: the companions and story characters keep their full strength in dungeons
 +    if (creature->GetEntry() >= 190000 && creature->GetEntry() < 191000)
 +        return 1.0f;
++
++    // Zelda of Warcraft: a battleground for one hero - its people (both sides) scaled down like a
++    // dungeon's (Zelda.BattlegroundHealth 0.35 / Damage 0.4), its generals, captains, marshals,
++    // warmasters and mine leaders further (Zelda.BattlegroundBossHealth 0.25 / BossDamage 0.4)
++    if (ZeldaSoloBattlegrounds() && !creature->GetOwnerGuid().IsPlayer())
++        if (MapEntry const* bgEntry = sMapStore.LookupEntry(creature->GetMapId()))
++            if (bgEntry->IsBattleGround())
++            {
++                static float const bgHealth = std::max(0.01f, sConfig.GetFloatDefault("Zelda.BattlegroundHealth", 0.35f));
++                static float const bgDamage = std::max(0.01f, sConfig.GetFloatDefault("Zelda.BattlegroundDamage", 0.4f));
++                static float const bossHealth = std::max(0.01f, sConfig.GetFloatDefault("Zelda.BattlegroundBossHealth", 0.25f));
++                static float const bossDamage = std::max(0.01f, sConfig.GetFloatDefault("Zelda.BattlegroundBossDamage", 0.4f));
++                bool const boss = ZeldaBattlegroundBoss(creature);
++                return health ? (boss ? bossHealth : bgHealth) : (boss ? bossDamage : bgDamage);
++            }
 +
 +    MapEntry const* mapEntry = sMapStore.LookupEntry(creature->GetMapId());
 +    if (!mapEntry || !mapEntry->IsDungeon())
@@ -9465,7 +9625,23 @@ index a10fdbb08..ab2cff258 100644
  void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
  {
      CreatureInfo const* cinfo = GetCreatureInfo();
-@@ -1305,7 +1384,7 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
+@@ -1276,7 +1370,15 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
+     uint32 const maxlevel = cinfo->MaxLevel;
+ 
+     if (level == USE_DEFAULT_DATABASE_LEVEL)
++    {
+         level = minlevel == maxlevel ? minlevel : urand(minlevel, maxlevel);
++        // Zelda of Warcraft: in a battleground for one hero nobody stands far above the hero
++        // (Zelda.BattlegroundLevelsAbove, bosses Zelda.BattlegroundBossLevelsAbove)
++        if (m_currMap && m_currMap->IsBattleGround() && ZeldaSoloBattlegrounds() && !IsPet() &&
++            !(cinfo->Entry >= 190000 && cinfo->Entry < 191000))
++            if (uint32 const cap = ZeldaBattlegroundLevelCap(this, m_currMap))
++                level = std::min(level, cap);
++    }
+ 
+     SetLevel(level);
+ 
+@@ -1305,7 +1407,7 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
      float intellect = 0.f;
      float spirit = 0.f;
  
@@ -9474,7 +9650,7 @@ index a10fdbb08..ab2cff258 100644
      float damageMulti = cinfo->DamageMultiplier * damageMod;
      float damageMultiOLD = cinfo->DamageMultiplierOLD * damageMod;
      bool usedDamageMulti = false;
-@@ -1414,7 +1493,8 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
+@@ -1414,7 +1516,8 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
          }
      }
  
@@ -9484,7 +9660,7 @@ index a10fdbb08..ab2cff258 100644
      if (health < 1)
          health = 1;
  
-@@ -1875,6 +1955,9 @@ void Creature::SetDeathState(DeathState s)
+@@ -1875,6 +1978,9 @@ void Creature::SetDeathState(DeathState s)
          else if (m_respawnOverrideOnce)
              m_respawnOverriden = false;
  
@@ -9494,7 +9670,7 @@ index a10fdbb08..ab2cff258 100644
          if (m_settings.HasFlag(CreatureStaticFlags3::FOREVER_CORPSE_DURATION))
              m_corpseExpirationTime = GetMap()->GetCurrentClockTime() + std::chrono::hours(24*7);
          else
-@@ -2125,6 +2208,10 @@ bool Creature::IsVisibleInGridForPlayer(Player* pl) const
+@@ -2125,6 +2231,10 @@ bool Creature::IsVisibleInGridForPlayer(Player* pl) const
      if (IsInvisible())
          return false;
  
