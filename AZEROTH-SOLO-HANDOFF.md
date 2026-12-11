@@ -903,3 +903,6 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Verified: cargo check dev + player build (Linux, rustc 1.97 - 1.98.1 cannot be fetched from the sandbox),
   cargo test -p benilla-world terrain_stream (45 pass). CI build-zelda-wow 48686432677 green.
 - Installed: ZeldaWoW\benilla.exe 26c5028e (backup benilla.before-groundguard.exe 347516c2). Untested live.
+- Follow-up 9a4280f0: publish_view_focus reads `Option<Res<Time>>` (the bare-App world_focus tests have no clock);
+  game behaviour identical, so the installed 26c5028e was not replaced. cargo test -p benilla-app --lib (world_focus,
+  journal, loading_screen): 25 pass - needs CARGO_PROFILE_DEV_DEBUG=0 here, full debuginfo runs out of the 7 GB.
