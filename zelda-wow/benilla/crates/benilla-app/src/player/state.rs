@@ -120,6 +120,9 @@ pub(super) const SKIN_WIDTH: f32 = 0.02;
 /// Seconds of stalled streaming before the post-snap hold gives up: the streamer pushes the
 /// deadline on while the world is stale or any load counter moves, so only a dead stream hits it.
 pub(crate) const SETTLE_TIMEOUT: f32 = 6.0;
+/// Zelda of Warcraft: a ground-guard hold longer than this (real seconds) raises the loading
+/// screen until the world around the body is ready.
+pub(crate) const GROUND_HOLD_COVER_SECS: f32 = 1.0;
 
 /// The player body's collision capsule, swept by avian's `MoveAndSlide`: origin at its centre, the
 /// player's `pos` at its feet. Every player body sweeps it, remote ones too, as the reference runs
@@ -378,6 +381,15 @@ pub(crate) struct Player {
     /// before the streamer swaps maps. Set at every snap, cleared once the destination is resident;
     /// while set, the streamer judges no release and pushes [`Player::settle_deadline`] on.
     pub(crate) world_stale: bool,
+    /// Zelda of Warcraft: the current settle hold is the ground guard's (the body walked onto a
+    /// tile whose terrain collider was not attached yet), released on that tile's ground alone,
+    /// not on the whole scene a teleport waits for ([`super::world_focus::hold_on_unready_ground`]).
+    pub(crate) ground_hold: bool,
+    /// Real-time seconds (`Time<Real>`) when the ground guard's hold began: past
+    /// [`GROUND_HOLD_COVER_SECS`] the loading screen covers the wait.
+    pub(crate) ground_hold_real_since: f32,
+    /// Seconds spent in ground-guard holds this session, the FPS journal's `hold_ms` column.
+    pub(crate) ground_hold_secs: f32,
     /// The camera pitch the login seize seats: the saved pose's `cameraPitch` when
     /// [`super::camera_saved`] restored one, else the stock opening pitch.
     pub(super) login_pitch: Option<f32>,

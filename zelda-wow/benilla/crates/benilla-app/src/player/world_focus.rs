@@ -6,6 +6,18 @@
 use bevy::prelude::*;
 
 use super::{Player, SETTLE_TIMEOUT};
+
+/// Zelda of Warcraft: how far ahead the stream looks, in seconds of the body's current travel.
+const LOOKAHEAD_SECS: f32 = 6.0;
+/// The look-ahead point's farthest reach (yd): about one window's half-width at the default
+/// `farclip`, so the two windows overlap and nothing between them is ever skipped.
+const LOOKAHEAD_MAX_YD: f32 = 400.0;
+/// Below this planar speed (yd/s) there is no look-ahead: a walk stays inside the window anyway.
+const LOOKAHEAD_MIN_SPEED: f32 = 4.0;
+/// The velocity estimate's smoothing time constant (s), so a jump or a turn does not swing it.
+const LOOKAHEAD_SMOOTH_SECS: f32 = 0.5;
+/// A position jump bigger than this in one frame is a teleport, not travel (yd).
+const LOOKAHEAD_SNAP_YD: f32 = 60.0;
 use benilla_world::terrain_stream::{ViewFocus, WorldLoadProgress};
 use benilla_world::view::Viewer;
 
@@ -57,6 +69,9 @@ pub(super) fn publish_view_focus(
     roster: Option<Res<crate::char_select::Roster>>,
     cinematic: Option<Res<crate::cinematic::Cinematic>>,
     mut was_flying: Local<bool>,
+    time: Res<Time>,
+    // Zelda of Warcraft: the last position and the smoothed planar velocity (Bevy axes).
+    mut travel: Local<Option<(Vec3, Vec3)>>,
 ) {
     let entry = roster
         .as_deref()
@@ -83,18 +98,94 @@ pub(super) fn publish_view_focus(
             let wow = benilla_assets::coords::bevy_to_wow(p.pos);
             let paced = !p.settling && !p.world_stale;
             if p.detached || flying {
+                *travel = None;
                 ViewFocus::detached(wow, paced)
             } else {
-                ViewFocus::body(wow, paced)
+                let ahead = look_ahead(&mut travel, p.pos, time.delta_secs(), paced);
+                ViewFocus::body(wow, paced).with_ahead(ahead)
             }
         }
         // No avatar: the picked character's row for the entry window, else
         // whatever the camera can see.
-        _ => match entry {
-            Some((map, pos)) => ViewFocus::entry(map, pos),
-            None => ViewFocus::camera(),
-        },
+        _ => {
+            *travel = None;
+            match entry {
+                Some((map, pos)) => ViewFocus::entry(map, pos),
+                None => ViewFocus::camera(),
+            }
+        }
     };
+}
+
+/// Zelda of Warcraft: where the body will be [`LOOKAHEAD_SECS`] from now at its current travel,
+/// for the stream's second window, measured from the position itself so a mount, the spur, a
+/// knockback or a taxi all count. `None` while slow, held, or on the frame of a snap.
+fn look_ahead(
+    travel: &mut Option<(Vec3, Vec3)>,
+    pos: Vec3,
+    dt: f32,
+    paced: bool,
+) -> Option<[f32; 3]> {
+    let (last, vel) = travel.unwrap_or((pos, Vec3::ZERO));
+    let step = Vec3::new(pos.x - last.x, 0.0, pos.z - last.z);
+    let vel = if !paced || dt <= 0.0 || step.length() > LOOKAHEAD_SNAP_YD {
+        Vec3::ZERO
+    } else {
+        let k = (dt / LOOKAHEAD_SMOOTH_SECS).min(1.0);
+        vel + (step / dt - vel) * k
+    };
+    *travel = Some((pos, vel));
+    if vel.length() < LOOKAHEAD_MIN_SPEED {
+        return None;
+    }
+    let reach = (vel * LOOKAHEAD_SECS).clamp_length_max(LOOKAHEAD_MAX_YD);
+    Some(benilla_assets::coords::bevy_to_wow(pos + reach))
+}
+
+/// Zelda of Warcraft: the ground guard. When the body stands on a tile whose terrain is drawn but
+/// whose collider has not been attached yet, or that has not loaded at all, it takes the settle
+/// hold (frozen, gravity off) instead of falling through the world; [`release_post_snap_hold`]
+/// lets go the frame that ground is standable. Deviation: the reference never outruns its
+/// window, so it has no such hold; our streamed colliders land frames after the terrain shows.
+pub(super) fn hold_on_unready_ground(
+    mut player: ResMut<Player>,
+    progress: Option<Res<WorldLoadProgress>>,
+    time: Res<Time>,
+    real: Res<Time<bevy::time::Real>>,
+) {
+    if player.ground_hold && player.settling {
+        player.ground_hold_secs += time.delta_secs();
+    }
+    let Some(p) = progress else { return };
+    // Only a live body walking the world: not already held, not on a boat, not on a server
+    // spline (a taxi or a charge), and only once the window has wanted something.
+    if !player.active
+        || player.detached
+        || player.settling
+        || player.world_stale
+        || player.ride.is_some()
+        || player.server_riding
+        || p.total == 0
+        || p.focus_ground_ready
+    {
+        return;
+    }
+    // The facts must be about the body's own tile (the streamer follows the body).
+    let wow = benilla_assets::coords::bevy_to_wow(player.pos);
+    let (tx, ty) = benilla_formats::world_to_tile(wow[0], wow[1]);
+    if p.focus_tile != Some((tx as i32, ty as i32)) {
+        return;
+    }
+    let now = time.elapsed_secs();
+    player.settling = true;
+    player.ground_hold = true;
+    player.settle_since = now;
+    player.settle_deadline = now + SETTLE_TIMEOUT;
+    player.ground_hold_real_since = real.elapsed_secs();
+    info!(
+        "ground guard: holding at tile ({tx}, {ty}) — its ground is not ready (drawn: {})",
+        p.focus_resident
+    );
 }
 
 /// Ends the post-snap hold when the destination's world has arrived. Runs after the stream stage,
@@ -130,13 +221,34 @@ pub(super) fn release_post_snap_hold(
         p.gx_pending,
     ];
     let progressed = last_counters.replace(counters) != Some(counters);
+    // Zelda of Warcraft: a ground-guard hold that a teleport took over (or that ended elsewhere)
+    // becomes an ordinary settle.
+    if player.ground_hold && (!player.settling || player.world_stale || player.owes_worldport_ack) {
+        player.ground_hold = false;
+    }
     if !player.settling {
+        return;
+    }
+    let now = time.elapsed_secs();
+    // Zelda of Warcraft: the ground guard's hold lets go on its own tile's standable ground, not
+    // on the whole scene; same stall budget otherwise.
+    if player.ground_hold {
+        if p.focus_ground_ready && focus_matches {
+            player.ground_hold = false;
+            player.end_settle(true, now);
+            info!("ground guard: released, the ground is ready");
+        } else if progressed {
+            player.settle_deadline = now + SETTLE_TIMEOUT;
+        } else if now >= player.settle_deadline {
+            player.ground_hold = false;
+            player.end_settle(false, now);
+            warn!("ground guard: released on the stall timeout, the ground never came");
+        }
         return;
     }
     // The release needs scene and colliders, never ground contact. The timeout is a stall budget:
     // the deadline is pushed while the resident world is still the map we left and while the
     // stream advances, so only a stream with no progress for the whole budget times out.
-    let now = time.elapsed_secs();
     if p.presentable() && !player.world_stale && focus_matches {
         player.end_settle(true, now);
     } else if player.world_stale || progressed {

@@ -526,6 +526,18 @@ fn drive_loading_screen(
         // Same map by construction: the ground under the body.
         screen.raise("focus not resident", false, map_id, now);
     }
+    // Zelda of Warcraft: the ground guard has held the body past a moment, so the wait is covered
+    // like a load; it clears on the same test as any other, the world around the body ready.
+    if !screen.active
+        && *state.get() == crate::char_select::ClientState::InWorld
+        && player.as_ref().is_some_and(|p| {
+            p.ground_hold
+                && p.settling
+                && now - p.ground_hold_real_since >= crate::player::GROUND_HOLD_COVER_SECS
+        })
+    {
+        screen.raise("ground not ready", false, map_id, now);
+    }
 
     // --- At a snap, the same test against the clear's own predicate: a teleport inside the keep
     // band lands on resident terrain while the destination's buildings may still be arriving. ---

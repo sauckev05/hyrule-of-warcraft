@@ -94,8 +94,8 @@ use state::{
 };
 pub(crate) use state::{
     Player, PlayerCapsule, CAPSULE_HEIGHT, CAPSULE_RADIUS, CREATURE_STEP_UP_HEIGHT,
-    DEFAULT_COLLISION_HEIGHT, FEATHER_TERMINAL_VELOCITY, GRAVITY, HOVER_CLIMB_RATE, HOVER_HEIGHT,
-    SETTLE_TIMEOUT, STEP_UP_HEIGHT, TERMINAL_VELOCITY,
+    DEFAULT_COLLISION_HEIGHT, FEATHER_TERMINAL_VELOCITY, GRAVITY, GROUND_HOLD_COVER_SECS,
+    HOVER_CLIMB_RATE, HOVER_HEIGHT, SETTLE_TIMEOUT, STEP_UP_HEIGHT, TERMINAL_VELOCITY,
 };
 /// The swim boundary `0.75·h`, also the wade ceiling, for the creature swim marker and the
 /// footstep splash, which have no `Player`.
@@ -232,7 +232,14 @@ impl Plugin for PlayerPlugin {
         )
         .add_systems(
             Update,
-            world_focus::release_post_snap_hold.after(benilla_world::schedule::WorldStage::Stream),
+            // Zelda of Warcraft: the ground guard arms a hold on this frame's residency, before the
+            // release judges it.
+            (
+                world_focus::hold_on_unready_ground,
+                world_focus::release_post_snap_hold,
+            )
+                .chain()
+                .after(benilla_world::schedule::WorldStage::Stream),
         );
         app.add_observer(camera::on_cvar);
         app.add_observer(camera_dynamics::on_cvar);

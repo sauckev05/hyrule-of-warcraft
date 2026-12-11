@@ -34,6 +34,9 @@ pub struct PendingCollider {
     /// Insert `RigidBody::Static` too. `false` for a transport deck prop, whose bare collider
     /// rides the boat's kinematic body; a static one would stay at its spawn pose.
     static_body: bool,
+    /// Zelda of Warcraft: a tile's terrain, attached ahead of every doodad and prop hull so the
+    /// ground under a moving body is never queued behind a zone's trees.
+    ground: bool,
 }
 
 impl PendingCollider {
@@ -44,7 +47,14 @@ impl PendingCollider {
             built: None,
             layers,
             static_body,
+            ground: false,
         }
+    }
+
+    /// Zelda of Warcraft: mark this build as a tile's terrain, attached first ([`finish_colliders`]).
+    pub fn ground(mut self) -> Self {
+        self.ground = true;
+        self
     }
 
     /// An already-built collider, so a test stages a burst without a thread pool.
@@ -55,6 +65,7 @@ impl PendingCollider {
             built: Some(collider),
             layers,
             static_body,
+            ground: false,
         }
     }
 }
@@ -71,6 +82,9 @@ pub(super) fn finish_colliders(
     const READY_SCAN_CAP: usize = 2048;
     let t0 = Instant::now();
     let mut ready: Vec<Entity> = Vec::new();
+    // Zelda of Warcraft: built terrain goes to the front of the attach order, uncapped (a tile a
+    // frame at most), so the budget never strands the ground under a body behind props.
+    let mut ready_ground: Vec<Entity> = Vec::new();
     let mut pending = 0usize;
     for (entity, mut pc) in state.get_mut(world).iter_mut() {
         pending += 1;
@@ -80,9 +94,17 @@ pub(super) fn finish_colliders(
                 pc.built = Some(collider);
             }
         }
-        if pc.built.is_some() && ready.len() < READY_SCAN_CAP {
-            ready.push(entity);
+        if pc.built.is_some() {
+            if pc.ground {
+                ready_ground.push(entity);
+            } else if ready.len() < READY_SCAN_CAP {
+                ready.push(entity);
+            }
         }
+    }
+    if !ready_ground.is_empty() {
+        ready_ground.append(&mut ready);
+        ready = ready_ground;
     }
     // The queue depth, unflushed welds included: the loading screen and the settle release wait
     // on it, so no body is released onto geometry without its collider. An overcount only delays.

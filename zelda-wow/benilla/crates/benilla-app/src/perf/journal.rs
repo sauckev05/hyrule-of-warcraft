@@ -32,7 +32,7 @@ pub(crate) struct FpsJournalSetting(pub(crate) bool);
 const JOURNAL_HEADER: &str = "t,x,y,z,mean_ms,p95_ms,streamed,entities,cpu_ms,mats,meshes,images,\
                               m2,uv,tint,pmat,emat,skin,cmat,tex,cgeo,evicted,fx,fy,fz,main_ms,\
                               gpu_ms,gpu_opaque,gpu_static,gpu_transp,gpu_glow,gpu_post,gpu_ui,\
-                              gpu_other\n";
+                              gpu_other,max_ms,stream_ms,hold_ms\n";
 
 /// The `fpsJournal` change callback: a flag, int-parsed and `!= 0`.
 pub(crate) fn on_cvar(ev: On<crate::cvars::CvarChanged>, mut journal: ResMut<FpsJournalSetting>) {
@@ -59,6 +59,9 @@ impl Plugin for FpsJournalPlugin {
                 cpu_at_flush: None,
                 main_at_flush: None,
                 gpu: GpuAccum::default(),
+                stream_ms: 0.0,
+                stream_seen: 0.0,
+                hold_at_flush: 0.0,
             })
             .add_systems(Update, journal_fps);
     }
@@ -80,6 +83,13 @@ struct FpsJournal {
     main_at_flush: Option<f64>,
     /// This second's GPU spans, folded per frame from the diagnostics store.
     gpu: GpuAccum,
+    /// Zelda of Warcraft: the streamer's self-time this second (ms, summed over frames) and the
+    /// last cumulative reading, since the dev trace zeroes `StreamActivity` each frame and the
+    /// player build never does.
+    stream_ms: f32,
+    stream_seen: f32,
+    /// The ground guard's cumulative hold seconds at the previous flush, for `hold_ms`.
+    hold_at_flush: f32,
 }
 
 /// The GPU columns after `gpu_ms`, in header order.
@@ -278,6 +288,7 @@ fn journal_fps(
     entities: Query<()>,
     residency: JournalResidency,
     gpu: JournalGpu,
+    activity: Option<Res<benilla_world::terrain_stream::StreamActivity>>,
 ) {
     let now = time.elapsed_secs();
     // Read every frame: turning on opens the file and restarts every baseline; turning off
@@ -325,6 +336,18 @@ fn journal_fps(
         (true, true) => {}
     }
     journal.window.push(time.delta_secs() * 1000.0);
+    // Zelda of Warcraft: this frame's streamer cost, from a counter that may or may not be zeroed
+    // between frames (a reading below the last means it was).
+    if let Some(a) = activity.as_deref() {
+        let total = a.stream_ms + a.furnish_ms + a.mfurnish_ms + a.spawn_ms + a.collider_ms;
+        let frame = if total >= journal.stream_seen {
+            total - journal.stream_seen
+        } else {
+            total
+        };
+        journal.stream_ms += frame;
+        journal.stream_seen = total;
+    }
     if let Some(store) = gpu.store.as_deref() {
         journal.gpu.fold(store);
     }
@@ -339,6 +362,14 @@ fn journal_fps(
     v.sort_by(f32::total_cmp);
     let mean = v.iter().sum::<f32>() / v.len() as f32;
     let p95 = v[((v.len() - 1) as f32 * 0.95).round() as usize];
+    // Zelda of Warcraft: the second's worst frame, the hitch a mean and a p95 can hide.
+    let max = v[v.len() - 1];
+    let stream_per_frame = journal.stream_ms / v.len() as f32;
+    journal.stream_ms = 0.0;
+    // The ground guard's hold time this second, from its session total.
+    let hold_total = player.as_deref().map_or(0.0, |p| p.ground_hold_secs);
+    let hold_ms = ((hold_total - journal.hold_at_flush).max(0.0)) * 1000.0;
+    journal.hold_at_flush = hold_total;
     // Raw WoW coords, so the line pastes straight into a `.go xyz` probe.
     let pos = player
         .filter(|p| p.active)
@@ -384,6 +415,7 @@ fn journal_fps(
     journal.main_at_flush = main_now;
     let gpu_cells = journal.gpu.columns();
     line.push_str(&gpu_cells);
+    line.push_str(&format!(",{max:.2},{stream_per_frame:.2},{hold_ms:.0}"));
     line.push('\n');
     use std::io::Write;
     let Some(path) = journal.path.as_ref() else {
@@ -494,10 +526,17 @@ mod tests {
         assert_eq!(acc.columns(), ",1.00,1.00,0.00,0.00,0.00,0.00,0.00,0.00");
     }
 
+    /// The Zelda of Warcraft columns after the GPU cells, in order.
+    const ZELDA_TAIL: [&str; 3] = ["max_ms", "stream_ms", "hold_ms"];
+
     #[test]
     fn the_header_ends_with_the_gpu_cells_in_bucket_order() {
         let cols: Vec<&str> = JOURNAL_HEADER.trim_end().split(',').collect();
-        let gpu: Vec<&str> = cols[cols.len() - (GPU_BUCKETS + 1)..].to_vec();
+        // Zelda of Warcraft: three columns follow the GPU cells.
+        let tail = ZELDA_TAIL.len();
+        assert_eq!(cols[cols.len() - tail..], ZELDA_TAIL);
+        let gpu: Vec<&str> =
+            cols[cols.len() - tail - (GPU_BUCKETS + 1)..cols.len() - tail].to_vec();
         assert_eq!(
             gpu,
             [

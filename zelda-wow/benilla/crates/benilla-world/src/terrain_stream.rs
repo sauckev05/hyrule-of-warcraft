@@ -83,6 +83,9 @@ pub struct TerrainStreamer {
     settled: bool,
     /// The off-grid focus tile last warned about, so the warning fires once per tile.
     off_grid_reported: Option<(i32, i32)>,
+    /// Zelda of Warcraft: the look-ahead window's focus chunk last frame, part of the
+    /// unchanged-frame test.
+    ahead_focus: Option<(i32, i32)>,
 }
 
 /// The map-global WMO's placement id: a WMO-only map has no ADT uniqueIds to collide with, and
@@ -190,6 +193,11 @@ pub struct WorldLoadProgress {
     /// The focus tile these facts are about. The settle release refuses on a mismatch with the
     /// avatar's own tile, so residency for one tile never unfreezes a body on another.
     pub focus_tile: Option<(i32, i32)>,
+    /// Zelda of Warcraft: the focus tile is furnished AND its terrain collider is attached, so a
+    /// body there stands on something. `focus_resident` is the drawn half alone; between the two
+    /// a hero ran onto land that showed but had no collision yet and fell through. Live every
+    /// frame, like `focus_resident`; the game's ground guard holds the body until it is true.
+    pub focus_ground_ready: bool,
     /// Latched once the load reads fully ready, freezing the counts until a new load re-arms it;
     /// [`Self::focus_tile`] and [`Self::focus_resident`] stay live every frame regardless.
     pub complete: bool,
@@ -235,6 +243,10 @@ pub struct ViewFocus {
     /// The focus is settled, so spawning is paced; false through entry, a teleport and a world
     /// swap, while the loading cover absorbs the burst.
     pub(crate) paced: bool,
+    /// Zelda of Warcraft: where the body will be a few seconds on (wow coords), so the window
+    /// also covers the ground it is heading for. Deviation: the reference streams around the
+    /// viewer alone; a mounted hero at 2-3x run speed outran that window onto bare tiles.
+    ahead: Option<[f32; 3]>,
 }
 
 impl ViewFocus {
@@ -250,6 +262,7 @@ impl ViewFocus {
             attached: true,
             entry: None,
             paced,
+            ahead: None,
         }
     }
 
@@ -257,6 +270,17 @@ impl ViewFocus {
     /// detached eye streams wherever the camera went.
     pub fn follows_body(&self) -> bool {
         self.attached && self.body.is_some()
+    }
+
+    /// Zelda of Warcraft: also stream around `ahead`, the body's predicted position.
+    pub fn with_ahead(mut self, ahead: Option<[f32; 3]>) -> Self {
+        self.ahead = ahead;
+        self
+    }
+
+    /// The predicted position streamed around too, only while the eye follows the body.
+    fn ahead_point(&self) -> Option<[f32; 3]> {
+        self.ahead.filter(|_| self.follows_body())
     }
 
     /// A live avatar with the eye detached: the stream follows the camera, the zone the body.
@@ -461,7 +485,12 @@ fn stream_terrain(
     clutter: Option<Res<GroundClutter>>,
     clutter_cfg: Option<Res<ClutterConfig>>,
     focus: Res<ViewFocus>,
-    camera: Query<&Transform, With<WorldCamera>>,
+    // Zelda of Warcraft: with the terrain roots whose collider is still building, for
+    // `focus_ground_ready`. One tuple, under the 16-param limit.
+    views: (
+        Query<&Transform, With<WorldCamera>>,
+        Query<(), With<PendingCollider>>,
+    ),
     shared_light: Option<Res<SharedLightBuffer>>,
     cfg: Option<Res<RenderConfig>>,
     // The server's map, the catalog naming its directory, and the view distance the window uses.
@@ -482,6 +511,7 @@ fn stream_terrain(
     let (mut welds, mut static_merge, mut staticgx) = batchers;
     let (mut materials, mut meshes, wdts, _time, mut activity) = asset_stores;
     let (current_map, map_catalog, view) = location;
+    let (camera, building) = views;
     // Idle until other plugins' startup has made the light buffer and the map catalog.
     let (Some(shared_light), Some(map_catalog)) = (shared_light, map_catalog) else {
         return;
@@ -556,7 +586,16 @@ fn stream_terrain(
     let center = focus.resolve(camera.single().ok().map(|c| c.translation));
     let window = StreamWindow::at(view.farclip, center[0], center[1]);
     let (cx, cy) = window.focus_tile();
-    let same_window = state.focus == (cx, cy) && state.reach == Some((window.inner, window.outer));
+    // Zelda of Warcraft: the same window around where the body is heading; its tiles are wanted
+    // and kept too, while residency stays a fact about the body's own tile.
+    let ahead = focus
+        .ahead_point()
+        .map(|a| StreamWindow::at(view.farclip, a[0], a[1]))
+        .filter(|a| a.focus != window.focus);
+    let ahead_focus = ahead.map(|a| a.focus);
+    let same_window = state.focus == (cx, cy)
+        && state.reach == Some((window.inner, window.outer))
+        && state.ahead_focus == ahead_focus;
     // Skip an unchanged frame only in a paced, complete, presentable world, since the tail it
     // bypasses releases a load; even then the undrawn count stays fresh, so a rebake un-skips it.
     if same_window
@@ -574,6 +613,7 @@ fn stream_terrain(
         return;
     }
     state.focus = (cx, cy);
+    state.ahead_focus = ahead_focus;
     if state.reach != Some((window.inner, window.outer)) {
         state.reach = Some((window.inner, window.outer));
         info!(
@@ -588,6 +628,13 @@ fn stream_terrain(
     // Every tile the outer window touches on the 64×64 grid, less those the WDT's `MAIN` bit 0
     // says do not exist, as the reference tests (`0x69863c`).
     let mut desired = window.wanted_tiles();
+    if let Some(a) = ahead {
+        for t in a.wanted_tiles() {
+            if !desired.contains(&t) {
+                desired.push(t);
+            }
+        }
+    }
     if let Some(w) = wdt_index {
         desired.retain(|&(tx, ty)| w.has_tile(tx as u32, ty as u32));
     }
@@ -625,7 +672,7 @@ fn stream_terrain(
             .tiles
             .keys()
             .copied()
-            .filter(|&tile| !window.keeps(tile))
+            .filter(|&tile| !window.keeps(tile) && !ahead.is_some_and(|a| a.keeps(tile)))
             .collect()
     };
     let stale_empty = stale.is_empty();
@@ -726,7 +773,7 @@ fn stream_terrain(
         if let Some((verts, tris)) = collider_data {
             // Terrain takes the selection ring and clamps the pick (the reference's world trace).
             tile_ent.insert((
-                PendingCollider::new(build_collider_task(verts, tris), None, true),
+                PendingCollider::new(build_collider_task(verts, tris), None, true).ground(),
                 GroundDecalSurface,
                 PickOccluder,
             ));
@@ -803,9 +850,20 @@ fn stream_terrain(
         } else {
             true
         };
+        // Zelda of Warcraft: and standable, its terrain collider attached (a tile with no drawn
+        // chunk has no collider to wait for).
+        p.focus_ground_ready = if desired.contains(&(cx, cy)) {
+            state
+                .tiles
+                .get(&(cx, cy))
+                .is_some_and(|t| t.furnished && t.entity.is_some_and(|e| !building.contains(e)))
+        } else {
+            true
+        };
         // Nothing is resident before the WDT answers, or a WMO-only map would show the void.
         if wdt_index.is_none() && !state.wdt_ungated {
             p.focus_resident = false;
+            p.focus_ground_ready = false;
         }
         // A WMO-only map's focus residency is its one building's spawn.
         if state.global_wmo {
@@ -813,6 +871,7 @@ fn stream_terrain(
                 .by_id
                 .get(&GLOBAL_WMO_UID)
                 .is_some_and(|p| p.spawned);
+            p.focus_ground_ready &= p.focus_resident;
         }
         // The counting below latches off once fully ready (`complete`); a focus on unfurnished
         // ground is a new load and re-arms it.
