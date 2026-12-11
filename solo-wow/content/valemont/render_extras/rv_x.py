@@ -17,7 +17,7 @@ for tx,ty in EL.TILES: R.terrain(d+'/World/Maps/Azeroth/Azeroth_%d_%d.adt'%(tx,t
 R.manor(d)
 extra = os.environ.get('EXTRA')
 if extra: exec(open(extra).read())
-s=bpy.context.scene; s.render.resolution_x=1100; s.render.resolution_y=680
-V=json.load(open('/tmp/v2/views_x.json'))
+s=bpy.context.scene; s.render.resolution_x=int(os.environ.get("RESX",1100)); s.render.resolution_y=int(os.environ.get("RESY",680))
+V=json.load(open(os.environ.get("VIEWS","/tmp/v2/views_x.json")))
 for k in which:
     loc,tgt,lens=V[k]; R.cam(loc,tgt,lens); s.render.filepath='%s_%s.png'%(prefix,k); bpy.ops.render.render(write_still=True)
