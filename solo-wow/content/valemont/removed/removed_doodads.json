@@ -4809,5 +4809,56 @@
   "flags": 0,
   "tile": "34_49",
   "removed_by": "Valemont Manor build (island cleared)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Duskwood\\PassiveDoodads\\Trees\\DuskwoodSpookyTree02.MDX",
+  "uid": 1453392259,
+  "X": -9107.18,
+  "Y": -1007.22,
+  "Z": 69.95,
+  "rotation": [
+   0.0,
+   21.066253662109375,
+   0.0
+  ],
+  "scale": 0.286,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor_extras.py: grew into the manor's rooms"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Duskwood\\PassiveDoodads\\Trees\\DuskwoodTree06.MDX",
+  "uid": 1453392264,
+  "X": -9137.33,
+  "Y": -1005.39,
+  "Z": 69.95,
+  "rotation": [
+   0.0,
+   323.1687316894531,
+   0.0
+  ],
+  "scale": 0.413,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor_extras.py: grew into the manor's rooms"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Azeroth\\Duskwood\\PassiveDoodads\\Trees\\DuskwoodTreeCanopy01.MDX",
+  "uid": 1453392277,
+  "X": -9145.1,
+  "Y": -953.11,
+  "Z": 69.95,
+  "rotation": [
+   0.0,
+   122.07611846923828,
+   0.0
+  ],
+  "scale": 0.331,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor_extras.py: grew into the manor's rooms"
  }
 ]

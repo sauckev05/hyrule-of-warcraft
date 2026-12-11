@@ -148,3 +148,11 @@ Everything taken away for the manor and its entrance, so it can be put back or m
 | elwynnwoodpost01.mdx | 1 |
 
 Every one of them, with its exact position, rotation and scale, is in `removed_doodads.json`.
+
+## Trees removed from inside the manor's rooms (manor_extras.py, 2026-12-10)
+
+| Model | Uid | X | Y | Z | Scale |
+|---|---|---|---|---|---|
+| DuskwoodSpookyTree02.MDX | 0x56A10183 | -9107.2 | -1007.2 | 70.0 | 0.29 |
+| DuskwoodTree06.MDX | 0x56A10188 | -9137.3 | -1005.4 | 70.0 | 0.41 |
+| DuskwoodTreeCanopy01.MDX | 0x56A10195 | -9145.1 | -953.1 | 70.0 | 0.33 |

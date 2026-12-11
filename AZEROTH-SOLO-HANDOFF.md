@@ -906,3 +906,22 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Follow-up 9a4280f0: publish_view_focus reads `Option<Res<Time>>` (the bare-App world_focus tests have no clock);
   game behaviour identical, so the installed 26c5028e was not replaced. cargo test -p benilla-app --lib (world_focus,
   journal, loading_screen): 25 pass - needs CARGO_PROFILE_DEV_DEBUG=0 here, full debuginfo runs out of the 7 GB.
+
+## Valemont manor extras (installed 2026-12-10, commit 6b0c4d4e + this one)
+- manor_v2.py `storage_room`: the room under Neli's wing now has a plank floor (INT_FLOOR_02, material 28, 70.04,
+  flag 0x20) and a plank ceiling (77.64, facing down, 0x24) over the closed-off room polygon (stair/column notches
+  filled), an open doorway 2.8 x 4.3 in the middle of the longest outer side (local 6.06, -95.76; sill + lintel walls,
+  timber frame both faces, plank leaf standing open inside). Writes storage_room.json for manor_extras.
+- manor_extras.py (run after manor_v2 + build_passage_door on the same out dir), ADTs only:
+  - MCNK noEffectDoodad bit set on every cell >15% covered by WMO groups 0-6 (965 cells): no grass/weeds in the
+    manor (the client's own clutter mask, honoured by Benilla's ground_effects too);
+  - trees 0x56A10183 / 0x56A10188 / 0x56A10195 removed (recorded in removed/REMOVED.md + removed_doodads.json);
+  - 17 DuskwoodLamppost (scale 1.4, arm = model +Y turned toward the road): 4 pairs on the drive 8 yd off centre,
+    then alternating every 30 yd 8.5 yd off the road; 16 Duskwood trees 15-20 yd off the road (dry ground, 8 yd
+    from other doodads); 22 storage items (Karazhan barrels/crates, Stormwind crates, grain crates, kegs, sacks).
+    New uids from 0x56A1F000; extras.json lists every placement.
+- Previews: content/valemont/render_extras (dd_cache.py meshes doodads with flat colours - texture.MPQ is not in
+  the staged Data folder).
+- Installed: patch-V 98921d0e (backup patch-V.MPQ.before-extras 11372167). Server maps unchanged. The user must
+  re-run VALEMONT-COLLISION.bat (new walls/floor/ceiling + lamps). DreamPurpleFlower01 does exist in model.MPQ
+  (an earlier "missing" claim came from the vmap extractor list, which only has collidable models) - kept.
