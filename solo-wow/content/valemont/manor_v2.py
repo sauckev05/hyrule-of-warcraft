@@ -10,7 +10,8 @@
   - the main house (GHB) +8.62 and Neli's wing (GHA) +7.65 out of the ground (elevation.py's numbers): the two passages
     become galleries that climb from the hall door to the raised doors (rigid lift along the passage, so walls, windows
     and floor keep their shapes); stone footings fill in under every wall that left the ground;
-  - under Neli's wing's overhang: a stone storage room closing in the open space (a plank door on its outer side);
+  - under Neli's wing's overhang: a stone storage room closing in the open space, with a plank floor and an open
+    doorway (its plank door standing open inside); manor_extras.py furnishes it;
   - doodads, terrain holes, server heights, Neli/bed/doors via elevation.py.
 python3 manor_v2.py <in_dir> <out_dir>"""
 import sys, os, json, math, shutil, struct, numpy as np
@@ -23,6 +24,8 @@ Z0 = 70.25                                   # passage floor / door frame base
 STONE = 8; WALL = 71; TIMBER = 68           # group 0 materials: DUSKWOOD_STONEBASE, STRMWND_WALL_02, STRMWND_SUPPORTS_01
 # (STONE = 8: STRMWND_WALL_04, the light block stone of the houses' bases, so every footing matches them)
 GHA_STONE = 35; GHA_TIMBER = 30              # group 2: STRMWND_WALL_04 (its stone base), STRMWND_SUPPORTS_01
+STORE_FLOOR = 70.04; STORE_FLOOR_MAT = 28     # the storage room's plank floor, level with the wing's ground floor (INT_FLOOR_02)
+DOOR_W, DOOR_H = 2.8, 4.3                    # its doorway
 GROUND = 69.3                                # footings go down to here (terrain 69.7-70.0 around the buildings)
 BR_C = np.array([0.49573, 0.36049])          # BlackRockIronDoor01's centre (x, y): the passage doors were offset by it
 MON = np.load(os.path.join(HERE, 'data', 'monastery_door.npz')) if os.path.exists(os.path.join(HERE, 'data', 'monastery_door.npz')) else None
@@ -240,7 +243,8 @@ def footings(g, V0, dz, material, ground=GROUND, min_lift=0.25, foot=70.7, regio
 # ------------------------------------------------------------------ Neli's wing: the storage room under the overhang
 def storage_room(g2, dz):
     """stone walls round the space under the wing's upper floor (ground to its underside), set just inside the upper
-    storey's wall line, with a plank door in the middle of the longest outer side"""
+    storey's wall line, a plank floor, and an open doorway in the middle of the longest outer side (timber frame, the
+    plank door standing open inside); returns the open parts so the storage can be furnished"""
     from shapely.geometry import MultiPoint, Polygon, LineString
     from shapely.ops import unary_union
     V = g2.movt; F = g2.movi; P = V[F]; live = np.array([len(set(f)) == 3 for f in F])
@@ -274,40 +278,84 @@ def storage_room(g2, dz):
     # the underside of the upper floor: lowest down-facing face over the footprint, or the floor minus 0.6
     under = live & (nz < -0.7) & (P[:, :, 2].mean(1) > floor_up - 2.5) & (P[:, :, 2].mean(1) < floor_up + 0.1)
     top = floor_up - 0.05                                            # up to just under Neli's floor (hidden by its walls)
+    # the doorway: in the middle of the longest outer side, 2.8 wide and 4.3 high over the plank floor
+    kd = int(np.argmax([np.linalg.norm(b_ - a_) for a_, b_, _ in edges_out])) if edges_out else -1
     Vs = []; Fs = []; UVs = []; per = 0.0; outs = []
-    for a, b, cen_ in edges_out:
-        L = np.linalg.norm(b - a)
-        if L < 0.05: continue
-        base = len(Vs)
-        Vs += [(a[0], a[1], GROUND), (b[0], b[1], GROUND), (b[0], b[1], top), (a[0], a[1], top)]
-        UVs += [(per / 4, -GROUND / 4), ((per + L) / 4, -GROUND / 4), ((per + L) / 4, -top / 4), (per / 4, -top / 4)]
-        per += L; e_ = (b - a) / L; o_ = np.array([e_[1], -e_[0]])
-        if ((a + b) / 2 - cen_) @ o_ < 0: o_ = -o_
-        outs.append(o_)
+    def quad(a, b, z0, z1, o_, u0):
+        base = len(Vs); L = np.linalg.norm(b - a)
+        Vs.extend([(a[0], a[1], z0), (b[0], b[1], z0), (b[0], b[1], z1), (a[0], a[1], z1)])
+        UVs.extend([(u0 / 4, -z0 / 4), ((u0 + L) / 4, -z0 / 4), ((u0 + L) / 4, -z1 / 4), (u0 / 4, -z1 / 4)])
         f2 = np.array([(base, base + 1, base + 2), (base, base + 2, base + 3)])
         Pp = np.array(Vs)[f2]; nn = np.cross(Pp[:, 1] - Pp[:, 0], Pp[:, 2] - Pp[:, 0])[:, :2] @ o_
         if (nn < 0).any(): f2 = f2[:, ::-1]
-        Fs += [tuple(t) for t in f2]
+        Fs.extend([tuple(t) for t in f2])
+    door = None
+    for k, (a, b, cen_) in enumerate(edges_out):
+        L = np.linalg.norm(b - a)
+        if L < 0.05: outs.append(None); continue
+        e_ = (b - a) / L; o_ = np.array([e_[1], -e_[0]])
+        if ((a + b) / 2 - cen_) @ o_ < 0: o_ = -o_
+        outs.append(o_)
+        if k == kd and L > DOOR_W + 2.0:
+            mid = (a + b) / 2; l, r = mid - e_ * DOOR_W / 2, mid + e_ * DOOR_W / 2
+            quad(a, l, GROUND, top, o_, per); quad(r, b, GROUND, top, o_, per + L / 2 + DOOR_W / 2)
+            quad(l, r, GROUND, STORE_FLOOR - 0.02, o_, per + L / 2 - DOOR_W / 2)          # the sill
+            quad(l, r, STORE_FLOOR + DOOR_H, top, o_, per + L / 2 - DOOR_W / 2)           # over the door
+            door = (mid, e_, o_)
+        else:
+            quad(a, b, GROUND, top, o_, per)
+        per += L
     Vs = np.array(Vs); Fs = np.array(Fs)
     Vo, Fo, UVo = Vs.copy(), Fs.copy(), np.array(UVs)
     g2.add(Vo, Fo, GHA_STONE, UV=UVo)                                 # outside faces
     g2.add(Vo, Fo[:, ::-1], GHA_STONE, UV=UVo)                        # inside faces (it is a room)
-    # the door: on the longest edge, a plank panel 2.6 x 4.2 set 0.12 proud, with a timber frame
-    k = int(np.argmax([np.linalg.norm(b_ - a_) for a_, b_, _ in edges_out])); a, b, _ = edges_out[k]
-    L = np.linalg.norm(b - a); e = (b - a) / L; out = outs[k]
-    mid = (a + b) / 2; Vd = []; Fd = []; UVd = []
-    def panel(u0, u1, z0, z1, off, mat_list):
+    # the plank floor over the room (the bare ground otherwise), and a plank ceiling under the wing's upper floor
+    # (closes the seams between the wall tops and the overhang); notches such as the stair's are closed over
+    from shapely.ops import triangulate
+    room = unary_union([q.buffer(0.3, join_style=2) for q in parts]).buffer(2.5, join_style=2).buffer(-2.5, join_style=2)
+    room = room.intersection(upper.buffer(-0.2, join_style=2))
+    Vf = []; Ff = []; UVf = []
+    for poly in getattr(room, 'geoms', [room]):
+        if poly.geom_type != 'Polygon' or poly.area < 0.5: continue
+        for t in triangulate(poly):
+            if not poly.buffer(0.01).contains(t): continue
+            c3 = np.array(t.exterior.coords)[:3]; d1, d2 = c3[1] - c3[0], c3[2] - c3[0]
+            if d1[0] * d2[1] - d1[1] * d2[0] < 0: c3 = c3[::-1]
+            b0 = len(Vf)
+            for x_, y_ in c3: Vf.append((x_, y_, STORE_FLOOR)); UVf.append((x_ / 3.0, y_ / 3.0))
+            Ff.append((b0, b0 + 1, b0 + 2))
+    if Ff:
+        Vf = np.array(Vf); Ff = np.array(Ff); UVf = np.array(UVf)
+        g2.add(Vf, Ff, STORE_FLOOR_MAT, UV=UVf, flags=0x20, N=np.tile([0.0, 0.0, 1.0], (len(Vf), 1)))
+        Vc = Vf.copy(); Vc[:, 2] = top - 0.02
+        g2.add(Vc, Ff[:, ::-1], STORE_FLOOR_MAT, UV=UVf, flags=0x24, N=np.tile([0.0, 0.0, -1.0], (len(Vc), 1)))
+    if door is None:
+        return len(edges_out), top, float(sum(q.area for q in parts)), None, parts
+    mid, e, out = door
+    Vd = []; Fd = []; UVd = []
+    def panel(p0, p1, z0, z1, facing):
         bb = len(Vd)
-        for (uu, zz) in ((u0, z0), (u1, z0), (u1, z1), (u0, z1)):
-            p = mid + e * uu + out * off; Vd.append((p[0], p[1], zz)); UVd.append(((uu - u0) / 2.6, -(zz - z0) / 4.2))
-        Fd.extend([(bb, bb + 1, bb + 2), (bb, bb + 2, bb + 3)])
-    panel(-1.3, 1.3, GROUND + 0.75, GROUND + 0.75 + 4.2, 0.12, None)                 # the planks
-    for (u0, u1, z0_, z1_) in ((-1.6, -1.3, GROUND + 0.6, GROUND + 5.15), (1.3, 1.6, GROUND + 0.6, GROUND + 5.15), (-1.6, 1.6, GROUND + 4.95, GROUND + 5.3)):
-        panel(u0, u1, z0_, z1_, 0.18, None)                                         # frame
-    Vd = np.array(Vd); Fd = np.array(Fd)
-    Pp = Vd[Fd]; nn = np.cross(Pp[:, 1] - Pp[:, 0], Pp[:, 2] - Pp[:, 0])[:, :2] @ out; fl = nn < 0; Fd[fl] = Fd[fl][:, ::-1]
-    g2.add(Vd, Fd, GHA_TIMBER, UV=np.array(UVd))
-    return len(edges_out), top, float(sum(q.area for q in parts)), mid
+        for (pp, zz) in ((p0, z0), (p1, z0), (p1, z1), (p0, z1)):
+            Vd.append((pp[0], pp[1], zz)); UVd.append((np.linalg.norm(pp - p0) / 2.6, -(zz - z0) / 4.2))
+        f2 = np.array([(bb, bb + 1, bb + 2), (bb, bb + 2, bb + 3)])
+        Pp = np.array(Vd)[f2]; nn = np.cross(Pp[:, 1] - Pp[:, 0], Pp[:, 2] - Pp[:, 0])[:, :2] @ facing
+        if (nn < 0).any(): f2 = f2[:, ::-1]
+        Fd.extend([tuple(t) for t in f2])
+    hw = DOOR_W / 2
+    # a timber frame round the opening, outside and in (jambs and lintel 0.3 wide, 0.15 proud)
+    for side in (1, -1):
+        off = out * 0.15 * side
+        for u0, u1, z0_, z1_ in ((-hw - 0.3, -hw, STORE_FLOOR, STORE_FLOOR + DOOR_H + 0.3),
+                                 (hw, hw + 0.3, STORE_FLOOR, STORE_FLOOR + DOOR_H + 0.3),
+                                 (-hw - 0.3, hw + 0.3, STORE_FLOOR + DOOR_H, STORE_FLOOR + DOOR_H + 0.3)):
+            panel(mid + e * u0 + off, mid + e * u1 + off, z0_, z1_, out * side)
+    # the plank door, standing open: hinged at one jamb, swung in against nothing (90 degrees), both faces
+    hinge = mid - e * hw
+    leaf_end = hinge - out * (DOOR_W - 0.1)
+    panel(hinge - out * 0.05, leaf_end, STORE_FLOOR + 0.05, STORE_FLOOR + DOOR_H - 0.1, e)
+    panel(hinge - out * 0.05, leaf_end, STORE_FLOOR + 0.05, STORE_FLOOR + DOOR_H - 0.1, -e)
+    g2.add(np.array(Vd), np.array(Fd), GHA_TIMBER, UV=np.array(UVd))
+    return len(edges_out), top, float(sum(q.area for q in parts)), (mid, e, out), parts
 
 def trim_passage_ends(g, CL, frames):
     """the passages ran ~7 yd on into the house and the wing past their doors: those walls and roofs stood inside the rooms
@@ -383,7 +431,13 @@ def main(IN, OUT):
                       region=outward & (lowz > 69.75) & (lowz < 71.2) & (project(S.CL[gi], P0.mean(1)[:, :2])[1] > 7.0))
         nc = clear_passage(g, gi, S, dz)
         print('group %d: +%.2f, %d footing faces, %d faces cleared out of its passage' % (gi, dz, nf, nc))
-    sr = storage_room(g2, EL.GHA_DZ); print('group 2: storage room, %d wall sides, top %.2f, floor area %.0f yd2, door at %s' % (sr[0], sr[1], sr[2], (sr[3] + (CX, CY)).round(1)))
+    sr = storage_room(g2, EL.GHA_DZ)
+    print('group 2: storage room, %d wall sides, top %.2f, floor area %.0f yd2, doorway at %s' % (sr[0], sr[1], sr[2], None if sr[3] is None else (sr[3][0] + (CX, CY)).round(1)))
+    if sr[3] is not None:
+        mid, e, out = sr[3]
+        json.dump(dict(door=list(mid), along=list(e), out=list(out), floor=STORE_FLOOR,
+                       parts=[list(map(list, np.array(q.exterior.coords))) for q in sr[4]]),
+                  open(os.path.join(OUT, 'storage_room.json'), 'w'))
     for gi, g in ((0, g0), (1, g1), (2, g2), (3, g3)): boxes[gi] = g.save(W(OUT, gi))
     lo, hi = G.update_root(os.path.join(IN, DIRW, 'ValemontManor.wmo'), os.path.join(OUT, DIRW, 'ValemontManor.wmo'), boxes)
     EL.edit_adts(IN, OUT, S, (lo, hi)); EL.edit_maps(IN, OUT, S)
