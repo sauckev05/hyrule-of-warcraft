@@ -964,3 +964,4 @@ installed on the PC with models in `E:\.ollama` (unused).
     side; the general still ends it at once); every hostile humanoid the hero kills costs its side
     Zelda.AVKillReinforcements 1 (elites Zelda.AVEliteKillReinforcements 2).
 - Keys documented in the CI-built mangosd.conf; the PC conf doesn't list them, so the code defaults apply.
+- Installed 2026-12-11: mangosd.exe 5bdba8a9 (CI run 48876365070; backup mangosd.before-avsolo.exe a7a9eb91).
