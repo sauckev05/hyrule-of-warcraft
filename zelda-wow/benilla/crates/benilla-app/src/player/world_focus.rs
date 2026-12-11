@@ -69,7 +69,8 @@ pub(super) fn publish_view_focus(
     roster: Option<Res<crate::char_select::Roster>>,
     cinematic: Option<Res<crate::cinematic::Cinematic>>,
     mut was_flying: Local<bool>,
-    time: Res<Time>,
+    // Optional: a bare test app has no clock, and then there is no look-ahead.
+    time: Option<Res<Time>>,
     // Zelda of Warcraft: the last position and the smoothed planar velocity (Bevy axes).
     mut travel: Local<Option<(Vec3, Vec3)>>,
 ) {
@@ -101,7 +102,8 @@ pub(super) fn publish_view_focus(
                 *travel = None;
                 ViewFocus::detached(wow, paced)
             } else {
-                let ahead = look_ahead(&mut travel, p.pos, time.delta_secs(), paced);
+                let dt = time.as_deref().map_or(0.0, Time::delta_secs);
+                let ahead = look_ahead(&mut travel, p.pos, dt, paced);
                 ViewFocus::body(wow, paced).with_ahead(ahead)
             }
         }
