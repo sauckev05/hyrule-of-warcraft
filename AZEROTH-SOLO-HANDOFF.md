@@ -925,3 +925,6 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed: patch-V 98921d0e (backup patch-V.MPQ.before-extras 11372167). Server maps unchanged. The user must
   re-run VALEMONT-COLLISION.bat (new walls/floor/ceiling + lamps). DreamPurpleFlower01 does exist in model.MPQ
   (an earlier "missing" claim came from the vmap extractor list, which only has collidable models) - kept.
+- Follow-up (same day): HALL_FURNITURE in manor_extras.py removes the hall's 4 StormwindPlanter boxes and 2
+  StormwindBench01 (uids 0x56A101AC-B1, recorded in removed/). The main house's bench 0x56A101C6 stays. Installed:
+  patch-V fc34cfc8 (backup patch-V.MPQ.before-hall 98921d0e); only Azeroth_33_49.adt changed, no collision re-run.

@@ -156,3 +156,14 @@ Every one of them, with its exact position, rotation and scale, is in `removed_d
 | DuskwoodSpookyTree02.MDX | 0x56A10183 | -9107.2 | -1007.2 | 70.0 | 0.29 |
 | DuskwoodTree06.MDX | 0x56A10188 | -9137.3 | -1005.4 | 70.0 | 0.41 |
 | DuskwoodTreeCanopy01.MDX | 0x56A10195 | -9145.1 | -953.1 | 70.0 | 0.33 |
+
+## Hall planter boxes and benches removed at the user's request (manor_extras.py, 2026-12-10)
+
+| Model | Uid | X | Y | Z | Scale |
+|---|---|---|---|---|---|
+| StormwindPlanter.MDX | 0x56A101AC | -9147.7 | -1063.8 | 70.83 | 0.80 |
+| StormwindPlanter.MDX | 0x56A101AD | -9147.7 | -1016.8 | 70.83 | 0.80 |
+| StormwindPlanter.MDX | 0x56A101AE | -9100.7 | -1063.8 | 70.83 | 0.80 |
+| StormwindPlanter.MDX | 0x56A101AF | -9100.7 | -1016.8 | 70.83 | 0.80 |
+| StormWindBench01.MDX | 0x56A101B0 | -9140.9 | -1065.5 | 70.38 | 1.20 |
+| StormWindBench01.MDX | 0x56A101B1 | -9107.4 | -1065.5 | 70.38 | 1.20 |

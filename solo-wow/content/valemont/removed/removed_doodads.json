@@ -4860,5 +4860,107 @@
   "flags": 0,
   "tile": "33_49",
   "removed_by": "manor_extras.py: grew into the manor's rooms"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\PlanterBoxes\\StormwindPlanter.MDX",
+  "uid": 1453392300,
+  "X": -9147.66,
+  "Y": -1063.77,
+  "Z": 70.83,
+  "rotation": [
+   0.0,
+   180.0,
+   0.0
+  ],
+  "scale": 0.8,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor_extras.py: hall planters and benches, taken out at the user's request (2026-12-10)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\PlanterBoxes\\StormwindPlanter.MDX",
+  "uid": 1453392301,
+  "X": -9147.66,
+  "Y": -1016.77,
+  "Z": 70.83,
+  "rotation": [
+   0.0,
+   180.0,
+   0.0
+  ],
+  "scale": 0.8,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor_extras.py: hall planters and benches, taken out at the user's request (2026-12-10)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\PlanterBoxes\\StormwindPlanter.MDX",
+  "uid": 1453392302,
+  "X": -9100.66,
+  "Y": -1063.77,
+  "Z": 70.83,
+  "rotation": [
+   0.0,
+   180.0,
+   0.0
+  ],
+  "scale": 0.8,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor_extras.py: hall planters and benches, taken out at the user's request (2026-12-10)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\PlanterBoxes\\StormwindPlanter.MDX",
+  "uid": 1453392303,
+  "X": -9100.66,
+  "Y": -1016.77,
+  "Z": 70.83,
+  "rotation": [
+   0.0,
+   180.0,
+   0.0
+  ],
+  "scale": 0.8,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor_extras.py: hall planters and benches, taken out at the user's request (2026-12-10)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Benches\\StormWindBench01.MDX",
+  "uid": 1453392304,
+  "X": -9140.91,
+  "Y": -1065.51,
+  "Z": 70.38,
+  "rotation": [
+   0.0,
+   270.0,
+   0.0
+  ],
+  "scale": 1.2,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor_extras.py: hall planters and benches, taken out at the user's request (2026-12-10)"
+ },
+ {
+  "kind": "doodad (M2)",
+  "model": "World\\Generic\\Human\\Passive Doodads\\Benches\\StormWindBench01.MDX",
+  "uid": 1453392305,
+  "X": -9107.41,
+  "Y": -1065.51,
+  "Z": 70.38,
+  "rotation": [
+   0.0,
+   270.0,
+   0.0
+  ],
+  "scale": 1.2,
+  "flags": 0,
+  "tile": "33_49",
+  "removed_by": "manor_extras.py: hall planters and benches, taken out at the user's request (2026-12-10)"
  }
 ]
