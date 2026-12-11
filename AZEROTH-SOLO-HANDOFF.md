@@ -875,3 +875,12 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed: server\mangosd.exe a7a9eb91 (CI run 48612871942, commit d53e6659; backup mangosd.before-rescuelift.exe
   4df0dd85). Note: device_commit_files cannot read a >25 MB outputs file by path - send it with SendUserFile and commit
   by fileUuid.
+
+## Hearthstone 10 min cooldown (installed 2026-12-10)
+- build_mastery.py: SPELL_EDITS[8690] CategoryRecoveryTime 600000 (category 89, shared with 1073/11365, which keep
+  theirs) + ITEM_EDITS[6948] spellcooldown_1 -1, spellcategory_1 89, spellcategorycooldown_1 600000; DBC_FIELD gained
+  Category (2) / CategoryRecoveryTime (20). 006_mastery.sql gains 2 lines; patch-Z rebuilt with
+  tools/rebuild_spells_local.py from the installed one (only Spell.dbc row 8690 field 20 differs).
+- Installed: patch-Z fc0850b3 (backup patch-Z.MPQ.before-hearth 4f4ae6c9), 006 2f9443e6 (backup
+  006_mastery.sql.before-hearth 7ee09490). The client has no WDB cache folder (only WDB.old).
+- Under-world rescue tested by the user: no fall damage from the 3 yd drop.

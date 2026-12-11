@@ -176,6 +176,7 @@ UPDATE `spell_template` SET `EffectApplyAuraName1` = 4, `EffectTriggerSpell1` = 
 UPDATE `spell_template` SET `EffectApplyAuraName1` = 4, `EffectTriggerSpell1` = 0, `ProcFlags` = 0, `ProcChance` = 0 WHERE `Id` = 16489;
 UPDATE `spell_template` SET `EffectApplyAuraName1` = 4, `EffectTriggerSpell1` = 0, `ProcFlags` = 0, `ProcChance` = 0 WHERE `Id` = 16492;
 UPDATE `spell_template` SET `CastingTimeIndex` = 22 WHERE `Id` = 20804;
+UPDATE `spell_template` SET `CategoryRecoveryTime` = 600000 WHERE `Id` = 8690;
 UPDATE `spell_template` SET `SpellName` = 'Bleeding Edge' WHERE `Id` = 12286;
 UPDATE `spell_template` SET `SpellName` = 'Bleeding Edge' WHERE `Id` = 12658;
 UPDATE `spell_template` SET `SpellName` = 'Bleeding Edge' WHERE `Id` = 12659;
@@ -199,3 +200,4 @@ UPDATE `item_template` SET `name` = 'Mirror Shield', `Quality` = 4, `displayid` 
 UPDATE `item_template` SET `spellid_1` = 40033, `spelltrigger_1` = 1, `spellcharges_1` = 0, `spellppmRate_1` = 0, `spellcooldown_1` = -1, `spellcategory_1` = 0, `spellcategorycooldown_1` = -1 WHERE `entry` = 20130;
 UPDATE `item_template` SET `dmg_min1` = 65, `dmg_max1` = 120, `delay` = 2700, `spellid_2` = 40018, `spelltrigger_2` = 1, `spellcharges_2` = 0, `spellcooldown_2` = -1, `spellcategory_2` = 0, `spellcategorycooldown_2` = -1, `spellid_3` = 40020, `spelltrigger_3` = 2, `spellppmRate_3` = 0, `spellcharges_3` = 0, `spellcooldown_3` = -1, `spellcategory_3` = 0, `spellcategorycooldown_3` = -1 WHERE `entry` = 10823;
 UPDATE `item_template` SET `spellid_1` = 40036, `spelltrigger_1` = 1, `spellcharges_1` = 0, `spellppmRate_1` = 0, `spellcooldown_1` = -1, `spellcategory_1` = 0, `spellcategorycooldown_1` = -1 WHERE `entry` = 10455;
+UPDATE `item_template` SET `spellcooldown_1` = -1, `spellcategory_1` = 89, `spellcategorycooldown_1` = 600000 WHERE `entry` = 6948;

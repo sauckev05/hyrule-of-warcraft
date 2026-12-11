@@ -443,6 +443,13 @@ for _n, _sid in enumerate(BLOOD_CRAZE, start=1):
 # Triage (the Triage Bandage, First Aid's Triage quest): 3.5 sec to apply instead of 7 (SpellCastTimes 22)
 SPELL_EDITS[20804] = dict(CastingTimeIndex=22)
 
+# the Hearthstone (item 6948, spell 8690): a 10 minute cooldown instead of 60 (its category 89 cooldown); the item's
+# own cooldown fields say the same, so neither the server nor the client's item cache keeps the hour
+HEARTHSTONE, HEARTHSTONE_SPELL, HEARTHSTONE_CATEGORY, HEARTHSTONE_COOLDOWN = 6948, 8690, 89, 10 * 60 * 1000
+SPELL_EDITS[HEARTHSTONE_SPELL] = dict(CategoryRecoveryTime=HEARTHSTONE_COOLDOWN)
+ITEM_EDITS[HEARTHSTONE] = dict(spellcooldown_1=-1, spellcategory_1=HEARTHSTONE_CATEGORY,
+                               spellcategorycooldown_1=HEARTHSTONE_COOLDOWN)
+
 # helmet looks whose hair stayed visible: {ItemDisplayInfo id: (male, female HelmetGeosetVisData)}
 HELM_HIDES_HAIR = {
     4415: (248, 306),       # Helm_Plate_A_01Crusader: the Helm of the Scarlet Crusade (sets.py)
@@ -529,7 +536,7 @@ CREATURE_COLUMNS = ['Entry', 'Name', 'SubName', 'MinLevel', 'MaxLevel', 'Display
                     'SpellList', 'CharmedSpellList', 'StringId1', 'StringId2', 'EquipmentTemplateId', 'Civilian',
                     'AIName', 'ScriptName', 'DamageMultiplierOLD', 'DamageVarianceOLD']
 
-DBC_FIELD = {'Stances': 11, 'ProcFlags': 24, 'ProcCharges': 26, 'ProcChance': 25, 'RecoveryTime': 19, 'DurationIndex': 30, 'StackAmount': 39, 'RequiresSpellFocus': 15, 'Totem1': 40, 'Reagent1': 42, 'Reagent2': 43, 'ReagentCount1': 50, 'ReagentCount2': 51, 'SpellVisual': 115,
+DBC_FIELD = {'Category': 2, 'CategoryRecoveryTime': 20, 'Stances': 11, 'ProcFlags': 24, 'ProcCharges': 26, 'ProcChance': 25, 'RecoveryTime': 19, 'DurationIndex': 30, 'StackAmount': 39, 'RequiresSpellFocus': 15, 'Totem1': 40, 'Reagent1': 42, 'Reagent2': 43, 'ReagentCount1': 50, 'ReagentCount2': 51, 'SpellVisual': 115,
              'SpellIconID': 117, 'School': 1, 'Attributes': 6, 'AttributesEx': 7, 'AttributesEx3': 9, 'CastingTimeIndex': 18, 'InterruptFlags': 21, 'PowerType': 31,
              'ManaCost': 32, 'RangeIndex': 36, 'EquippedItemClass': 58, 'EquippedItemSubClassMask': 59,
              'EquippedItemInventoryTypeMask': 60, 'SpellFamilyName': 160,
