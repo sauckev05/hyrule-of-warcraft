@@ -221,3 +221,9 @@ Every one of them, with its exact position, rotation and scale, is in `removed_d
 | CandelabraTall01.MDX | 0x56A101AA | -9131.7 | -1014.5 | 70.30 | 1.50 |
 | CandelabraTall01.MDX | 0x56A101AB | -9116.7 | -1014.5 | 70.30 | 1.50 |
 | KarazahnTableSmall.MDX | 0x56A101B2 | -9138.1 | -1057.3 | 70.32 | 1.20 |
+
+## Front bridge replaced (duskwood_bridge.py, 2026-12-11)
+
+| Model | Uid | X | Y | Z |
+|---|---|---|---|---|
+| PlaguelandsBridge.wmo (Caer Darrow stone bridge) | 0x56A20001 | -9299.2 | -1040.3 | 57.10 |

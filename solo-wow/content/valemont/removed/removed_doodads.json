@@ -5795,5 +5795,20 @@
   "flags": 0,
   "tile": "",
   "removed_by": "manor_v3.py: hall rebuilt on two floors (round 3, 2026-12-11)"
+ },
+ {
+  "kind": "WMO",
+  "model": "World\\wmo\\Lorderon\\CollidableDoodads\\PlagueLandBridge\\PlaguelandsBridge.wmo",
+  "uid": 1453457409,
+  "X": -9299.16,
+  "Y": -1040.27,
+  "Z": 57.1,
+  "rotation": [
+   0.0,
+   270.0,
+   0.0
+  ],
+  "tile": "33_49",
+  "removed_by": "duskwood_bridge.py: the front bridge replaced by the Duskwood covered bridge (2026-12-11)"
  }
 ]

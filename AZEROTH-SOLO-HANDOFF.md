@@ -965,3 +965,12 @@ installed on the PC with models in `E:\.ollama` (unused).
     Zelda.AVKillReinforcements 1 (elites Zelda.AVEliteKillReinforcements 2).
 - Keys documented in the CI-built mangosd.conf; the PC conf doesn't list them, so the code defaults apply.
 - Installed 2026-12-11: mangosd.exe 5bdba8a9 (CI run 48876365070; backup mangosd.before-avsolo.exe a7a9eb91).
+
+## Front bridge: Duskwood covered bridge (installed 2026-12-11)
+- After round 3 the Caer Darrow stone bridge vanished in game: its MODF uid 0x56A20001 = round 3's first doodad uid
+  (the client keeps ONE id set for MDDF and MODF). manor_v3 furniture now starts at 0x56A21000; checked: no shared
+  ids (only the manor WMO's 0x56A10000, which is the same object in all four tiles).
+- The user asked for Duskwood's bridge to Westfall there: duskwood_bridge.py puts DuskwoodCoveredBridge.wmo
+  (64 yd, deck local z 9.72) in the stone bridge's MODF slot, uid 0x56A20002, origin (CX-175, CY, 60.26), phi 90:
+  ends CX-143 (inside the gate) / CX-207 (little island), deck 69.98 level with the road. Stone bridge recorded in removed/.
+- Installed patch-V 2d56bb82 (backup patch-V.MPQ.before-bridge eee854de). Re-run VALEMONT-COLLISION.bat.

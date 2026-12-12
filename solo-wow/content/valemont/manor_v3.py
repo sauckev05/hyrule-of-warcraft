@@ -17,7 +17,7 @@ from shapely.ops import unary_union
 import shapely
 CX, CY = E.CX, E.CY
 DIRW = EL.DIRW
-UID0 = 0x56A20000
+UID0 = 0x56A21000                              # (0x56A20001 is the bridge's MODF id: doodad and WMO ids share one set in the client)
 
 # ------------------------------------------------------------------ geometry builder
 class B:
