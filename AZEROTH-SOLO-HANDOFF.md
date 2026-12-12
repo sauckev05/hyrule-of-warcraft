@@ -997,3 +997,6 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed 2026-12-12: mangosd.exe 6f2c7291 (backup mangosd.before-step1.exe 5bdba8a9, the AV solo build),
   zelda-sql/030_rules.sql bfaa27ae. PC conf has no RaidLockoutDays / FuryMeleeOnly lines, so the code
   defaults (7, on) apply. With Zelda.DayLengthMinutes = 60, 7 in-game days are 7 real hours.
+- Installed 2026-12-12 (Fury buffs): mangosd.exe d043dcd5 (backup mangosd.before-furybuffs.exe 6f2c7291).
+  The in-game day stays 60 real minutes (user: fine for single player). Tabard of Frost / Flame are to
+  be built like a shaman totem's weapon buff (Frostbrand / Flametongue).
