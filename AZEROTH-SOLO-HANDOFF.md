@@ -986,8 +986,10 @@ installed on the PC with models in `E:\.ollama` (unused).
   comes off; Defensive Stance's auto-equip only picks one when a shield comes with it.
 - Fury melee only (Zelda.FuryMeleeOnly = 1): Player::CastItemCombatSpell skips weapon chance-on-hit
   spells and enchant procs whose school is not physical while a weapon is in the off hand, unless the
-  spell summons or grants extra attacks (ZeldaFuryBlocksProc). Crusader (Holy Strength, holy) and
-  Fiery Weapon stay quiet for Fury. Equip-aura procs (trinkets, Navi sockets) are not covered.
+  spell summons, grants extra attacks or is a buff (IsPositiveSpell) (ZeldaFuryBlocksProc): only magic
+  attacks stay quiet. Fiery Weapon stays quiet for Fury; Crusader's Holy Strength (a buff) still comes
+  (changed 2026-12-12 on the user's word: buffs work, magic attacks don't). Equip-aura procs
+  (trinkets, Navi sockets) are not covered.
 - Raid lockout (Zelda.RaidLockoutDays = 7 in-game days): the first visit to a raid copy stores
   "raidlock:<map>" (real time) in ai_playerbot_db_store; Navi's reset (ZeldaResetAllInstances) keeps
   raid binds until 7 in-game days (ZeldaGameDayIndex) have passed and says how many are left. Binds

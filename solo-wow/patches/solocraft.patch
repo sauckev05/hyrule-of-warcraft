@@ -2190,10 +2190,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..74baaf136
+index 000000000..c61e7b1f2
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7063 @@
+@@ -0,0 +1,7067 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -8142,9 +8142,10 @@ index 000000000..74baaf136
 +}
 +
 +// ---------------------------------------------------------------------------------- Fury's weapons
-+// Two weapons in hand (Fury) take only melee weapon effects: a proc of a school other than physical -
-+// holy, fire, frost, nature, shadow, arcane - stays quiet, unless it summons a helper or grants extra
-+// swings. One weapon with a shield, or a two-hander, keeps every effect.
++// Two weapons in hand (Fury) take no magic attacks from their weapons: a proc of a school other than
++// physical - holy, fire, frost, nature, shadow, arcane - that hurts or hinders the enemy stays quiet.
++// Buffs on the hero (Crusader's Holy Strength and the like), summons and extra swings still come. One
++// weapon with a shield, or a two-hander, keeps every effect.
 +bool ZeldaFuryBlocksProc(Player const* player, SpellEntry const* spellInfo)
 +{
 +    static bool const enabled = sConfig.GetBoolDefault("Zelda.FuryMeleeOnly", true);
@@ -8168,6 +8169,9 @@ index 000000000..74baaf136
 +            default:
 +                break;
 +        }
++    // a buff is not an attack
++    if (IsPositiveSpell(spellInfo, player))
++        return false;
 +    return true;
 +}
 +
@@ -9259,7 +9263,7 @@ index 000000000..74baaf136
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..54f2bdc52
+index 000000000..20179d2e6
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
 @@ -0,0 +1,356 @@
@@ -9478,7 +9482,7 @@ index 000000000..54f2bdc52
 +void ZeldaNoteRaidLockout(Player* player, uint32 mapId);
 +uint32 ZeldaRaidLockoutDaysLeft(Player* player, uint32 mapId);
 +void ZeldaClearRaidLockout(Player* player, uint32 mapId);
-+// Fury's rule: with a weapon in the off hand, magical weapon effects and enchants stay quiet
++// Fury's rule: with a weapon in the off hand, weapon effects and enchants make no magic attacks (buffs still come)
 +bool ZeldaFuryBlocksProc(Player const* player, SpellEntry const* spellInfo);
 +// Quests that ask for more items than the quest log's four (Linken's dungeon shards): is this item
 +// one of a quest's extra items, are they all in the bags, and take them on the reward
@@ -10084,7 +10088,7 @@ index 60cf414d8..ae7107eb9 100644
      AreaTrigger const* at = sObjectMgr.GetAreaTrigger(Trigger_ID);
      if (!at)
 diff --git a/src/game/Entities/Player.cpp b/src/game/Entities/Player.cpp
-index 4d8e9160a..dfa4335c6 100644
+index 4d8e9160a..708eda572 100644
 --- a/src/game/Entities/Player.cpp
 +++ b/src/game/Entities/Player.cpp
 @@ -17,6 +17,7 @@
@@ -10280,7 +10284,7 @@ index 4d8e9160a..dfa4335c6 100644
          if (roll_chance_f(chance))
              CastSpell(Target, spellInfo->Id, TRIGGERED_OLD_TRIGGERED, item);
      }
-@@ -7431,8 +7502,12 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, bool sp
+@@ -7431,8 +7502,13 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, bool sp
                  continue;
              }
  
@@ -10290,12 +10294,13 @@ index 4d8e9160a..dfa4335c6 100644
 +            if (ExtraAttacksExecuting() && IsSpellHaveEffect(spellInfo, SPELL_EFFECT_ADD_EXTRA_ATTACKS))
 +                continue;
 +
-+            // Zelda of Warcraft: Fury's enchants are melee only too (Fiery Weapon, Crusader stay quiet)
++            // Zelda of Warcraft: Fury's enchants make no magic attacks either (Fiery Weapon stays quiet,
++            // Crusader's buff still comes)
 +            if (ZeldaFuryBlocksProc(this, spellInfo))
                  continue;
  
              // some weapon enchantments have proc flags which need to be checked
-@@ -9515,6 +9590,11 @@ InventoryResult Player::CanEquipItem(uint8 slot, uint16& dest, Item* pItem, bool
+@@ -9515,6 +9591,11 @@ InventoryResult Player::CanEquipItem(uint8 slot, uint16& dest, Item* pItem, bool
  
              uint32 type = pProto->InventoryType;
  
@@ -10307,7 +10312,7 @@ index 4d8e9160a..dfa4335c6 100644
              if (eslot == EQUIPMENT_SLOT_OFFHAND)
              {
                  if (type == INVTYPE_WEAPON || type == INVTYPE_WEAPONOFFHAND)
-@@ -11003,6 +11083,9 @@ void Player::AddItemToBuyBackSlot(Item* pItem, uint32 money)
+@@ -11003,6 +11084,9 @@ void Player::AddItemToBuyBackSlot(Item* pItem, uint32 money)
  {
      MANGOS_ASSERT(pItem != nullptr);
  
@@ -10317,7 +10322,7 @@ index 4d8e9160a..dfa4335c6 100644
      uint32 slot = m_currentBuybackSlot;
      // if current back slot non-empty search oldest or free
      if (m_items[slot])
-@@ -12352,6 +12435,10 @@ bool Player::CanCompleteQuest(uint32 quest_id) const
+@@ -12352,6 +12436,10 @@ bool Player::CanCompleteQuest(uint32 quest_id) const
              return false;
      }
  
@@ -10328,7 +10333,7 @@ index 4d8e9160a..dfa4335c6 100644
      uint32 repFacId = qInfo->GetRepObjectiveFaction();
      return !(repFacId && GetReputationMgr().GetReputation(repFacId) < qInfo->GetRepObjectiveValue());
  }
-@@ -12408,6 +12495,10 @@ bool Player::CanRewardQuest(Quest const* pQuest, bool msg) const
+@@ -12408,6 +12496,10 @@ bool Player::CanRewardQuest(Quest const* pQuest, bool msg) const
      if (pQuest->GetRewOrReqMoney() < 0 && GetMoney() < uint32(-pQuest->GetRewOrReqMoney()))
          return false;
  
@@ -10339,7 +10344,7 @@ index 4d8e9160a..dfa4335c6 100644
      return true;
  }
  
-@@ -12617,6 +12708,7 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
+@@ -12617,6 +12709,7 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
          if (pQuest->ReqItemId[i])
              DestroyItemCount(pQuest->ReqItemId[i], pQuest->ReqItemCount[i], true);
      }
@@ -10347,7 +10352,7 @@ index 4d8e9160a..dfa4335c6 100644
  
      RemoveTimedQuest(quest_id);
  
-@@ -12659,6 +12751,12 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
+@@ -12659,6 +12752,12 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
  
      // Used for client inform but rewarded only in case not max level
      uint32 xp = uint32(pQuest->XPValue(this) * sWorld.getConfig(CONFIG_FLOAT_RATE_XP_QUEST));
@@ -10360,7 +10365,7 @@ index 4d8e9160a..dfa4335c6 100644
  
      if (GetLevel() < sWorld.getConfig(CONFIG_UINT32_MAX_PLAYER_LEVEL))
          GiveXP(xp, nullptr);
-@@ -12685,7 +12783,7 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
+@@ -12685,7 +12784,7 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
          q_status.uState = QUEST_CHANGED;
  
      if (announce)
@@ -10369,7 +10374,7 @@ index 4d8e9160a..dfa4335c6 100644
  
      bool handled = false;
  #ifdef ENABLE_PLAYERBOTS
-@@ -13458,6 +13556,14 @@ void Player::ItemAddedQuestCheck(uint32 entry, uint32 count)
+@@ -13458,6 +13557,14 @@ void Player::ItemAddedQuestCheck(uint32 entry, uint32 count)
          if (!qInfo || !qInfo->HasSpecialFlag(QUEST_SPECIAL_FLAG_DELIVER))
              continue;
  
@@ -10384,7 +10389,7 @@ index 4d8e9160a..dfa4335c6 100644
          for (int j = 0; j < QUEST_ITEM_OBJECTIVES_COUNT; ++j)
          {
              uint32 reqitem = qInfo->ReqItemId[j];
-@@ -13492,6 +13598,13 @@ void Player::ItemRemovedQuestCheck(uint32 entry, uint32 count)
+@@ -13492,6 +13599,13 @@ void Player::ItemRemovedQuestCheck(uint32 entry, uint32 count)
          uint32 questid = GetQuestSlotQuestId(i);
          if (!questid)
              continue;
@@ -10398,7 +10403,7 @@ index 4d8e9160a..dfa4335c6 100644
          Quest const* qInfo = sObjectMgr.GetQuestTemplate(questid);
          if (!qInfo)
              continue;
-@@ -17105,11 +17218,15 @@ bool Player::ActivateTaxiPathTo(std::vector<uint32> const& nodes, Creature* npc
+@@ -17105,11 +17219,15 @@ bool Player::ActivateTaxiPathTo(std::vector<uint32> const& nodes, Creature* npc
      // taximaster case
      if (npc)
      {
@@ -10417,7 +10422,7 @@ index 4d8e9160a..dfa4335c6 100644
          }
  
          if (IsInDisallowedMountForm())
-@@ -18082,9 +18199,12 @@ void Player::SendInitialPacketsBeforeAddToMap()
+@@ -18082,9 +18200,12 @@ void Player::SendInitialPacketsBeforeAddToMap()
  
      // SMSG_SET_AURA_SINGLE
  
@@ -10432,7 +10437,7 @@ index 4d8e9160a..dfa4335c6 100644
      GetSession()->SendPacket(data);
  
      if (!GetSession()->PlayerLoading())
-@@ -18152,6 +18272,27 @@ void Player::SendTransferAbortedByLockStatus(MapEntry const* mapEntry, AreaTrigg
+@@ -18152,6 +18273,27 @@ void Player::SendTransferAbortedByLockStatus(MapEntry const* mapEntry, AreaTrigg
  
      DEBUG_LOG("SendTransferAbortedByLockStatus: Called for %s on map %u, LockAreaStatus %u, miscRequirement %u)", GetGuidStr().c_str(), mapEntry->MapID, lockStatus, miscRequirement);
  
@@ -10460,7 +10465,7 @@ index 4d8e9160a..dfa4335c6 100644
      if (!at->status_failed_text.empty())
      {
          switch (lockStatus)
-@@ -19665,6 +19806,27 @@ void Player::LearnTalent(uint32 talentId, uint32 talentRank)
+@@ -19665,6 +19807,27 @@ void Player::LearnTalent(uint32 talentId, uint32 talentRank)
      if ((getClassMask() & talentTabInfo->ClassMask) == 0)
          return;
  
@@ -10488,7 +10493,7 @@ index 4d8e9160a..dfa4335c6 100644
      // find current max talent rank
      uint32 curtalent_maxrank = 0;
      for (int32 k = MAX_TALENT_RANK - 1; k > -1; --k)
-@@ -19976,6 +20138,14 @@ bool Player::IsImmuneToSpellEffect(SpellEntry const* spellInfo, SpellEffectIndex
+@@ -19976,6 +20139,14 @@ bool Player::IsImmuneToSpellEffect(SpellEntry const* spellInfo, SpellEffectIndex
      {
          case SPELL_AURA_MOD_TAUNT:
              return true;
@@ -10503,7 +10508,7 @@ index 4d8e9160a..dfa4335c6 100644
          default:
              break;
      }
-@@ -20032,7 +20202,7 @@ AreaLockStatus Player::GetAreaTriggerLockStatus(AreaTrigger const* at, uint32& m
+@@ -20032,7 +20203,7 @@ AreaLockStatus Player::GetAreaTriggerLockStatus(AreaTrigger const* at, uint32& m
      }
  
      // Quest Requirements
@@ -10512,7 +10517,7 @@ index 4d8e9160a..dfa4335c6 100644
      {
          miscRequirement = at->requiredQuest;
          return AREA_LOCKSTATUS_QUEST_NOT_COMPLETED;
-@@ -20221,6 +20391,10 @@ void Player::AddCooldown(SpellEntry const& spellEntry, ItemPrototype const* item
+@@ -20221,6 +20392,10 @@ void Player::AddCooldown(SpellEntry const& spellEntry, ItemPrototype const* item
      if (itemProto)
          pickCooldowns(itemProto);
  
@@ -10523,7 +10528,7 @@ index 4d8e9160a..dfa4335c6 100644
      bool haveToSendEvent = false;
      bool wasPermanent = false;
      uint32 oldItemId = 0;
-@@ -20436,10 +20610,10 @@ bool Player::CanEnterNewInstance(uint32 instanceId)
+@@ -20436,10 +20611,10 @@ bool Player::CanEnterNewInstance(uint32 instanceId)
      if (IsGameMaster())
          return true;
  
