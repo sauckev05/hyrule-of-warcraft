@@ -245,6 +245,45 @@ SPELLS += [
      dict(EffectBasePoints1=18, EffectDieSides1=8)),
 ]
 
+# Tabard of Frost and Tabard of Flame, worn like a shaman totem's weapon buff (ZeldaCommands.cpp,
+# ZeldaTabardWeaponBuffs): the tabard's equip spell is a buff on the hero (Frostbrand / Flametongue Weapon's
+# icon), and while it is worn every melee hit with a two-handed weapon, or a one-handed weapon and a shield,
+# also strikes for 100 Frost / 150 Fire damage, with a chance to freeze the enemy (stunned in ice, 5 sec) /
+# burn it (20 Fire damage every 3 sec and 20% less damage dealt, 10 sec). Fury's two weapons get nothing.
+TABARD_OF_FROST, TABARD_OF_FLAME = 23709, 23705
+FROST_TABARD_BUFF, FROST_TABARD_STRIKE, FROST_TABARD_FREEZE = 40044, 40045, 40046
+FLAME_TABARD_BUFF, FLAME_TABARD_STRIKE, FLAME_TABARD_BURN = 40047, 40048, 40049
+FROSTBRAND_WEAPON, FLAMETONGUE_WEAPON, FLAMETONGUE_ATTACK, FROSTBITE, IMMOLATE = 8033, 8024, 16368, 12494, 348
+FROSTBRAND_ATTACK_VISUAL, FROSTBRAND_ICON = 13, 681
+CANT_CANCEL = 0x80000000
+_TABARD_BUFF = dict(Effect1=6, EffectApplyAuraName1=4, EffectBasePoints1=0, EffectDieSides1=1, EffectBaseDice1=1,
+                    EffectImplicitTargetA1=1, EffectMiscValue1=0, DurationIndex=DURATION_FOREVER, Attributes=CANT_CANCEL,
+                    ManaCost=0, PowerType=0, SpellVisual=0, CastingTimeIndex=1, RangeIndex=1, SpellFamilyName=0,
+                    EquippedItemClass=-1)
+_TABARD_HIT = dict(ManaCost=0, PowerType=0, CastingTimeIndex=1, SpellFamilyName=0, SpellFamilyFlags=0,
+                   EquippedItemClass=-1, Attributes=0)
+_TABARD_ONLY = 'Only with a two-handed weapon, or a one-handed weapon and a shield.'
+SPELLS += [
+    (FROST_TABARD_BUFF, FROSTBRAND_WEAPON, 'Tabard of Frost',
+     'Your melee hits deal 100 additional Frost damage and have a chance to freeze the enemy for 5 sec. ' + _TABARD_ONLY,
+     dict(_TABARD_BUFF, tooltip='Melee hits deal 100 Frost damage and can freeze the enemy. ' + _TABARD_ONLY)),
+    (FROST_TABARD_STRIKE, FLAMETONGUE_ATTACK, 'Tabard of Frost', 'Deals $s1 Frost damage.',
+     dict(_TABARD_HIT, School=4, EffectBasePoints1=99, EffectDieSides1=1, SpellVisual=FROSTBRAND_ATTACK_VISUAL,
+          SpellIconID=FROSTBRAND_ICON)),
+    (FROST_TABARD_FREEZE, FROSTBITE, 'Frozen', 'Frozen solid for $d.',
+     dict(_TABARD_HIT, EffectApplyAuraName1=12, Mechanic=12, EffectMechanic1=0, AttributesEx=0, tooltip='Frozen solid.')),
+    (FLAME_TABARD_BUFF, FLAMETONGUE_WEAPON, 'Tabard of Flame',
+     'Your melee hits deal 150 additional Fire damage and have a chance to burn the enemy, dealing 20 Fire damage '
+     'every 3 sec and lowering its damage by 20% for 10 sec. ' + _TABARD_ONLY,
+     dict(_TABARD_BUFF, tooltip='Melee hits deal 150 Fire damage and can burn the enemy. ' + _TABARD_ONLY)),
+    (FLAME_TABARD_STRIKE, FLAMETONGUE_ATTACK, 'Tabard of Flame', 'Deals $s1 Fire damage.',
+     dict(_TABARD_HIT, EffectBasePoints1=149, EffectDieSides1=1)),
+    (FLAME_TABARD_BURN, IMMOLATE, 'Burning', '$s1 Fire damage every $t1 sec and damage dealt lowered by 20% for $d.',
+     dict(_TABARD_HIT, EffectBasePoints1=19, EffectDieSides1=1, DurationIndex=DURATION_10_SEC,
+          Effect2=6, EffectApplyAuraName2=79, EffectBasePoints2=-21, EffectDieSides2=1, EffectMiscValue2=1,
+          EffectImplicitTargetA2=6, tooltip='$s1 Fire damage every $t1 sec. Damage dealt lowered by 20%.')),
+]
+
 # stock items changed in place: {item entry: {item_template column: value}}
 ITEM_EDITS = {
     DIAMOND_FLASK: dict(spellid_1=DIAMOND_FLASK_WORN, spelltrigger_1=1, spellcharges_1=0, spellppmRate_1=0,
@@ -371,6 +410,9 @@ SPELLS += [
      dict(EffectApplyAuraName1=4, EffectBasePoints1=0, Effect2=0, EffectApplyAuraName2=0, EffectBasePoints2=0,
           EffectAmplitude2=0, DurationIndex=DURATION_FOREVER, Attributes=0x1d0, SpellVisual=0)),
 ]
+for _tabard, _buff in ((TABARD_OF_FROST, FROST_TABARD_BUFF), (TABARD_OF_FLAME, FLAME_TABARD_BUFF)):
+    ITEM_EDITS[_tabard] = dict(spellid_1=_buff, spelltrigger_1=1, spellcharges_1=0, spellppmRate_1=0,
+                               spellcooldown_1=-1, spellcategory_1=0, spellcategorycooldown_1=-1)
 ITEM_EDITS[CHAINED_ESSENCE] = dict(spellid_1=CHAINED_ESSENCE_WORN, spelltrigger_1=1, spellcharges_1=0, spellppmRate_1=0,
                                    spellcooldown_1=-1, spellcategory_1=0, spellcategorycooldown_1=-1)
 
@@ -536,7 +578,7 @@ CREATURE_COLUMNS = ['Entry', 'Name', 'SubName', 'MinLevel', 'MaxLevel', 'Display
                     'SpellList', 'CharmedSpellList', 'StringId1', 'StringId2', 'EquipmentTemplateId', 'Civilian',
                     'AIName', 'ScriptName', 'DamageMultiplierOLD', 'DamageVarianceOLD']
 
-DBC_FIELD = {'Category': 2, 'CategoryRecoveryTime': 20, 'Stances': 11, 'ProcFlags': 24, 'ProcCharges': 26, 'ProcChance': 25, 'RecoveryTime': 19, 'DurationIndex': 30, 'StackAmount': 39, 'RequiresSpellFocus': 15, 'Totem1': 40, 'Reagent1': 42, 'Reagent2': 43, 'ReagentCount1': 50, 'ReagentCount2': 51, 'SpellVisual': 115,
+DBC_FIELD = {'Mechanic': 5, 'Category': 2, 'CategoryRecoveryTime': 20, 'Stances': 11, 'ProcFlags': 24, 'ProcCharges': 26, 'ProcChance': 25, 'RecoveryTime': 19, 'DurationIndex': 30, 'StackAmount': 39, 'RequiresSpellFocus': 15, 'Totem1': 40, 'Reagent1': 42, 'Reagent2': 43, 'ReagentCount1': 50, 'ReagentCount2': 51, 'SpellVisual': 115,
              'SpellIconID': 117, 'School': 1, 'Attributes': 6, 'AttributesEx': 7, 'AttributesEx3': 9, 'CastingTimeIndex': 18, 'InterruptFlags': 21, 'PowerType': 31,
              'ManaCost': 32, 'RangeIndex': 36, 'EquippedItemClass': 58, 'EquippedItemSubClassMask': 59,
              'EquippedItemInventoryTypeMask': 60, 'SpellFamilyName': 160,
