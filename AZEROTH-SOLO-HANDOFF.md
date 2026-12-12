@@ -992,3 +992,6 @@ installed on the PC with models in `E:\.ollama` (unused).
   "raidlock:<map>" (real time) in ai_playerbot_db_store; Navi's reset (ZeldaResetAllInstances) keeps
   raid binds until 7 in-game days (ZeldaGameDayIndex) have passed and says how many are left. Binds
   older than the feature have no record and reset as before.
+- Installed 2026-12-12: mangosd.exe 6f2c7291 (backup mangosd.before-step1.exe 5bdba8a9, the AV solo build),
+  zelda-sql/030_rules.sql bfaa27ae. PC conf has no RaidLockoutDays / FuryMeleeOnly lines, so the code
+  defaults (7, on) apply. With Zelda.DayLengthMinutes = 60, 7 in-game days are 7 real hours.
