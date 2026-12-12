@@ -343,6 +343,8 @@ jobs:
           $c += 'Zelda.FuryMeleeOnly = 1'
           $c += '#   TabardEffectChance  percent of Tabard of Frost / Flame strikes that also freeze / burn the enemy'
           $c += 'Zelda.TabardEffectChance = 10'
+          $c += '#   SteelTabardChance   percent of melee hits (extra swings too) the Tabard of Endless Steel turns into an extra swing'
+          $c += 'Zelda.SteelTabardChance = 5'
           $c += 'Zelda.HeartPieceChance = 15'
           Set-Content $m.FullName $c
           # Single player: no anticheat or Warden (also required by the Benilla client)

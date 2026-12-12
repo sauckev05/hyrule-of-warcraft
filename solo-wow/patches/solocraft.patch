@@ -2190,10 +2190,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..fc60833cd
+index 000000000..45fc0ab59
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7099 @@
+@@ -0,0 +1,7116 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2368,6 +2368,7 @@ index 000000000..fc60833cd
 +        uint8 lastForm = 0xFF;
 +        uint32 stanceNoticeAt = 0;
 +        uint32 raidLockNoted = 0;                       // the raid copy whose lockout start is on record
++        uint32 steelChain = 0;                          // Tabard of Endless Steel: extra swings granted in this run
 +        int8 dualWielding = -1;                         // the main hand's damage was last set for this
 +        // the dungeon clear progress last sent to the client ("killed;total;section")
 +        std::string lastClearReport;
@@ -8142,7 +8143,7 @@ index 000000000..fc60833cd
 +}
 +
 +// ---------------------------------------------------------------------------------- tabard weapon buffs
-+// Tabard of Frost and Tabard of Flame, worn like a shaman totem's weapon buff (build_mastery.py: the
++// Tabard of Frost and Tabard of Flame (and the Tabard of Endless Steel, below), worn like a shaman totem's weapon buff (build_mastery.py: the
 +// equip spell is the buff the hero sees): every melee hit with a two-handed weapon, or a one-handed
 +// weapon and a shield, also strikes for 100 Frost / 150 Fire damage, and Zelda.TabardEffectChance
 +// percent of them freeze the enemy (5 sec) / burn it (10 sec, 20% less damage dealt). Two weapons in
@@ -8155,6 +8156,22 @@ index 000000000..fc60833cd
 +    Item* tabard = player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_TABARD);
 +    if (!tabard)
 +        return;
++    // Tabard of Endless Steel: Zelda.SteelTabardChance percent of melee hits - any weapons, extra swings
++    // too - grant an extra swing, so they can chain (at most STEEL_CHAIN_MAX in one run of extra swings)
++    if (tabard->GetEntry() == 191220)
++    {
++        static uint32 const steelChance = uint32(std::max(0, sConfig.GetIntDefault("Zelda.SteelTabardChance", 5)));
++        static uint32 const STEEL_CHAIN_MAX = 20;
++        ZeldaState& state = StateFor(player);
++        if (!player->ExtraAttacksExecuting())
++            state.steelChain = 0;
++        if (state.steelChain < STEEL_CHAIN_MAX && roll_chance_i(int32(steelChance)))
++        {
++            ++state.steelChain;
++            player->CastSpell(player, 40051, TRIGGERED_OLD_TRIGGERED, tabard);
++        }
++        return;
++    }
 +    uint32 strike = 0, effect = 0;
 +    switch (tabard->GetEntry())
 +    {
@@ -10122,7 +10139,7 @@ index 60cf414d8..ae7107eb9 100644
      AreaTrigger const* at = sObjectMgr.GetAreaTrigger(Trigger_ID);
      if (!at)
 diff --git a/src/game/Entities/Player.cpp b/src/game/Entities/Player.cpp
-index 4d8e9160a..6e2416e28 100644
+index 4d8e9160a..ac6e0629a 100644
 --- a/src/game/Entities/Player.cpp
 +++ b/src/game/Entities/Player.cpp
 @@ -17,6 +17,7 @@
@@ -10274,8 +10291,8 @@ index 4d8e9160a..6e2416e28 100644
      if (!Target || Target == this)
          return;
  
-+    // Zelda of Warcraft: the Tabard of Frost's / Flame's strike rides on the main hand's hits
-+    if (attType == BASE_ATTACK)
++    // Zelda of Warcraft: the tabards' weapon buffs (Frost's / Flame's strike, Endless Steel's extra swing)
++    if (attType != RANGED_ATTACK)
 +        ZeldaTabardWeaponBuffs(this, Target, attType);
 +
      for (const auto& spellData : proto->Spells)

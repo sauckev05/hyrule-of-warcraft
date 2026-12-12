@@ -284,6 +284,22 @@ SPELLS += [
           EffectImplicitTargetA2=6, tooltip='$s1 Fire damage every $t1 sec. Damage dealt lowered by 20%.')),
 ]
 
+# Tabard of Endless Steel (191220): the Tabard of Flame's skull in gray steel (steel_tabard.py makes the
+# two textures; display 60310 in patch-Z). Its buff (40050, Hand of Justice's icon): 5% of melee hits -
+# with any weapons, Fury's included, and extra swings too - grant an extra swing (40051, Hand of
+# Justice's), so the swings can chain (ZeldaCommands.cpp, ZeldaTabardWeaponBuffs; Zelda.SteelTabardChance)
+STEEL_TABARD, STEEL_TABARD_LOOK, FLAME_TABARD_LOOK = 191220, 60310, 37060
+STEEL_TABARD_BUFF, STEEL_TABARD_SWING, HAND_OF_JUSTICE, HAND_OF_JUSTICE_ICON = 40050, 40051, 15601, 315
+STEEL_TABARD_TEXTURES = ('TABARD_A_08STEELSKULL_CHEST_TU', 'TABARD_A_08STEELSKULL_CHEST_TL')  # + _U.blp
+SPELLS += [
+    (STEEL_TABARD_BUFF, FLAMETONGUE_WEAPON, 'Tabard of Endless Steel',
+     'Your melee hits have a 5% chance to grant an extra swing. Extra swings can trigger it again, '
+     'so the swings can chain.',
+     dict(_TABARD_BUFF, School=0, SpellIconID=HAND_OF_JUSTICE_ICON,
+          tooltip='5% of melee hits grant an extra swing, and extra swings can chain.')),
+    (STEEL_TABARD_SWING, HAND_OF_JUSTICE, 'Endless Steel', 'Grants 1 extra attack.', {}),
+]
+
 # stock items changed in place: {item entry: {item_template column: value}}
 ITEM_EDITS = {
     DIAMOND_FLASK: dict(spellid_1=DIAMOND_FLASK_WORN, spelltrigger_1=1, spellcharges_1=0, spellppmRate_1=0,
@@ -705,7 +721,24 @@ def item_sql():
                   spells_sql([(BLOCK_VALUE_30, 1, 0, 0), (BLOCK_CHANCE_5, 1, 0, 0), (DEFENSE_10, 1, 0, 0),
                               (MIRROR_LAST_STAND, 1, 0, 0), (MIRROR_REFLECTION, 1, 0, 0)]),
                   sql_str("Forged by a king from a dragon's cold and a Doom Lord's horn."), MIRROR_SHIELD))
+    # the Tabard of Endless Steel, made from the Tabard of Flame's row
+    out.append(clone('item_template', 'entry', STEEL_TABARD, TABARD_OF_FLAME, ITEM_COLUMNS))
+    out.append('UPDATE `item_template` SET `name` = %s, `displayid` = %d, `bonding` = 1, `maxcount` = 1, '
+               '`BuyPrice` = 0, `SellPrice` = 0, %s, `description` = %s WHERE `entry` = %d;\n'
+               % (sql_str('Tabard of Endless Steel'), STEEL_TABARD_LOOK, spells_sql([(STEEL_TABARD_BUFF, 1, 0, 0)]),
+                  sql_str('Steel that never stops.'), STEEL_TABARD))
     return ''.join(out)
+
+
+def add_steel_tabard_display(rows, strings):
+    """ItemDisplayInfo: the Tabard of Flame's row on the gray steel textures (STEEL_TABARD_LOOK)."""
+    rows[:] = [r for r in rows if r[0] != STEEL_TABARD_LOOK]
+    row = list(next(r for r in rows if r[0] == FLAME_TABARD_LOOK))
+    row[0] = STEEL_TABARD_LOOK
+    row[17] = add_string(strings, STEEL_TABARD_TEXTURES[0])        # TorsoUpper
+    row[18] = add_string(strings, STEEL_TABARD_TEXTURES[1])        # TorsoLower
+    rows.append(row)
+    rows.sort(key=lambda r: r[0])
 
 
 def write_sql():
@@ -761,6 +794,8 @@ def patch_display(path):
     row[0] = MIRROR_SHIELD_LOOK
     row[3] = add_string(strings, MIRROR_SHIELD_TEXTURE)
     rows.append(row)
+    # the Tabard of Endless Steel's gray look
+    add_steel_tabard_display(rows, strings)
     # the dungeon clears' Crystal Shards (shards.py)
     import shards
     shards.add_displays(rows, lambda text: add_string(strings, text))
