@@ -337,6 +337,10 @@ jobs:
           $c += 'Zelda.DungeonReleaseHealth = 0.05'
           $c += 'Zelda.ResetDungeonsOnLeave = 0'
           $c += 'Zelda.NeverResetInstances = 1'
+          $c += '#   RaidLockoutDays     in-game days a raid stays locked from the first visit; Navi will not reset it sooner (0 = off)'
+          $c += 'Zelda.RaidLockoutDays = 7'
+          $c += '#   FuryMeleeOnly       with a weapon in the off hand, magical weapon effects and enchants stay quiet'
+          $c += 'Zelda.FuryMeleeOnly = 1'
           $c += 'Zelda.HeartPieceChance = 15'
           Set-Content $m.FullName $c
           # Single player: no anticheat or Warden (also required by the Benilla client)

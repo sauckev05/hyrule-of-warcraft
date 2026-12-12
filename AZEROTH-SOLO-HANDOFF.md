@@ -974,3 +974,21 @@ installed on the PC with models in `E:\.ollama` (unused).
   (64 yd, deck local z 9.72) in the stone bridge's MODF slot, uid 0x56A20002, origin (CX-175, CY, 60.26), phi 90:
   ends CX-143 (inside the gate) / CX-207 (little island), deck 69.98 level with the road. Stone bridge recorded in removed/.
 - Installed patch-V 2d56bb82 (backup patch-V.MPQ.before-bridge eee854de). Re-run VALEMONT-COLLISION.bat.
+
+## Step 1 rules (2026-12-12, ideas checklist)
+- Zul'Gurub attunement (content/build_rules.py -> zelda-sql/030_rules.sql): area trigger 3928 has
+  condition 900034 = the warrior's four T0.5 piece quests rewarded, Alliance or Horde version
+  (8912/8920, 8937/8944, 8959/9022, 9006/9013; conditions 900020-900034).
+- Shield-bound weapons: world table zelda_shield_bound (Quel'Serrar 18348, Unfinished Sword of Mastery
+  11902, Sword of Mastery 191001, Thunderfury 19019); description gets "Requires a shield." Core
+  (ZeldaCommands.cpp): ZeldaStanceEquipBlocked refuses the main hand without a shield in the off hand
+  ("<name> requires a shield"); ZeldaPlayerUpdate sends it back to the bags (or mail) when the shield
+  comes off; Defensive Stance's auto-equip only picks one when a shield comes with it.
+- Fury melee only (Zelda.FuryMeleeOnly = 1): Player::CastItemCombatSpell skips weapon chance-on-hit
+  spells and enchant procs whose school is not physical while a weapon is in the off hand, unless the
+  spell summons or grants extra attacks (ZeldaFuryBlocksProc). Crusader (Holy Strength, holy) and
+  Fiery Weapon stay quiet for Fury. Equip-aura procs (trinkets, Navi sockets) are not covered.
+- Raid lockout (Zelda.RaidLockoutDays = 7 in-game days): the first visit to a raid copy stores
+  "raidlock:<map>" (real time) in ai_playerbot_db_store; Navi's reset (ZeldaResetAllInstances) keeps
+  raid binds until 7 in-game days (ZeldaGameDayIndex) have passed and says how many are left. Binds
+  older than the feature have no record and reset as before.
