@@ -1000,3 +1000,17 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed 2026-12-12 (Fury buffs): mangosd.exe d043dcd5 (backup mangosd.before-furybuffs.exe 6f2c7291).
   The in-game day stays 60 real minutes (user: fine for single player). Tabard of Frost / Flame are to
   be built like a shaman totem's weapon buff (Frostbrand / Flametongue).
+
+## Tabard of Frost / Flame (installed 2026-12-12)
+- build_mastery.py: spells 40044 (Tabard of Frost buff, Frostbrand Weapon icon, can't be cancelled),
+  40045 (100 Frost, Frostbrand Attack visual), 40046 Frozen (Frostbite clone as a 5 sec stun, mechanic stun),
+  40047 (Tabard of Flame buff, Flametongue icon), 40048 (150 Fire, Flametongue Attack clone), 40049 Burning
+  (Immolate clone: 20 Fire every 3 sec, -20% damage done, 10 sec). ITEM_EDITS: 23709 / 23705 equip spell.
+- Core ZeldaTabardWeaponBuffs (called from Player::CastItemCombatSpell on main-hand hits): with the tabard
+  worn and a two-hander or a shield, every hit casts the strike; Zelda.TabardEffectChance (10) % of them
+  also freeze / burn (not while the enemy already has it). Dual wield gets nothing.
+- Neither tabard has a source in the DB; Galahad gets both once through Zelda.Gifts (PC mangosd.conf).
+- Installed: mangosd bb050754 (backup mangosd.before-tabards.exe d043dcd5), 006 e15d2430 (backup
+  006_mastery.sql.before-tabards 2f9443e6), patch-Z b2429438 (backup patch-Z.MPQ.before-tabards fc0850b3,
+  rebuilt with tools/rebuild_spells_local.py: only Spell.dbc rows 40044-40049 added), mangosd.conf 6f5455c5
+  (backup mangosd.conf.before-tabards 5298371b).
