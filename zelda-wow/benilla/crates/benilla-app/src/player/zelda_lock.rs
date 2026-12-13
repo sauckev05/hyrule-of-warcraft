@@ -6,9 +6,9 @@
 //! is gone, is deselected, runs past [`LOCK_RANGE`] or stays out of sight for [`SIGHT_GRACE`].
 //!
 //! Every change of the lock fires `ZELDA_LOCK` (1 on, 0 off) to the addon, which draws the black
-//! bars and asks the server for the marker over the enemy; a right-click on the world fires
-//! `ZELDA_RIGHT_CLICK` ("world", or "unit" after a unit was clicked) so the addon can toggle it
-//! ([`ZeldaLockNotices`]).
+//! bars and asks the server for the marker over the enemy; the right mouse button fires
+//! `ZELDA_RIGHT_BUTTON` ("up", or on the press "enemy", "world" or "friend", from
+//! [`crate::target`]'s press pick) so the addon can hold the lock ([`ZeldaLockNotices`]).
 
 use bevy::prelude::*;
 
@@ -51,19 +51,21 @@ impl ZeldaLock {
     }
 }
 
-/// What the addon hears about: lock changes and right-clicks, fired as events by [`fire_notices`].
+/// What the addon hears about: lock changes and the right mouse button, fired as events by
+/// [`fire_notices`].
 #[derive(Resource, Default)]
 pub(crate) struct ZeldaLockNotices {
     /// The lock's state as the addon last heard it.
     told: bool,
     lock_changes: Vec<bool>,
-    right_clicks: Vec<&'static str>,
+    right_buttons: Vec<&'static str>,
 }
 
 impl ZeldaLockNotices {
-    /// A right-click on the world (`"world"`) or on a unit (`"unit"`).
-    pub(crate) fn right_click(&mut self, what: &'static str) {
-        self.right_clicks.push(what);
+    /// The right mouse button: pressed over an enemy (`"enemy"`), the ground (`"world"`) or a
+    /// friend (`"friend"`), or let go (`"up"`).
+    pub(crate) fn right_button(&mut self, what: &'static str) {
+        self.right_buttons.push(what);
     }
 }
 
@@ -80,16 +82,22 @@ pub(super) fn plugin(app: &mut App) {
         .add_systems(Update, fire_notices.in_set(crate::ui_script::UiFeed));
 }
 
-/// Fire the queued `ZELDA_RIGHT_CLICK` and `ZELDA_LOCK` events to the addons.
+/// Fire the queued `ZELDA_RIGHT_BUTTON` and `ZELDA_LOCK` events to the addons.
 fn fire_notices(script: Option<NonSendMut<UiScript>>, mut notices: ResMut<ZeldaLockNotices>) {
     let Some(mut script) = script else {
         return;
     };
-    for what in std::mem::take(&mut notices.right_clicks) {
-        script.fire_event("ZELDA_RIGHT_CLICK", vec![ScriptValue::Str(what.to_string())]);
+    for what in std::mem::take(&mut notices.right_buttons) {
+        script.fire_event(
+            "ZELDA_RIGHT_BUTTON",
+            vec![ScriptValue::Str(what.to_string())],
+        );
     }
     for on in std::mem::take(&mut notices.lock_changes) {
-        script.fire_event("ZELDA_LOCK", vec![ScriptValue::Number(if on { 1.0 } else { 0.0 })]);
+        script.fire_event(
+            "ZELDA_LOCK",
+            vec![ScriptValue::Number(if on { 1.0 } else { 0.0 })],
+        );
     }
 }
 
@@ -130,7 +138,16 @@ fn steer_zelda_lock(
     }
 
     let usable = player.active && !player.detached && !player.control_lost && !player.server_riding;
-    track_target(&time, &mut lock, &mut player, target_pos, target_dead, usable, &world, &mut cams);
+    track_target(
+        &time,
+        &mut lock,
+        &mut player,
+        target_pos,
+        target_dead,
+        usable,
+        &world,
+        &mut cams,
+    );
 
     if notices.told != lock.on {
         notices.told = lock.on;

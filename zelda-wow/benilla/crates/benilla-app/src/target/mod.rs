@@ -36,6 +36,7 @@ pub(crate) fn hover_probe_armed() -> bool {
 pub(crate) mod lock;
 mod price_discount;
 mod relations;
+mod zelda_hold;
 mod reticle;
 // `pub(crate)` for the hover inspector too: its faction catalog feeds `go_highlightable`.
 pub(crate) mod ring;
@@ -310,7 +311,7 @@ impl Plugin for TargetPlugin {
                 Update,
                 (
                     // The latch first, before any pick refresh clears what the press was over.
-                    (latch_press_pick, hover::update_pick_occlusion).chain(),
+                    (latch_press_pick, hover::update_pick_occlusion, zelda_hold::zelda_right_press).chain(),
                     hover::update_hover,
                     hover::update_hovered_object,
                     cursor_mode::classify_cursor,

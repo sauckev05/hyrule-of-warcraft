@@ -542,6 +542,11 @@ impl ObjectFields {
         self.values[usize::from(index)] = value;
     }
 
+    /// `OBJECT_FIELD_GUID` (index 0): the object's own guid.
+    pub fn object_guid(&self) -> Option<u64> {
+        self.get_guid(0).filter(|&g| g != 0)
+    }
+
     fn get_guid(&self, index: u16) -> Option<u64> {
         // Raw on purpose: a guid is present iff its low half is, even on a created store.
         let lo = self.get_raw(index)?;

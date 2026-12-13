@@ -1,9 +1,12 @@
 -- Zelda of Warcraft: lock-on (Z-targeting). The Zelda of Warcraft client (Benilla) holds the lock and
 -- its camera; this file answers its two events:
---   ZELDA_RIGHT_CLICK (arg1 "world" or "unit"): a right-click on the world toggles the lock, picking the
---     nearest enemy in front when nothing hostile is selected; a right-click on an enemy locks onto it.
+--   ZELDA_RIGHT_BUTTON (arg1): holding the right mouse button keeps the lock, as Ocarina's Z. Pressed
+--     over an enemy ("enemy", already selected by the client) it locks that enemy; over the ground
+--     ("world") the nearest enemy in front; over a friend or an object ("friend") nothing, so a click
+--     still talks to it. Letting go ("up") ends a lock the button started.
 --   ZELDA_LOCK (arg1 1 or 0): the lock came on or let go (also on death, 30 yards, out of sight): the
 --     black bars slide in or out, and the server puts Hunter's Mark's arrow over the enemy (.zlock).
+-- A Shift tap still toggles the lock on its own.
 
 local BAR_HEIGHT = 0.08          -- each bar, as a share of the screen's height
 local SLIDE = 0.25               -- seconds to slide in or out
@@ -53,15 +56,26 @@ bars:SetScript("OnUpdate", function()
 end)
 place()
 
+local heldLock = false           -- the lock was started by holding the right mouse button
+
 local events = CreateFrame("Frame", "ZeldaLockEvents", UIParent)
-events:RegisterEvent("ZELDA_RIGHT_CLICK")
+events:RegisterEvent("ZELDA_RIGHT_BUTTON")
 events:RegisterEvent("ZELDA_LOCK")
 events:SetScript("OnEvent", function()
-	if event == "ZELDA_RIGHT_CLICK" then
-		if arg1 == "world" then
-			ZeldaControls_ToggleLock()
-		elseif arg1 == "unit" and not ZeldaLockOn and enemyTargeted() and ZeldaLock then
-			ZeldaLock(1)
+	if event == "ZELDA_RIGHT_BUTTON" then
+		if arg1 == "up" then
+			if heldLock then
+				heldLock = false
+				if ZeldaLock then ZeldaLock(0) end
+			end
+		elseif arg1 == "enemy" or arg1 == "world" then
+			if arg1 == "world" and not enemyTargeted() then
+				TargetNearestEnemy()
+			end
+			if enemyTargeted() and ZeldaLock then
+				heldLock = true
+				ZeldaLock(1)
+			end
 		end
 	elseif event == "ZELDA_LOCK" then
 		ZeldaLockOn = (tonumber(arg1) or 0) == 1

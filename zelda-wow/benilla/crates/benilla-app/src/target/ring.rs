@@ -682,6 +682,14 @@ fn can_attack_between(
     let (Some(unit), Some(own)) = (unit_store, self_store) else {
         return false; // fields not streamed yet; the reference's null path refuses too
     };
+    // Zelda of Warcraft: the hero's own summons, creations and charms (Dragon's Call's whelps keep a
+    // hostile-looking faction) are never his enemies. Deviation: the reference's CanAttack has no
+    // owner leg.
+    if own.0.object_guid().is_some_and(|me| {
+        [unit.0.unit_summoned_by(), unit.0.unit_created_by(), unit.0.unit_charmed_by()].contains(&Some(me))
+    }) {
+        return false;
+    }
     let player_attacks = attacker == Attacker::Player;
     let (att, vic, victim_is_player) = if player_attacks {
         (own, unit, unit_is_player)

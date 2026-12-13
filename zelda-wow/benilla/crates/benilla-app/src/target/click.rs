@@ -669,9 +669,9 @@ pub(super) fn act_on_right_click(
     mut selection: ResMut<Selection>,
     mut dispatch: Dispatch,
     payload_held: Res<crate::ui_script::CursorPayloadHeld>,
-    // Zelda of Warcraft: a right-click toggles the Z-target lock (the addon decides, on
-    // `ZELDA_RIGHT_CLICK`); deviation from the reference, whose world click walks there.
-    zelda: Option<ResMut<crate::player::ZeldaLockNotices>>,
+    // Zelda of Warcraft: the right button holds the Z-target lock ([`super::zelda_hold`]), so a
+    // right-click on the ground walks nowhere; deviation from the reference, whose world click walks.
+    zelda: Option<Res<crate::player::ZeldaLockNotices>>,
 ) {
     if clicks.read().last().is_none() {
         return;
@@ -679,8 +679,7 @@ pub(super) fn act_on_right_click(
     // The router's other legs (`0x481f60`): the world hit walks there (`0x5e0378`), and nothing
     // walks along the ray when the cursor is empty (`0x492d50`).
     if press.hovered.any().is_none() && !press.hovered.refused && press.object.target.is_none() {
-        if let Some(mut zelda) = zelda {
-            zelda.right_click("world");
+        if zelda.is_some() {
             return;
         }
         match (press.occlusion.point, press.occlusion.ray) {
@@ -695,9 +694,6 @@ pub(super) fn act_on_right_click(
         return;
     }
     interact(&mut dispatch, &press, Select::First(&mut selection));
-    if let Some(mut zelda) = zelda {
-        zelda.right_click("unit");
-    }
 }
 
 /// Where [`interact`] selects its unit, if it does: the world click's entry (`0x492820`) selects
