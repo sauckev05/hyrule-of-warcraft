@@ -1068,3 +1068,8 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed: mangosd 5337a7f8 (backup mangosd.before-untouchable.exe f19fb02b), 006 103bc2c7 (backup
   006_mastery.sql.before-untouchable 03bb008d), patch-Z c60bb54b (backup patch-Z.MPQ.before-untouchable fdc45d6f;
   only Spell row 40053 added).
+- Hurt cry (installed 2026-12-12, commit f7214944): 40053 now shows SpellVisual 7897 (build_mastery
+  STATE_ONLY_VISUALS: visual 6339's row with only state kit 3450 = alpha 0.5, no sound; Stealth's kit 312 had
+  sound 3325 in SpellVisualKit field 13). A big hit plays the hero's HumanMalePlayerWoundCrit (SoundEntries
+  20069, build_hero.py) with PlayDistanceSound. Installed: mangosd 883c5eed (backup mangosd.before-hurtcry.exe
+  5337a7f8), 006 dbdced9b (backup .before-hurtcry 103bc2c7), patch-Z ec5602f0 (backup .before-hurtcry c60bb54b).
