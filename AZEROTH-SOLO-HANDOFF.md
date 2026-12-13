@@ -1144,3 +1144,6 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Benilla zelda_roll.rs: jump_release = (earliest, launched); the slash lets go once past the earliest time AND the
   ground is within max(0.6, -vel_y * 0.2) yd below (ray_body), or on landing, or 5 s after the push.
 - Installed: mangosd 930e7bb3 (backup .before-airjump 337ab45e), benilla 5ea18655 (backup .before-airjump bc2e1300).
+- Cape (installed 2026-12-13, commit ba7f2c69): the jump attack sets ZeldaSwingRequests.4.diving (ZeldaPlungeLook,
+  the cape-masked Run clip) at its push and clears it on touchdown (ZeldaRollState::jump_flying; not while a plunge
+  dives). Installed: benilla 0ca8fe10 (backup .before-cape 5ea18655). User: the jump attack is complete.
