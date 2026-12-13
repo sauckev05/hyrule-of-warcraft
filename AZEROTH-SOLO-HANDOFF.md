@@ -1073,3 +1073,23 @@ installed on the PC with models in `E:\.ollama` (unused).
   sound 3325 in SpellVisualKit field 13). A big hit plays the hero's HumanMalePlayerWoundCrit (SoundEntries
   20069, build_hero.py) with PlayDistanceSound. Installed: mangosd 883c5eed (backup mangosd.before-hurtcry.exe
   5337a7f8), 006 dbdced9b (backup .before-hurtcry 103bc2c7), patch-Z ec5602f0 (backup .before-hurtcry c60bb54b).
+
+## Locked-on moves on key 5, step 3 of the combat build order (installed 2026-12-12, commit d5130d65)
+- Lua (ZeldaControls_Roll): while ZeldaLockOn, key 5 picks by the held keys: back ".zflip 5" (backflip, kind 4),
+  left/right ".zroll l|r 5 j" (side jump, kinds 5/6), forward or standing ".zjump" (jump attack, kind 7).
+  ZeldaControls_Command maps the full command through ROLL_KINDS for ZeldaRollAnim. Unlocked key 5 is unchanged.
+- Server: HandleZeldaRollCommand's 'j' variant = ZeldaDodge(±pi/2, 9.6, 4.5, 470), a higher 4.5 yd hop.
+  HandleZeldaJumpAttackCommand (.zjump): in the saddle spurs (ZeldaSpur); else needs a live enemy selection,
+  shares the dodge cooldown, leaps min(8, dist - (bounding radius + 1.5)) yd with KnockBackWithAngle(angle,
+  D/flight, JUMP_ATTACK_LIFT 5.0) (flight 0.52 s); ZeldaState::jumpAttackAt/jumpAttackTarget; ZeldaPlayerUpdate ->
+  ZeldaJumpAttackLand: within CanReachWithMeleeAttack(target, 1.5) casts 40054 Jump Attack (2816 clone, like
+  Leaping Strike 40008) with damage = CalculateDamage(BASE_ATTACK) x 2. No invulnerability on the leap.
+- Benilla: zelda_roll.rs kinds 5/6 = no tumble (the body's own jump/fall clips play), ROLL_SECS 0.47; kind 7 =
+  guard kind 5: Special2H (58) driven to JUMP_ATTACK_POSE 0.42 (sword overhead, in the air) in 0.3 s, held,
+  released 0.2 s before landing (or on landing) so the downward slash meets the ground. hold_pose/guard_clip in
+  zelda_swing.rs, driver.rs draw-speed for kinds 3..=5. Render: tools/jump_attack_render (pose.py, arc.py; dump
+  from benilla-formats neli_check of patch-Z's HumanMale.m2; HandRight = attachment id 1, bone 104).
+- patch-Z: only Spell row 40054 added (string-aware compare).
+- Installed: mangosd 5d1e0879 (backup mangosd.before-jump.exe 883c5eed), benilla 313dfbfb (backup
+  benilla.before-jump.exe 7a7e3bb5), 006 8efed4ff (backup .before-jump dbdced9b), ZeldaControls.lua 7903e40b
+  (backup .before-jump.bak bfb8e30b), patch-Z 08eeb590 (backup .before-jump ec5602f0). Untested live.
