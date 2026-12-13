@@ -1,28 +1,47 @@
 //! Zelda of Warcraft: Z-targeting, as in Ocarina of Time. While the lock is on, the hero turns to
-//! face the selected unit and the camera swings in behind him to frame it; A and D strafe instead
-//! of turning ([`super::input::move_axes`] reads [`Player::zelda_locked`]), so walking sideways
-//! circles the target. The lock is driven by the `ZeldaLock(mode)` script global, which the
-//! ZeldaControls addon binds to a key, and lets go when the target is gone, dead-far, or deselected.
+//! face the selected unit and the camera swings in behind him, a little above, to frame it; A and D
+//! strafe instead of turning ([`super::input::move_axes`] reads [`Player::zelda_locked`]), so
+//! walking sideways circles the target. The lock is driven by the `ZeldaLock(mode)` script global,
+//! which the ZeldaControls addon binds (Shift tap, right-click), and lets go when the target dies,
+//! is gone, is deselected, runs past [`LOCK_RANGE`] or stays out of sight for [`SIGHT_GRACE`].
+//!
+//! Every change of the lock fires `ZELDA_LOCK` (1 on, 0 off) to the addon, which draws the black
+//! bars and asks the server for the marker over the enemy; a right-click on the world fires
+//! `ZELDA_RIGHT_CLICK` ("world", or "unit" after a unit was clicked) so the addon can toggle it
+//! ([`ZeldaLockNotices`]).
 
 use bevy::prelude::*;
+
+use benilla_ui::script::{ScriptValue, UiScript};
 
 use super::camera::FlyCam;
 use super::follow::{bearing_to, steer, wrap_pi};
 use super::state::Player;
+use crate::net::ObjectStore;
 use crate::target::Selection;
 
 /// Past this many yards the lock lets go, like Ocarina's lock breaking when the enemy runs off.
-const LOCK_RANGE: f32 = 45.0;
+const LOCK_RANGE: f32 = 30.0;
+/// How long the enemy may stay behind a wall before the lock lets go, seconds.
+const SIGHT_GRACE: f32 = 1.0;
+/// The sight line runs between the two at about chest height, yards above the feet.
+const SIGHT_HEIGHT: f32 = 1.5;
 /// How fast the hero turns onto the target, radians per second (much faster than a keyboard turn).
 const FACE_RATE: f32 = 4.0 * std::f32::consts::PI;
 /// How quickly the camera settles behind the hero, as a fraction of the gap closed per second.
 const CAMERA_CATCH_UP: f32 = 8.0;
+/// Ocarina's Z-target view looks down on the two a little (negative pitch looks down).
+const LOCK_PITCH: f32 = -0.28;
+/// How much of the target's height above or below the hero the camera tilts with.
+const LOCK_PITCH_FOLLOW: f32 = 0.5;
 
 /// The Z-targeting state; [`ZeldaLock::request`] queues a change from the script.
 #[derive(Resource, Default)]
 pub(crate) struct ZeldaLock {
     on: bool,
     pending: Option<i32>,
+    /// Seconds the target has been out of sight in a row.
+    unseen: f32,
 }
 
 impl ZeldaLock {
@@ -32,28 +51,68 @@ impl ZeldaLock {
     }
 }
 
+/// What the addon hears about: lock changes and right-clicks, fired as events by [`fire_notices`].
+#[derive(Resource, Default)]
+pub(crate) struct ZeldaLockNotices {
+    /// The lock's state as the addon last heard it.
+    told: bool,
+    lock_changes: Vec<bool>,
+    right_clicks: Vec<&'static str>,
+}
+
+impl ZeldaLockNotices {
+    /// A right-click on the world (`"world"`) or on a unit (`"unit"`).
+    pub(crate) fn right_click(&mut self, what: &'static str) {
+        self.right_clicks.push(what);
+    }
+}
+
 pub(super) fn plugin(app: &mut App) {
-    app.init_resource::<ZeldaLock>().add_systems(
-        Update,
-        steer_zelda_lock
-            .in_set(benilla_world::schedule::WorldStage::Input)
-            .before(super::control)
-            .in_set(crate::char_select::InWorldGated),
-    );
+    app.init_resource::<ZeldaLock>()
+        .init_resource::<ZeldaLockNotices>()
+        .add_systems(
+            Update,
+            steer_zelda_lock
+                .in_set(benilla_world::schedule::WorldStage::Input)
+                .before(super::control)
+                .in_set(crate::char_select::InWorldGated),
+        )
+        .add_systems(Update, fire_notices.in_set(crate::ui_script::UiFeed));
+}
+
+/// Fire the queued `ZELDA_RIGHT_CLICK` and `ZELDA_LOCK` events to the addons.
+fn fire_notices(script: Option<NonSendMut<UiScript>>, mut notices: ResMut<ZeldaLockNotices>) {
+    let Some(mut script) = script else {
+        return;
+    };
+    for what in std::mem::take(&mut notices.right_clicks) {
+        script.fire_event("ZELDA_RIGHT_CLICK", vec![ScriptValue::Str(what.to_string())]);
+    }
+    for on in std::mem::take(&mut notices.lock_changes) {
+        script.fire_event("ZELDA_LOCK", vec![ScriptValue::Number(if on { 1.0 } else { 0.0 })]);
+    }
 }
 
 fn steer_zelda_lock(
     time: Res<Time>,
     mut lock: ResMut<ZeldaLock>,
+    mut notices: ResMut<ZeldaLockNotices>,
     mut player: ResMut<Player>,
     selection: Res<Selection>,
     transforms: Query<&Transform, Without<FlyCam>>,
+    stores: Query<&ObjectStore>,
+    world: benilla_world::collision::WorldCollision,
     mut cams: Query<&mut FlyCam>,
 ) {
     let target_pos = selection
         .target
         .and_then(|e| transforms.get(e).ok())
         .map(|t| t.translation);
+    let target_dead = selection
+        .target
+        .and_then(|e| stores.get(e).ok())
+        .and_then(|s| s.0.unit_health())
+        == Some(0);
 
     if let Some(mode) = lock.pending.take() {
         let want = match mode {
@@ -66,15 +125,37 @@ fn steer_zelda_lock(
         } else if want != lock.on {
             info!("zelda: Z-target {}", if want { "on" } else { "off" });
         }
-        lock.on = want && target_pos.is_some();
+        lock.on = want && target_pos.is_some() && !target_dead;
+        lock.unseen = 0.0;
     }
 
     let usable = player.active && !player.detached && !player.control_lost && !player.server_riding;
-    let Some(target) = target_pos.filter(|_| lock.on && usable) else {
+    track_target(&time, &mut lock, &mut player, target_pos, target_dead, usable, &world, &mut cams);
+
+    if notices.told != lock.on {
+        notices.told = lock.on;
+        notices.lock_changes.push(lock.on);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn track_target(
+    time: &Time,
+    lock: &mut ZeldaLock,
+    player: &mut Player,
+    target_pos: Option<Vec3>,
+    target_dead: bool,
+    usable: bool,
+    world: &benilla_world::collision::WorldCollision,
+    cams: &mut Query<&mut FlyCam>,
+) {
+    let Some(target) = target_pos.filter(|_| lock.on && usable && !target_dead) else {
         if lock.on && target_pos.is_none() {
             info!("zelda: Z-target released — the target is gone");
+        } else if lock.on && target_dead {
+            info!("zelda: Z-target released — the target died");
         }
-        lock.on = lock.on && usable && target_pos.is_some();
+        lock.on = lock.on && usable && target_pos.is_some() && !target_dead;
         player.zelda_locked = false;
         return;
     };
@@ -88,19 +169,54 @@ fn steer_zelda_lock(
         player.zelda_locked = false;
         return;
     }
+
+    let dt = time.delta_secs();
+    if in_sight(world, player.pos, target) {
+        lock.unseen = 0.0;
+    } else {
+        lock.unseen += dt;
+        if lock.unseen > SIGHT_GRACE {
+            info!("zelda: Z-target released — out of sight");
+            lock.on = false;
+            lock.unseen = 0.0;
+            player.zelda_locked = false;
+            return;
+        }
+    }
+
     player.zelda_locked = true;
     if distance < 0.3 {
         return; // standing on top of it: no meaningful bearing
     }
 
-    let dt = time.delta_secs();
     let bearing = bearing_to(flat);
-    player.face_yaw = wrap_pi(steer(player.face_yaw, bearing, FACE_RATE, dt));
+    player.face_yaw = wrap_pi(steer_yaw(player.face_yaw, bearing, dt));
 
-    // Swing the camera in behind the hero, framing the target past his shoulder.
+    // Swing the camera in behind the hero, framing the target past his shoulder, a little above
+    // the two of them and tilting with the target's height (a boss on a ledge, a dragon in the air).
     let catch_up = (CAMERA_CATCH_UP * dt).min(1.0);
-    for mut cam in &mut cams {
+    let rise = (delta.y).atan2(distance.max(1.0));
+    let want_pitch = (LOCK_PITCH + LOCK_PITCH_FOLLOW * rise).clamp(-0.9, 0.6);
+    for mut cam in cams.iter_mut() {
         let gap = wrap_pi(player.face_yaw - cam.yaw);
         cam.yaw = wrap_pi(cam.yaw + gap * catch_up);
+        cam.pitch += (want_pitch - cam.pitch) * catch_up;
     }
+}
+
+fn steer_yaw(face: f32, bearing: f32, dt: f32) -> f32 {
+    steer(face, bearing, FACE_RATE, dt)
+}
+
+/// A clear sight line between the two, chest to chest, both ways round (the world's rays are
+/// one-sided, so a wall seen from its back still blocks).
+fn in_sight(world: &benilla_world::collision::WorldCollision, from: Vec3, to: Vec3) -> bool {
+    let a = from + Vec3::Y * SIGHT_HEIGHT;
+    let b = to + Vec3::Y * SIGHT_HEIGHT;
+    let line = b - a;
+    let length = line.length();
+    let Ok(dir) = Dir3::new(line) else {
+        return true;
+    };
+    world.ray_body(a, dir, length).is_none() && world.ray_body(b, -dir, length).is_none()
 }

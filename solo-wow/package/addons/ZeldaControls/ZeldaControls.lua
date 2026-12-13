@@ -377,15 +377,8 @@ function ZeldaControls_ShiftMove(cmd)
 	ZeldaControls_Command(cmd)
 end
 
--- Tap Shift to lock on, tap again to let go. A dead or missing target picks the nearest enemy.
-function ZeldaControls_ToggleLock()
-	if not UnitExists("target") or UnitIsDead("target") or not UnitCanAttack("player", "target") then
-		TargetNearestEnemy()
-		if ZeldaLock then ZeldaLock(1) end
-	elseif ZeldaLock then
-		ZeldaLock(2) -- toggle
-	end
-end
+-- Tap Shift (or right-click the world) to lock on, again to let go: ZeldaControls_ToggleLock in
+-- lockon.lua, which picks the nearest enemy in front when nothing hostile is selected.
 
 -- Hold to lock on, as in Ocarina of Time. The camera lock exists in the Zelda of Warcraft client
 -- (Benilla); in the stock client this simply targets the nearest enemy.
@@ -397,7 +390,10 @@ function ZeldaControls_Target(state)
 	if not UnitExists("target") or UnitIsDead("target") or not UnitCanAttack("player", "target") then
 		TargetNearestEnemy()
 	end
-	if ZeldaLock then ZeldaLock(1) end
+	-- enemies only: never a friend or a critter
+	if ZeldaLock and UnitExists("target") and not UnitIsDead("target") and UnitCanAttack("player", "target") then
+		ZeldaLock(1)
+	end
 end
 
 -- default keys, applied once per account (version 5: sword 1, bow 2, shield 3, boomerang 4, roll 5,
@@ -432,7 +428,7 @@ local DEFAULT_KEYS = {
 -- keys older versions used; freed if they still hold a Zelda move
 local OLD_KEYS = { "F", "G", "R", "V", "H", "Z", "SHIFT-W", "SHIFT-A", "SHIFT-D" }
 local KEYS_VERSION = 9
-local HELP = "|cff33ff99Zelda Controls|r: tap Shift to lock on / let go, 1 sword (hold = spin attack; shield slam in Defensive Stance; leaping strike in Berserker Stance; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold; parry without a shield), 4 boomerang, 5 roll, 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
+local HELP = "|cff33ff99Zelda Controls|r: right-click (or tap Shift) to lock on / let go, 1 sword (hold = spin attack; shield slam in Defensive Stance; leaping strike in Berserker Stance; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold; parry without a shield), 4 boomerang, 5 roll, 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
 
 local frame = CreateFrame("Frame", "ZeldaControlsFrame", UIParent)
 frame:RegisterEvent("VARIABLES_LOADED")

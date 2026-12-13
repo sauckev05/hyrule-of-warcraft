@@ -2093,10 +2093,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..cdb86bbbf 100644
+index ffa25ba3d..266d4a93e 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,22 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,23 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2116,14 +2116,15 @@ index ffa25ba3d..cdb86bbbf 100644
 +        { "zhook",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaHookCommand,           "", nullptr },
 +        { "zbow",           SEC_PLAYER,         false, &ChatHandler::HandleZeldaBowCommand,            "", nullptr },
 +        { "zboomerang",     SEC_PLAYER,         false, &ChatHandler::HandleZeldaBoomerangCommand,      "", nullptr },
++        { "zlock",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaLockCommand,           "", nullptr },
          { "guid",           SEC_GAMEMASTER,     false, &ChatHandler::HandleGUIDCommand,                "", nullptr },
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..b752fb66b 100644
+index 00fde0a85..232e69dcd 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,23 @@ class ChatHandler
+@@ -679,6 +679,24 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2144,6 +2145,7 @@ index 00fde0a85..b752fb66b 100644
 +        bool HandleZeldaHookCommand(char* args);
 +        bool HandleZeldaBowCommand(char* args);
 +        bool HandleZeldaBoomerangCommand(char* args);
++        bool HandleZeldaLockCommand(char* args);
          bool HandleTaxiCheatCommand(char* args);
          bool HandleWhispersCommand(char* args);
          bool HandleWhisperRestrictionCommand(char* args);
@@ -2190,10 +2192,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..45fc0ab59
+index 000000000..be63fe04e
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7116 @@
+@@ -0,0 +1,7143 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2369,6 +2371,7 @@ index 000000000..45fc0ab59
 +        uint32 stanceNoticeAt = 0;
 +        uint32 raidLockNoted = 0;                       // the raid copy whose lockout start is on record
 +        uint32 steelChain = 0;                          // Tabard of Endless Steel: extra swings granted in this run
++        ObjectGuid lockMarked;                          // the enemy wearing lock-on's marker (.zlock)
 +        int8 dualWielding = -1;                         // the main hand's damage was last set for this
 +        // the dungeon clear progress last sent to the client ("killed;total;section")
 +        std::string lastClearReport;
@@ -7866,6 +7869,32 @@ index 000000000..45fc0ab59
 +// Linken's Boomerang, the hero's boomerang: thrown at the enemy, it hits as hard as the weapon in
 +// hand, breaks off any spell being cast, and either stuns (Knockdown) or disarms the enemy, 50/50,
 +// then flies back. 3 s per throw that strikes; close in or at range, out to 30 yards.
++// Lock-on's marker: `.zlock 1` when the Zelda of Warcraft client locks on (Hunter's Mark's arrow over the
++// selected enemy, a dummy aura the enemy casts on itself: no threat, no pull), `.zlock 0` when it lets go
++static uint32 const ZELDA_LOCK_MARK = 40052;           // build_mastery.py LOCK_MARK
++
++bool ChatHandler::HandleZeldaLockCommand(char* args)
++{
++    Player* player = m_session->GetPlayer();
++    ZeldaState& state = StateFor(player);
++    uint32 on = 0;
++    ExtractUInt32(&args, on);
++    if (state.lockMarked)
++    {
++        if (Unit* old = player->GetMap()->GetUnit(state.lockMarked))
++            old->RemoveAurasDueToSpell(ZELDA_LOCK_MARK);
++        state.lockMarked = ObjectGuid();
++    }
++    if (!on)
++        return true;
++    Unit* target = player->GetMap()->GetUnit(player->GetSelectionGuid());
++    if (!target || target == player || !target->IsAlive() || !player->IsEnemy(target))
++        return true;
++    target->CastSpell(target, ZELDA_LOCK_MARK, TRIGGERED_OLD_TRIGGERED);
++    state.lockMarked = target->GetObjectGuid();
++    return true;
++}
++
 +bool ChatHandler::HandleZeldaBoomerangCommand(char* /*args*/)
 +{
 +    Player* player = m_session->GetPlayer();

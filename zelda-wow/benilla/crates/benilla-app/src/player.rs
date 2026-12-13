@@ -103,7 +103,7 @@ pub(crate) use swim::{may_swim, swim_enter_depth};
 /// The camera's followed unit when not our body; [`crate::camera_shake`] takes its body frame and
 /// two suspend gates from it, as the reference does from `[cam+0x88]`.
 pub(crate) use view_subject::ViewSubject;
-pub(crate) use zelda_lock::ZeldaLock;
+pub(crate) use zelda_lock::{ZeldaLock, ZeldaLockNotices};
 pub(crate) use zelda_roll::ZeldaRollRequest;
 
 /// `UNIT_FLAG_STUNNED`, the `UNIT_FIELD_FLAGS` bit that stops turning. The reference reads it off
