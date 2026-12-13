@@ -1133,5 +1133,5 @@ installed on the PC with models in `E:\.ollama` (unused).
 - TargetNearestEnemy is a queued ScriptCall that Benilla applies after the Lua returns, so the lock/arrow that
   follow it run AFTER_DELAY (0.05 s) later from OnUpdate ("after" = "lock" or "mark"); rightDown is tracked
   from the events (no IsMouseButtonDown in this client). HELP text updated.
-- Installed: lockon.lua 8fb667be (backup .before-tap.bak 7c8cad80), ZeldaControls.lua b1f74989 (backup
+- Installed: lockon.lua b1f74989 (backup .before-tap.bak 7c8cad80), ZeldaControls.lua 8fb667be (backup
   .before-tap.bak 7903e40b).
