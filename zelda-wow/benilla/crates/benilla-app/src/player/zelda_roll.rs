@@ -107,6 +107,9 @@ pub(super) struct ZeldaRollState {
     /// The jump attack's held sword-overhead pose lets go no sooner than this (elapsed secs), and the
     /// push that launched it (elapsed secs): `(earliest, launched)`.
     jump_release: Option<(f32, f32)>,
+    /// The jump attack is in the air since its push (elapsed secs): the cape flaps as in the plunge's dive
+    /// until the hero touches down.
+    jump_flying: Option<f32>,
 }
 
 fn trace(msg: impl FnOnce() -> String) {
@@ -346,6 +349,9 @@ fn tumble(
                         guard.start = true;
                         guard.draw_secs = JUMP_ATTACK_DRAW_SECS;
                         state.jump_release = Some((since + lasts - JUMP_ATTACK_RELEASE_EARLY, since));
+                        // the cape flaps through the leap, as in the plunge's dive (ZeldaPlungeLook)
+                        swings.4.diving = true;
+                        state.jump_flying = Some(since);
                     }
                 }
                 if let (true, Some((_, step)), Some(swings)) =
@@ -389,6 +395,18 @@ fn tumble(
                 }
             }
             trace(|| "jump attack slash".to_string());
+        }
+    }
+    // the jump attack touched down: the cape settles (a plunge after it keeps its own dive)
+    if let Some(launched) = state.jump_flying {
+        let landed = player.airborne_since.is_none() && now - launched > 0.15;
+        if landed || now - launched > JUMP_ATTACK_GIVE_UP_SECS {
+            state.jump_flying = None;
+            if let Some(sw) = swings.as_deref_mut() {
+                if !state.plunging {
+                    sw.4.diving = false;
+                }
+            }
         }
     }
     if let Some((_, start, lasts, _)) = state.rolling {
