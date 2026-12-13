@@ -1093,3 +1093,16 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed: mangosd 5d1e0879 (backup mangosd.before-jump.exe 883c5eed), benilla 313dfbfb (backup
   benilla.before-jump.exe 7a7e3bb5), 006 8efed4ff (backup .before-jump dbdced9b), ZeldaControls.lua 7903e40b
   (backup .before-jump.bak bfb8e30b), patch-Z 08eeb590 (backup .before-jump ec5602f0). Untested live.
+- Fixes after the first test (installed 2026-12-12, commit 792c2e49):
+  - The lock ended after the jump attack: its SetFacingTo/SetFacingToObject is a server spline for a player, which
+    Benilla takes as server_riding (not "usable"), and zelda_lock.rs dropped the lock on !usable. Now the jump
+    attack only SetOrientation()s, and zelda_lock.rs keeps the lock while !usable (only pauses steering); it still
+    ends on death, gone, 30 yd or 1 s out of sight. (The boomerang's SetFacingToObject no longer breaks it either.)
+  - The side jumps spun because the lock had dropped (unlocked key 5 = the cartwheel roll). The side jump is now
+    smaller: ZeldaDodge(+-pi/2, 8.3, 3.5, 360), about 3 yd, ROLL_SECS 0.36 for kinds 5/6.
+  - A boomerang flew on 5 + W at long range (user confirmed it really flies, keyboard 5 + W, right mouse held). No
+    code path found: only .zboomerang/.zhook throw it, and only key 4 / Numpad 4 send those. Diagnostics: ChatHandler::
+    ParseCommands logs every combat command ("Zelda command <ms>: ...") and HandleZeldaBoomerangCommand / the jump
+    attack log a line each to Server.log. Read Server.log after the next test; remove the trace once found.
+  - Installed: mangosd bec9d524 (backup mangosd.before-lockfix.exe 5d1e0879), benilla 2f2638b0 (backup
+    benilla.before-lockfix.exe 313dfbfb).
