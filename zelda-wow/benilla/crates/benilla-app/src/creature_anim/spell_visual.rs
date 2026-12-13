@@ -696,7 +696,15 @@ pub(super) fn route_cast_visuals(
             CastEventKind::Go => {
                 // Spell-id-keyed (`0x614150(spellId, 0)`): a proc's GO keeps another spell's hold.
                 if held_spell(&pending, ev.entity) == Some(ev.spell_id) {
-                    commands.entity(ev.entity).try_remove::<CastHold>();
+                    // Zelda of Warcraft: a heavy blow's wind-up plays on into its slash first
+                    // (zelda_windup), which lets the hold go once the slash has played.
+                    if super::zelda_windup::is_windup(ev.spell_id) {
+                        commands
+                            .entity(ev.entity)
+                            .try_insert(super::zelda_windup::ZeldaLunge::default());
+                    } else {
+                        commands.entity(ev.entity).try_remove::<CastHold>();
+                    }
                     pending.insert(ev.entity, None);
                 }
                 // Reaped whatever the hold: a precast kit with no anim still starts a loop.

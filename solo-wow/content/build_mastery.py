@@ -76,7 +76,10 @@ STATE_ONLY_VISUALS = {UNTOUCHABLE_VISUAL: SEE_THROUGH_SOURCE}
 # metal crit clang). Its landing (7899), played on the hero with the hero among its hits: kit 1066 as the cast
 # (Charge's DustCloud_Land at the feet, nothing else) and kit 1284 as the impact (only shake group 3, Thunder
 # Clap's one 0.4 s, 2-inch bump)
-KIT_VISUALS = {7898: (2719, [0, 0, 1666, 0, 0, 0]), 7899: (2719, [0, 1066, 1284, 0, 0, 0])}
+KIT_VISUALS = {7898: (2719, [0, 0, 1666, 0, 0, 0]), 7899: (2719, [0, 1066, 1284, 0, 0, 0]),
+               # the fair-fight heavy blow's wind-up (7900): kit 324 as its precast, Heroic Strike's cast kit,
+               # only the Special1H swing (anim 57) and nothing else; the Zelda client holds it drawn back
+               7900: (2719, [324, 0, 0, 0, 0, 0])}
 # Reforged in the Black Anvil (story.py): using the anvil starts a 30-second blacksmithing cast - Copper
 # Bracers' hammering at the anvil (SpellVisual 395), without its hammer, anvil, bars or bracers - and
 # its end completes the quest (ZeldaCommands.cpp, ZeldaGameObjectUse / ZeldaSpellFinished)
@@ -149,6 +152,12 @@ SPELLS = [
      dict(CastingTimeIndex=5, Effect1=3, EffectBasePoints1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
           PowerType=0, InterruptFlags=0, EquippedItemClass=-1, SpellFamilyName=0, SpellFamilyFlags=0,
           Attributes=16, AttributesEx=0, AttributesEx3=0)),
+    # step 4's heavy blow (ZeldaCommands.cpp, FAIR_HEAVY_BLOW, on Zelda.FairFightEntries - Van Cleef first): the
+    # same blow on a 1.3 s wind-up (SpellCastTimes 50) told on the enemy itself (SpellVisual 7900)
+    (40057, 1464, 'Heavy Blow', 'A slow, crushing blow. Roll, jump, raise your shield or step away!',
+     dict(CastingTimeIndex=50, Effect1=3, EffectBasePoints1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
+          PowerType=0, InterruptFlags=0, EquippedItemClass=-1, SpellFamilyName=0, SpellFamilyFlags=0,
+          Attributes=16, AttributesEx=0, AttributesEx3=0, SpellVisual=7900)),
     (40012, 17393, 'Charged Bolt', 'A slow, heavy bolt. Raise your shield or roll away!',
      dict(Effect1=3, EffectBasePoints1=0, EffectDieSides1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
           InterruptFlags=0, School=6, SpellFamilyName=0, SpellFamilyFlags=0)),

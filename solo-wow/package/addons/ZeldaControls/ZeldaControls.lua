@@ -5,7 +5,7 @@
 
 BINDING_HEADER_ZELDA = "Zelda Controls"
 BINDING_NAME_ZELDA_ATTACK = "Sword (hold, then release for Spin Attack / Shield Slam in Defensive Stance)"
-BINDING_NAME_ZELDA_SHIELD = "Shield / parry (hold)"
+BINDING_NAME_ZELDA_SHIELD = "Shield (hold)"
 BINDING_NAME_ZELDA_ROLL = "Roll forward"
 BINDING_NAME_ZELDA_ROLL_LEFT = "Roll left"
 BINDING_NAME_ZELDA_ROLL_RIGHT = "Roll right"
@@ -349,10 +349,10 @@ function ZeldaControls_Bow(state)
 	ZeldaControls_Command(charged and ".zbow 1" or ".zbow")
 end
 
--- The guard key: with a shield it raises the shield (80% less damage from the front); with only a
--- weapon the hero holds it up to parry (every melee blow from the front is parried). Holding the
--- key holds the guard pose - the Zelda of Warcraft client stops the block or parry clip at its
--- highest point (ZeldaGuardAnim) - and a quick click plays the whole clip once.
+-- The guard key: with a shield it raises the shield (80% less damage from the front). Holding the key
+-- holds the guard pose - the Zelda of Warcraft client stops the block clip at its highest point
+-- (ZeldaGuardAnim) - and a quick click plays the whole clip once. Without a shield it does nothing
+-- (the weapon parry is gone; Guard Crush and Dash Step are planned for it).
 local shieldUp = false
 local guardKind = 1
 
@@ -372,13 +372,15 @@ function ZeldaControls_Shield(state)
 	if wanted and IsFalling and IsFalling() then
 		return
 	end
+	-- the weapon parry is gone: without a shield the key raises no guard (Arms and Fury get moves of
+	-- their own on it later: Guard Crush, Dash Step)
+	if wanted and not HasShield() then
+		return
+	end
 	if wanted ~= shieldUp then
 		shieldUp = wanted
 		if wanted then
-			guardKind = HasShield() and 1 or 2
-			if guardKind == 2 and not GetInventoryItemLink("player", 16) then
-				guardKind = 0      -- empty hands: nothing to guard with (the server says so)
-			end
+			guardKind = 1
 		end
 		if ZeldaGuardAnim and guardKind > 0 then
 			ZeldaGuardAnim(guardKind, wanted)
@@ -450,7 +452,7 @@ local DEFAULT_KEYS = {
 -- keys older versions used; freed if they still hold a Zelda move
 local OLD_KEYS = { "F", "G", "R", "V", "H", "Z", "SHIFT-W", "SHIFT-A", "SHIFT-D" }
 local KEYS_VERSION = 9
-local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; leaping strike in Berserker Stance; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold; parry without a shield), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
+local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; leaping strike in Berserker Stance; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
 
 local frame = CreateFrame("Frame", "ZeldaControlsFrame", UIParent)
 frame:RegisterEvent("VARIABLES_LOADED")

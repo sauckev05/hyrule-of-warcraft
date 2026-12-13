@@ -2194,10 +2194,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..5753ab8bb
+index 000000000..9b769a8e7
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7289 @@
+@@ -0,0 +1,7334 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2217,6 +2217,8 @@ index 000000000..5753ab8bb
 + *   two weapons (dual wield)     every slash strikes with both hands, no shield
 + */
 +
++#include <set>
++#include <sstream>
 +#include "Common.h"
 +#include "Chat/Chat.h"
 +#include "Chat/ZeldaCommands.h"
@@ -2690,18 +2692,20 @@ index 000000000..5753ab8bb
 +    return rate;
 +}
 +
++bool ZeldaFairFight(Unit const* unit);   // the step-4 enemies (Zelda.FairFightEntries), below
++
 +float ZeldaEnemyDamageMultiplier(Unit const* attacker, Unit const* victim, SpellEntry const* spellInfo)
 +{
 +    float const armyVsBoss = ZeldaArmyVsBoss(attacker, victim);
 +    if (armyVsBoss != 1.0f)
 +        return armyVsBoss;
-+    const uint32 HEAVY_BLOW = 40011, CHARGED_BOLT = 40012;
++    const uint32 HEAVY_BLOW = 40011, CHARGED_BOLT = 40012, FAIR_HEAVY_BLOW = 40057;
 +    static float const rate = std::max(0.0f, sConfig.GetFloatDefault("Zelda.EnemyDamageRate", 1.0f));
 +    if (!attacker || !victim || attacker->GetTypeId() != TYPEID_UNIT || attacker->IsPlayerControlled())
 +        return 1.0f;
 +    if (victim->GetTypeId() != TYPEID_PLAYER && !victim->IsPlayerControlled())
 +        return 1.0f;
-+    if (spellInfo && (spellInfo->Id == HEAVY_BLOW || spellInfo->Id == CHARGED_BOLT))
++    if (spellInfo && (spellInfo->Id == HEAVY_BLOW || spellInfo->Id == CHARGED_BOLT || spellInfo->Id == FAIR_HEAVY_BLOW))
 +        return 1.0f;
 +    return rate;
 +}
@@ -2729,6 +2733,10 @@ index 000000000..5753ab8bb
 +    }
 +    uint32 const rank = static_cast<Creature const*>(attacker)->GetCreatureInfo()->Rank;
 +    float const all = ZeldaEnemyDamageMultiplier(attacker, victim, nullptr);
++    // step 4: a fair-fight enemy's swings only chip; its heavy blows carry the big damage
++    static float const lightRate = std::max(0.0f, sConfig.GetFloatDefault("Zelda.LightSwingDamageRate", 1.5f));
++    if (ZeldaFairFight(attacker))
++        return lightRate * all;
 +    if (rank != CREATURE_ELITE_NORMAL && rank != CREATURE_ELITE_RARE)
 +        return eliteRate * all;
 +    return rate * all;
@@ -6621,6 +6629,11 @@ index 000000000..5753ab8bb
 +
 +bool ZeldaParryHolds(Unit const* victim, Unit const* attacker)
 +{
++    // the weapon parry is gone (Zelda.WeaponParry, off): rolls, jumps, the shield and stepping away
++    // answer an enemy's blows
++    static bool const on = sConfig.GetBoolDefault("Zelda.WeaponParry", false);
++    if (!on)
++        return false;
 +    if (!victim || !attacker || victim == attacker || victim->GetTypeId() != TYPEID_PLAYER || !victim->IsAlive())
 +        return false;
 +    {
@@ -6719,6 +6732,33 @@ index 000000000..5753ab8bb
 +// lands for a share of the hero's health and a blow knocks the hero down (Zelda.HeavyBlows).
 +static uint32 const HEAVY_BLOW = 40011;
 +static uint32 const CHARGED_BOLT = 40012;
++// Step 4 of the combat build order ("fair fights"), on the enemies Zelda.FairFightEntries names (Van
++// Cleef, 639, first): their swings only chip (Zelda.LightSwingDamageRate) and their heavy blow is
++// 40057, a 1.3 s wind-up told on the enemy itself - the Zelda client holds Heroic Strike's swing drawn
++// back and turns it redder as the blow nears (no cast bar, no message), with a weapon-draw ring at its
++// start - then it lunges. Rolls, jumps, the shield or stepping out of reach answer it.
++static uint32 const FAIR_HEAVY_BLOW = 40057;           // build_mastery.py FAIR_HEAVY_BLOW
++static uint32 const WEAPON_DRAW_SOUND = 700;           // SoundEntries UnsheathMetal
++
++bool ZeldaFairFight(Unit const* unit)
++{
++    static std::set<uint32> const entries = []
++    {
++        std::set<uint32> set;
++        std::string list = sConfig.GetStringDefault("Zelda.FairFightEntries", "639");
++        for (char& c : list)
++            if (c == ',' || c == ';')
++                c = ' ';
++        std::istringstream in(list);
++        uint32 entry = 0;
++        while (in >> entry)
++            set.insert(entry);
++        return set;
++    }();
++    if (!unit || unit->GetTypeId() != TYPEID_UNIT || unit->IsPlayerControlled())
++        return false;
++    return entries.count(static_cast<Creature const*>(unit)->GetEntry()) != 0;
++}
 +static uint32 const HEAVY_KNOCKDOWN = 5164;    // Knockdown
 +static uint32 const HEAVY_STAGGER = 7922;      // Charge Stun, held for the stagger
 +
@@ -6808,7 +6848,8 @@ index 000000000..5753ab8bb
 +    // one windup at a time: none starts while another enemy is still winding one up at this hero
 +    for (Unit* attacker : player->getAttackers())
 +        if (Spell const* spell = attacker->GetCurrentSpell(CURRENT_GENERIC_SPELL))
-+            if (spell->m_spellInfo->Id == HEAVY_BLOW || spell->m_spellInfo->Id == CHARGED_BOLT)
++            if (spell->m_spellInfo->Id == HEAVY_BLOW || spell->m_spellInfo->Id == CHARGED_BOLT ||
++                spell->m_spellInfo->Id == FAIR_HEAVY_BLOW)
 +                return;
 +
 +    for (Unit* attacker : player->getAttackers())
@@ -6847,7 +6888,8 @@ index 000000000..5753ab8bb
 +            itr->second = now + 1000;
 +            continue;
 +        }
-+        uint32 const spellId = melee ? HEAVY_BLOW : CHARGED_BOLT;
++        bool const fair = ZeldaFairFight(c);
++        uint32 const spellId = melee ? (fair ? FAIR_HEAVY_BLOW : HEAVY_BLOW) : CHARGED_BOLT;
 +        c->SetFacingToObject(player);
 +        if (c->CastSpell(player, spellId, TRIGGERED_NONE) != SPELL_CAST_OK)
 +        {
@@ -6855,6 +6897,11 @@ index 000000000..5753ab8bb
 +            continue;
 +        }
 +        itr->second = now + HeavyInterval(threat);
++        if (melee && fair)
++        {
++            c->PlayDistanceSound(WEAPON_DRAW_SOUND);    // the warning is on the enemy: no message
++            return;
++        }
 +        if (melee)
 +            player->GetSession()->SendAreaTriggerMessage("|cffff4040%s winds up a heavy blow - raise your shield!|r", c->GetName());
 +        else
@@ -6892,6 +6939,8 @@ index 000000000..5753ab8bb
 +    SpellEntry const* info = spell->m_spellInfo;
 +    if (!caster || !info || caster->GetTypeId() != TYPEID_UNIT || caster->IsPlayerControlled() || !caster->IsAlive())
 +        return castTime;
++    if (info->Id == FAIR_HEAVY_BLOW)
++        return castTime;                        // told on the enemy itself, with no cast bar
 +    if (IsChanneledSpell(info) || IsNextMeleeSwingSpell(info) || info->HasAttribute(SPELL_ATTR_PASSIVE) ||
 +        spell->IsAutoRepeat())
 +        return castTime;
@@ -6934,8 +6983,8 @@ index 000000000..5753ab8bb
 +    spell->m_zeldaChargeAlert = ObjectGuid();
 +    SpellEntry const* info = spell->m_spellInfo;
 +    Unit* caster = spell->GetCaster();
-+    if (!info || !caster || info->Id == HEAVY_BLOW || info->Id == CHARGED_BOLT)
-+        return;                                 // these two resolve themselves (ZeldaHeavyBlowLands)
++    if (!info || !caster || info->Id == HEAVY_BLOW || info->Id == CHARGED_BOLT || info->Id == FAIR_HEAVY_BLOW)
++        return;                                 // these resolve themselves (ZeldaHeavyBlowLands)
 +    Player* hero = ObjectAccessor::FindPlayer(heroGuid);
 +    if (!hero || hero->GetMap() != caster->GetMap())
 +        return;
@@ -6966,12 +7015,12 @@ index 000000000..5753ab8bb
 +
 +bool ZeldaHeavyBlowLands(Unit* caster, Unit* target, uint32 spellId)
 +{
-+    if (spellId != HEAVY_BLOW && spellId != CHARGED_BOLT)
++    if (spellId != HEAVY_BLOW && spellId != CHARGED_BOLT && spellId != FAIR_HEAVY_BLOW)
 +        return false;
 +    if (!caster || !target || !target->IsAlive() || target->GetTypeId() != TYPEID_PLAYER)
 +        return true;
 +    Player* hero = static_cast<Player*>(target);
-+    bool const melee = spellId == HEAVY_BLOW;
++    bool const melee = spellId == HEAVY_BLOW || spellId == FAIR_HEAVY_BLOW;
 +
 +    ZeldaState snapshot;
 +    {
@@ -7947,17 +7996,13 @@ index 000000000..5753ab8bb
 +        DismountToFight(player);        // raising the guard from the saddle: the hero jumps down first
 +    if (on && !CanAct(player))
 +        on = false;
-+    // with a shield the hero blocks; with only a weapon the hero holds it up to parry every melee
-+    // blow from the front (ZeldaParryHolds); the Zelda client holds the pose while the key is down
++    // with a shield the hero blocks; the Zelda client holds the pose while the key is down. The weapon
++    // parry is gone (step 4 of the combat build order): without a shield the key raises no guard
 +    bool const hasShield = player->GetShield(true) != nullptr;
-+    bool const hasWeapon = player->GetWeaponForAttack(BASE_ATTACK, true, true) != nullptr;
-+    if (on && !hasShield && !hasWeapon)
-+    {
-+        SendSysMessage("You need a shield to block or a weapon to parry.");
++    if (on && !hasShield)
 +        on = false;
-+    }
 +    bool const shield = on && hasShield;
-+    bool const parry = on && !hasShield;
++    bool const parry = false;
 +    if (shield == state.shield && parry == state.parry)
 +        return true;
 +

@@ -137,6 +137,7 @@ pub(crate) fn apply_aura_tint(
     chain: Query<(
         Option<&AuraNodes>,
         Option<&benilla_world::model_fade::ParentModel>,
+        Option<&crate::creature_anim::ZeldaWindupTint>,
     )>,
     mut tints: ResMut<benilla_world::instance_tint::InstanceTints>,
     mut probe_logged: Local<bool>,
@@ -164,14 +165,19 @@ fn chained_tint(
     chain: &Query<(
         Option<&AuraNodes>,
         Option<&benilla_world::model_fade::ParentModel>,
+        Option<&crate::creature_anim::ZeldaWindupTint>,
     )>,
     instance: Entity,
 ) -> Option<[u8; 3]> {
     let mut at = instance;
     for _ in 0..benilla_world::model_fade::MAX_MODEL_CHAIN {
-        let Ok((nodes, parent)) = chain.get(at) else {
+        let Ok((nodes, parent, windup)) = chain.get(at) else {
             return None;
         };
+        // Zelda of Warcraft: a heavy blow's building red outranks an aura's tint while it lives.
+        if let Some(rgb) = windup.map(|w| w.0) {
+            return Some(rgb);
+        }
         if let Some(rgb) = nodes.and_then(AuraNodes::head_tint) {
             return Some(rgb);
         }

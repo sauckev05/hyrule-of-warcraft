@@ -349,6 +349,12 @@ jobs:
           $c += 'Zelda.BigHitPercent = 25'
           $c += '#   BigHitInvulnMs      how long he stays untouchable after a big hit (milliseconds)'
           $c += 'Zelda.BigHitInvulnMs = 1000'
+          $c += '#   FairFightEntries    step 4 enemies (creature entries): swings only chip, heavy blows wind up red on the enemy (Van Cleef first)'
+          $c += 'Zelda.FairFightEntries = 639'
+          $c += '#   LightSwingDamageRate  swing damage rate of a fair-fight enemy (instead of EliteMeleeDamageRate)'
+          $c += 'Zelda.LightSwingDamageRate = 1.5'
+          $c += '#   WeaponParry         0: the guard key without a shield raises no parry (rolls, jumps, the shield answer blows)'
+          $c += 'Zelda.WeaponParry = 0'
           $c += 'Zelda.HeartPieceChance = 15'
           Set-Content $m.FullName $c
           # Single player: no anticheat or Warden (also required by the Benilla client)
