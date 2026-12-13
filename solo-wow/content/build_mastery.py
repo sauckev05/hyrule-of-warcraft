@@ -311,6 +311,18 @@ SPELLS += [
           tooltip='The hero is locked on to this enemy.')),
 ]
 
+# Untouchable after a big hit (ZeldaCommands.cpp, ZeldaModifyIncomingDamage): a blow taking a quarter of the
+# hero's health knocks him back and leaves him untouchable for a second, see-through while it lasts
+# (Stealth's look on a dummy aura; the core takes it off when the second is up)
+UNTOUCHABLE, STEALTH = 40053, 1784
+SPELLS += [
+    (UNTOUCHABLE, STEALTH, 'Untouchable', 'Untouchable for a moment after a big hit.',
+     dict(Effect1=6, EffectApplyAuraName1=4, EffectBasePoints1=0, EffectDieSides1=1, EffectImplicitTargetA1=1,
+          Effect2=0, EffectApplyAuraName2=0, EffectBasePoints2=0, Effect3=0, EffectApplyAuraName3=0,
+          EffectBasePoints3=0, Attributes=CANT_CANCEL, AttributesEx=0, AuraInterruptFlags=0, Stances=0,
+          SpellFamilyName=0, SpellFamilyFlags=0, DurationIndex=DURATION_FOREVER, tooltip='Untouchable.')),
+]
+
 # stock items changed in place: {item entry: {item_template column: value}}
 ITEM_EDITS = {
     DIAMOND_FLASK: dict(spellid_1=DIAMOND_FLASK_WORN, spelltrigger_1=1, spellcharges_1=0, spellppmRate_1=0,
@@ -605,7 +617,7 @@ CREATURE_COLUMNS = ['Entry', 'Name', 'SubName', 'MinLevel', 'MaxLevel', 'Display
                     'SpellList', 'CharmedSpellList', 'StringId1', 'StringId2', 'EquipmentTemplateId', 'Civilian',
                     'AIName', 'ScriptName', 'DamageMultiplierOLD', 'DamageVarianceOLD']
 
-DBC_FIELD = {'Dispel': 4, 'Mechanic': 5, 'Category': 2, 'CategoryRecoveryTime': 20, 'Stances': 11, 'ProcFlags': 24, 'ProcCharges': 26, 'ProcChance': 25, 'RecoveryTime': 19, 'DurationIndex': 30, 'StackAmount': 39, 'RequiresSpellFocus': 15, 'Totem1': 40, 'Reagent1': 42, 'Reagent2': 43, 'ReagentCount1': 50, 'ReagentCount2': 51, 'SpellVisual': 115,
+DBC_FIELD = {'AuraInterruptFlags': 22, 'Dispel': 4, 'Mechanic': 5, 'Category': 2, 'CategoryRecoveryTime': 20, 'Stances': 11, 'ProcFlags': 24, 'ProcCharges': 26, 'ProcChance': 25, 'RecoveryTime': 19, 'DurationIndex': 30, 'StackAmount': 39, 'RequiresSpellFocus': 15, 'Totem1': 40, 'Reagent1': 42, 'Reagent2': 43, 'ReagentCount1': 50, 'ReagentCount2': 51, 'SpellVisual': 115,
              'SpellIconID': 117, 'School': 1, 'Attributes': 6, 'AttributesEx': 7, 'AttributesEx3': 9, 'CastingTimeIndex': 18, 'InterruptFlags': 21, 'PowerType': 31,
              'ManaCost': 32, 'RangeIndex': 36, 'EquippedItemClass': 58, 'EquippedItemSubClassMask': 59,
              'EquippedItemInventoryTypeMask': 60, 'SpellFamilyName': 160,

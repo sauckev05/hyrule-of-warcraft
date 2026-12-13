@@ -2192,10 +2192,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..be63fe04e
+index 000000000..8893eebf0
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7143 @@
+@@ -0,0 +1,7172 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2372,6 +2372,7 @@ index 000000000..be63fe04e
 +        uint32 raidLockNoted = 0;                       // the raid copy whose lockout start is on record
 +        uint32 steelChain = 0;                          // Tabard of Endless Steel: extra swings granted in this run
 +        ObjectGuid lockMarked;                          // the enemy wearing lock-on's marker (.zlock)
++        uint32 bigHitUntil = 0;                         // untouchable after a big hit until then (getMSTime)
 +        int8 dualWielding = -1;                         // the main hand's damage was last set for this
 +        // the dungeon clear progress last sent to the client ("killed;total;section")
 +        std::string lastClearReport;
@@ -3951,6 +3952,13 @@ index 000000000..be63fe04e
 +        }
 +    }
 +
++    // the untouchable moment after a big hit is over: the hero is solid again
++    if (state.bigHitUntil && int32(WorldTimer::getMSTime() - state.bigHitUntil) >= 0)
++    {
++        state.bigHitUntil = 0;
++        player->RemoveAurasDueToSpell(40053);
++    }
++
 +    // a shield-bound weapon left without its shield goes back to the bags
 +    if (player->IsInWorld() && player->IsAlive() && !player->IsBeingTeleported())
 +    {
@@ -4896,6 +4904,27 @@ index 000000000..be63fe04e
 +                damage -= std::min<uint32>(damage, 2000);
 +                victim->GetSession()->SendAreaTriggerMessage("Mirror Shield: the shield's light holds back death!");
 +            }
++        }
++    }
++
++    // Ocarina's untouchable moment: a blow taking Zelda.BigHitPercent of the hero's maximum health or
++    // more knocks him back and leaves him untouchable for Zelda.BigHitInvulnMs, see-through while it
++    // lasts (40053, taken off by ZeldaPlayerUpdate), so big hits cannot chain
++    if (damage && attacker && attacker != victim && victim->IsAlive() && damage < victim->GetHealth())
++    {
++        static uint32 const percent = uint32(std::max(0, sConfig.GetIntDefault("Zelda.BigHitPercent", 25)));
++        static uint32 const window = uint32(std::max(0, sConfig.GetIntDefault("Zelda.BigHitInvulnMs", 1000)));
++        if (percent && window && uint64(damage) * 100 >= uint64(victim->GetMaxHealth()) * percent)
++        {
++            static uint32 const UNTOUCHABLE = 40053;            // build_mastery.py UNTOUCHABLE
++            ZeldaState& live = StateFor(victim);
++            uint32 const until = WorldTimer::getMSTime() + window;
++            if (int32(until - live.invulnerableUntil) > 0)
++                live.invulnerableUntil = until;
++            live.bigHitUntil = until;
++            victim->CastSpell(victim, UNTOUCHABLE, TRIGGERED_OLD_TRIGGERED);
++            if (!victim->IsMounted() && !victim->IsTaxiFlying())
++                victim->KnockBackFrom(attacker, 7.0f, 3.0f);
 +        }
 +    }
 +
