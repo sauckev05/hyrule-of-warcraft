@@ -2192,10 +2192,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..8893eebf0
+index 000000000..490190030
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7172 @@
+@@ -0,0 +1,7174 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -4909,7 +4909,7 @@ index 000000000..8893eebf0
 +
 +    // Ocarina's untouchable moment: a blow taking Zelda.BigHitPercent of the hero's maximum health or
 +    // more knocks him back and leaves him untouchable for Zelda.BigHitInvulnMs, see-through while it
-+    // lasts (40053, taken off by ZeldaPlayerUpdate), so big hits cannot chain
++    // lasts (40053, taken off by ZeldaPlayerUpdate) with his hurt cry, so big hits cannot chain
 +    if (damage && attacker && attacker != victim && victim->IsAlive() && damage < victim->GetHealth())
 +    {
 +        static uint32 const percent = uint32(std::max(0, sConfig.GetIntDefault("Zelda.BigHitPercent", 25)));
@@ -4917,12 +4917,14 @@ index 000000000..8893eebf0
 +        if (percent && window && uint64(damage) * 100 >= uint64(victim->GetMaxHealth()) * percent)
 +        {
 +            static uint32 const UNTOUCHABLE = 40053;            // build_mastery.py UNTOUCHABLE
++            static uint32 const HERO_WOUND_CRIT = 20069;        // the hero's own hurt cry (build_hero.py)
 +            ZeldaState& live = StateFor(victim);
 +            uint32 const until = WorldTimer::getMSTime() + window;
 +            if (int32(until - live.invulnerableUntil) > 0)
 +                live.invulnerableUntil = until;
 +            live.bigHitUntil = until;
 +            victim->CastSpell(victim, UNTOUCHABLE, TRIGGERED_OLD_TRIGGERED);
++            victim->PlayDistanceSound(HERO_WOUND_CRIT);
 +            if (!victim->IsMounted() && !victim->IsTaxiFlying())
 +                victim->KnockBackFrom(attacker, 7.0f, 3.0f);
 +        }

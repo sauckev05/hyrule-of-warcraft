@@ -67,6 +67,10 @@ IMPACT_ONLY_VISUALS = {SMITE_IMPACT_VISUAL: HOLY_SMITE_VISUAL, REVIVED_VISUAL: R
 # the stun swirl
 WAR_STOMP_VISUAL, PLUNGE_GROUND_VISUAL, RING_ONLY_KIT = 2355, 7896, 659
 CAST_ONLY_VISUALS = {PLUNGE_GROUND_VISUAL: (WAR_STOMP_VISUAL, RING_ONLY_KIT)}
+# SpellVisuals of our own with only a state kit (the aura's look while it lasts): {new id: stock visual}. The
+# untouchable moment's see-through body: kit 3450 (alpha 0.5, no sound), from visual 6339 without its impact
+UNTOUCHABLE_VISUAL, SEE_THROUGH_SOURCE = 7897, 6339
+STATE_ONLY_VISUALS = {UNTOUCHABLE_VISUAL: SEE_THROUGH_SOURCE}
 # Reforged in the Black Anvil (story.py): using the anvil starts a 30-second blacksmithing cast - Copper
 # Bracers' hammering at the anvil (SpellVisual 395), without its hammer, anvil, bars or bracers - and
 # its end completes the quest (ZeldaCommands.cpp, ZeldaGameObjectUse / ZeldaSpellFinished)
@@ -312,15 +316,17 @@ SPELLS += [
 ]
 
 # Untouchable after a big hit (ZeldaCommands.cpp, ZeldaModifyIncomingDamage): a blow taking a quarter of the
-# hero's health knocks him back and leaves him untouchable for a second, see-through while it lasts
-# (Stealth's look on a dummy aura; the core takes it off when the second is up)
+# hero's health knocks him back and leaves him untouchable for a second, see-through while it lasts (a dummy
+# aura on our silent see-through visual, UNTOUCHABLE_VISUAL; the core takes it off when the second is up and
+# plays the hero's own hurt cry)
 UNTOUCHABLE, STEALTH = 40053, 1784
 SPELLS += [
     (UNTOUCHABLE, STEALTH, 'Untouchable', 'Untouchable for a moment after a big hit.',
      dict(Effect1=6, EffectApplyAuraName1=4, EffectBasePoints1=0, EffectDieSides1=1, EffectImplicitTargetA1=1,
           Effect2=0, EffectApplyAuraName2=0, EffectBasePoints2=0, Effect3=0, EffectApplyAuraName3=0,
           EffectBasePoints3=0, Attributes=CANT_CANCEL, AttributesEx=0, AuraInterruptFlags=0, Stances=0,
-          SpellFamilyName=0, SpellFamilyFlags=0, DurationIndex=DURATION_FOREVER, tooltip='Untouchable.')),
+          SpellFamilyName=0, SpellFamilyFlags=0, DurationIndex=DURATION_FOREVER, SpellVisual=UNTOUCHABLE_VISUAL,
+          tooltip='Untouchable.')),
 ]
 
 # stock items changed in place: {item entry: {item_template column: value}}
@@ -844,12 +850,18 @@ def patch_spell_visual(path):
     precast and cast kits, so the caster plays nothing and only the target lights up."""
     f, rows, strings = read_dbc(path)
     assert f == 16, f
-    rows = [r for r in rows if r[0] not in IMPACT_ONLY_VISUALS and r[0] not in CAST_ONLY_VISUALS]
+    rows = [r for r in rows if r[0] not in IMPACT_ONLY_VISUALS and r[0] not in CAST_ONLY_VISUALS
+            and r[0] not in STATE_ONLY_VISUALS]
     byid = {r[0]: r for r in rows}
     for new_id, source in IMPACT_ONLY_VISUALS.items():
         row = list(byid[source])
         row[0] = new_id
         row[1] = row[2] = 0                                 # PrecastKit, CastKit: the caster's casting
+        rows.append(row)
+    for new_id, source in STATE_ONLY_VISUALS.items():
+        row = list(byid[source])
+        row[0] = new_id
+        row[1] = row[2] = row[3] = 0                        # PrecastKit, CastKit, ImpactKit: only the state stays
         rows.append(row)
     for new_id, (source, cast_kit) in CAST_ONLY_VISUALS.items():
         row = list(byid[source])
