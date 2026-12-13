@@ -1123,3 +1123,15 @@ installed on the PC with models in `E:\.ollama` (unused).
     within 1 yd of either end ignored, SIGHT_GRACE 2.5 s.
   - Installed: mangosd 337ab45e (backup .before-jumphit bec9d524), benilla bc2e1300 (backup .before-jumphit
     2f2638b0), 006 2644f40d (backup .before-jumphit 8efed4ff), patch-Z 46ce075b (backup .before-jumphit 08eeb590).
+
+## Right mouse: tap to pick, hold to lock (installed 2026-12-12)
+- lockon.lua only: a right press over an enemy or the ground starts a timer; let go within HOLD_DELAY (0.25 s) =
+  a tap: the enemy under the cursor (the client already selected it), else TargetNearestEnemy (cycles on each
+  tap, as Tab); locked on (Shift), the lock follows the new pick and ".zlock 1" moves the arrow. Held past
+  HOLD_DELAY = lock on to the picked enemy (so: tap until the right one, then hold), else the nearest in front;
+  letting go ends a held lock. Over a friend nothing changes (a click still talks).
+- TargetNearestEnemy is a queued ScriptCall that Benilla applies after the Lua returns, so the lock/arrow that
+  follow it run AFTER_DELAY (0.05 s) later from OnUpdate ("after" = "lock" or "mark"); rightDown is tracked
+  from the events (no IsMouseButtonDown in this client). HELP text updated.
+- Installed: lockon.lua 8fb667be (backup .before-tap.bak 7c8cad80), ZeldaControls.lua b1f74989 (backup
+  .before-tap.bak 7903e40b).
