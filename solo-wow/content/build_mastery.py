@@ -71,6 +71,12 @@ CAST_ONLY_VISUALS = {PLUNGE_GROUND_VISUAL: (WAR_STOMP_VISUAL, RING_ONLY_KIT)}
 # untouchable moment's see-through body: kit 3450 (alpha 0.5, no sound), from visual 6339 without its impact
 UNTOUCHABLE_VISUAL, SEE_THROUGH_SOURCE = 7897, 6339
 STATE_ONLY_VISUALS = {UNTOUCHABLE_VISUAL: SEE_THROUGH_SOURCE}
+# SpellVisuals built from stock kits: {new id: (stock visual, [precast, cast, impact, state, statedone, channel])}.
+# The jump attack's hit (7898): Concussion Blow's impact kit 1666 (Slam_Impact_Chest, the enemy's flinch, a
+# metal crit clang). Its landing (7899), played on the hero with the hero among its hits: kit 1066 as the cast
+# (Charge's DustCloud_Land at the feet, nothing else) and kit 1284 as the impact (only shake group 3, Thunder
+# Clap's one 0.4 s, 2-inch bump)
+KIT_VISUALS = {7898: (2719, [0, 0, 1666, 0, 0, 0]), 7899: (2719, [0, 1066, 1284, 0, 0, 0])}
 # Reforged in the Black Anvil (story.py): using the anvil starts a 30-second blacksmithing cast - Copper
 # Bracers' hammering at the anvil (SpellVisual 395), without its hammer, anvil, bars or bracers - and
 # its end completes the quest (ZeldaCommands.cpp, ZeldaGameObjectUse / ZeldaSpellFinished)
@@ -331,11 +337,17 @@ SPELLS += [
 
 # The jump attack (ZeldaCommands.cpp, HandleZeldaJumpAttackCommand): locked on, forward + key 5 leaps at the
 # enemy and the landing strikes it for twice the weapon's damage; like Leaping Strike, a plain melee-class
-# physical strike (2816) whose damage the server sets, so it crits like melee
-JUMP_ATTACK, LEAPING_STRIKE_SOURCE = 40054, 2816
+# physical strike (2816) whose damage the server sets, so it crits like melee. Its hit (JUMP_HIT_VISUAL):
+# Concussion Blow's slam spark on the enemy, the enemy's flinch and a crit clang; then 40055 dazes
+# the enemy for 1 sec (Charge Stun's swirl), breaking off its swing or spell; 40056 is only the landing's look
+# at the hero's feet (JUMP_LAND_VISUAL: Charge's dust cloud and Thunder Clap's small camera shake)
+JUMP_ATTACK, LEAPING_STRIKE_SOURCE, JUMP_DAZE, CHARGE_STUN, JUMP_LAND = 40054, 2816, 40055, 7922, 40056
+CONCUSSION_BLOW_VISUAL, JUMP_HIT_VISUAL, JUMP_LAND_VISUAL = 2719, 7898, 7899
 SPELLS += [
     (JUMP_ATTACK, LEAPING_STRIKE_SOURCE, 'Jump Attack',
-     'Leaps at the locked-on enemy and strikes it on landing for twice your weapon damage.', {}),
+     'Leaps at the locked-on enemy and strikes it on landing for twice your weapon damage, dazing it for 1 sec.',
+     dict(SpellVisual=JUMP_HIT_VISUAL)),
+    (JUMP_DAZE, CHARGE_STUN, 'Jump Attack', 'Dazed.', dict(tooltip='Dazed.')),
 ]
 
 # stock items changed in place: {item entry: {item_template column: value}}
@@ -501,6 +513,12 @@ SPELLS += [
     (PLUNGE_GROUND, THUNDER_CLAP, 'Plunge', '',
      dict(_PLUNGE_BASE, Effect1=0, Effect2=0, EffectBasePoints1=0, EffectBasePoints2=0, EffectApplyAuraName2=0,
           DurationIndex=0, SpellVisual=PLUNGE_GROUND_VISUAL)),
+]
+# the jump attack's landing look (above, by JUMP_ATTACK): only a visual, like the plunge's ground
+SPELLS += [
+    (JUMP_LAND, THUNDER_CLAP, 'Jump Attack', '',
+     dict(_PLUNGE_BASE, Effect1=0, Effect2=0, EffectBasePoints1=0, EffectBasePoints2=0, EffectApplyAuraName2=0,
+          DurationIndex=0, SpellVisual=JUMP_LAND_VISUAL)),
 ]
 
 # the belt arcanums (build_black_vault.py): Mathredis Firestar's two new librams make four belt
@@ -860,7 +878,7 @@ def patch_spell_visual(path):
     f, rows, strings = read_dbc(path)
     assert f == 16, f
     rows = [r for r in rows if r[0] not in IMPACT_ONLY_VISUALS and r[0] not in CAST_ONLY_VISUALS
-            and r[0] not in STATE_ONLY_VISUALS]
+            and r[0] not in STATE_ONLY_VISUALS and r[0] not in KIT_VISUALS]
     byid = {r[0]: r for r in rows}
     for new_id, source in IMPACT_ONLY_VISUALS.items():
         row = list(byid[source])
@@ -871,6 +889,11 @@ def patch_spell_visual(path):
         row = list(byid[source])
         row[0] = new_id
         row[1] = row[2] = row[3] = 0                        # PrecastKit, CastKit, ImpactKit: only the state stays
+        rows.append(row)
+    for new_id, (source, kits) in KIT_VISUALS.items():
+        row = list(byid[source])
+        row[0] = new_id
+        row[1:7] = kits
         rows.append(row)
     for new_id, (source, cast_kit) in CAST_ONLY_VISUALS.items():
         row = list(byid[source])

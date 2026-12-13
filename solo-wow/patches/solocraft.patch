@@ -2093,7 +2093,7 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..06805da5d 100644
+index ffa25ba3d..cfab8aef7 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
 @@ -962,6 +962,24 @@ ChatCommand* ChatHandler::getCommandTable()
@@ -2121,26 +2121,6 @@ index ffa25ba3d..06805da5d 100644
          { "guid",           SEC_GAMEMASTER,     false, &ChatHandler::HandleGUIDCommand,                "", nullptr },
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
-@@ -1539,6 +1557,19 @@ bool ChatHandler::ParseCommands(const char* text)
-     if (text[0] == '!' || text[0] == '.')
-         ++text;
- 
-+    // Zelda of Warcraft: the combat keys' commands, in order, to Server.log (a stray boomerang on key 5)
-+    if (m_session && text[0] == 'z')
-+    {
-+        static char const* const traced[] = { "zslash", "zspin", "zroll", "zflip", "zshield", "zbow", "zboomerang",
-+                                              "zhook", "zjump", "zlock" };
-+        for (char const* name : traced)
-+            if (strncmp(text, name, strlen(name)) == 0)
-+            {
-+                sLog.outString("Zelda command %u: %s", WorldTimer::getMSTime(), text);
-+                break;
-+            }
-+    }
-+
-     ExecuteCommand(text);
- 
-     return true;
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
 index 00fde0a85..30ac0c970 100644
 --- a/src/game/Chat/Chat.h
@@ -2214,10 +2194,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..7a6c9cb5e
+index 000000000..83c582e90
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7248 @@
+@@ -0,0 +1,7266 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2396,6 +2376,7 @@ index 000000000..7a6c9cb5e
 +        ObjectGuid lockMarked;                          // the enemy wearing lock-on's marker (.zlock)
 +        uint32 bigHitUntil = 0;                         // untouchable after a big hit until then (getMSTime)
 +        uint32 jumpAttackAt = 0;                        // the jump attack lands then (getMSTime), 0: none
++        uint32 jumpAttackReadyAt = 0;                   // the next jump attack after (getMSTime)
 +        ObjectGuid jumpAttackTarget;                    // and strikes this enemy
 +        int8 dualWielding = -1;                         // the main hand's damage was last set for this
 +        // the dungeon clear progress last sent to the client ("killed;total;section")
@@ -7711,6 +7692,9 @@ index 000000000..7a6c9cb5e
 +static float const JUMP_ATTACK_LIFT = 5.0f;             // 0.52 s in the air, about 0.65 yd up (the clip hops too)
 +static float const JUMP_GRAVITY = 19.29f;
 +static uint32 const JUMP_ATTACK_SPELL = 40054;          // build_mastery.py JUMP_ATTACK
++static uint32 const JUMP_DAZE_SPELL = 40055;            // JUMP_DAZE: the enemy dazed 1 sec (Charge Stun)
++static uint32 const JUMP_LAND_SPELL = 40056;            // JUMP_LAND: dust at the feet and a small shake
++static uint32 const JUMP_ATTACK_COOLDOWN_MS = 3000;
 +
 +bool ChatHandler::HandleZeldaJumpAttackCommand(char* /*args*/)
 +{
@@ -7731,7 +7715,14 @@ index 000000000..7a6c9cb5e
 +    uint32 const now = WorldTimer::getMSTime();
 +    if (now < state.dodgeReadyAt)
 +        return true;
++    if (now < state.jumpAttackReadyAt)
++    {
++        player->GetSession()->SendNotification("The jump attack is not ready (%u s)",
++                                               (state.jumpAttackReadyAt - now + 999) / 1000);
++        return true;
++    }
 +    state.dodgeReadyAt = now + DODGE_COOLDOWN_MS;
++    state.jumpAttackReadyAt = now + JUMP_ATTACK_COOLDOWN_MS;
 +
 +    float const centre = player->GetDistance2d(target->GetPositionX(), target->GetPositionY());
 +    float const stop = target->GetObjectBoundingRadius() + 1.5f;
@@ -7741,8 +7732,6 @@ index 000000000..7a6c9cb5e
 +    // control, which ended the lock-on; locked on, the client already faces the enemy
 +    float const angle = player->GetAngle(target);
 +    player->SetOrientation(angle);
-+    sLog.outString("Zelda: %s jump attack at %s, %.1f yd away, leap %.1f yd", player->GetName(), target->GetName(),
-+                   centre, leap);
 +    player->KnockBackWithAngle(angle, leap / flight, JUMP_ATTACK_LIFT);
 +    state.jumpAttackAt = (now + uint32(flight * 1000.0f)) | 1;
 +    state.jumpAttackTarget = target->GetObjectGuid();
@@ -7757,11 +7746,22 @@ index 000000000..7a6c9cb5e
 +    state.jumpAttackAt = 0;
 +    Unit* target = player->GetMap()->GetUnit(state.jumpAttackTarget);
 +    state.jumpAttackTarget = ObjectGuid();
-+    if (!target || !target->IsAlive() || !player->IsAlive() || !player->CanReachWithMeleeAttack(target, 1.5f))
++    if (!player->IsAlive())
++        return;
++    // the landing, hit or miss: a dust cloud at the hero's feet and a small camera shake (the shake is
++    // the visual's impact, so the hero is among its hits)
++    PlaySpellVisual(player, JUMP_LAND_SPELL, { player->GetObjectGuid() });
++    if (!target || !target->IsAlive() || !player->CanReachWithMeleeAttack(target, 1.5f))
 +        return;
 +    int32 const damage = std::max<int32>(1, int32(player->CalculateDamage(BASE_ATTACK, false)) * 2);
 +    player->CastCustomSpell(target, JUMP_ATTACK_SPELL, &damage, nullptr, nullptr,
 +                            TriggerCastFlags(TRIGGERED_OLD_TRIGGERED | TRIGGERED_IGNORE_COSTS));
++    // the opening: dazed for 1 sec, whatever it was swinging or casting broken off (no push-back)
++    if (target->IsAlive())
++    {
++        target->InterruptNonMeleeSpells(false);
++        player->CastSpell(target, JUMP_DAZE_SPELL, TRIGGERED_OLD_TRIGGERED);
++    }
 +}
 +
 +bool ChatHandler::HandleZeldaFlipCommand(char* args)
@@ -8020,11 +8020,9 @@ index 000000000..7a6c9cb5e
 +    return true;
 +}
 +
-+bool ChatHandler::HandleZeldaBoomerangCommand(char* args)
++bool ChatHandler::HandleZeldaBoomerangCommand(char* /*args*/)
 +{
 +    Player* player = m_session->GetPlayer();
-+    // traced while a stray throw is hunted down (a boomerang flew on key 5 + W at long range)
-+    sLog.outString("Zelda: %s boomerang command '%s'", player->GetName(), args ? args : "");
 +    DismountToFight(player);            // thrown from the ground: the hero jumps down first
 +    if (!CanAct(player))
 +        return true;

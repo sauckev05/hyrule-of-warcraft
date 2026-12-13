@@ -23,9 +23,14 @@ use crate::target::Selection;
 /// Past this many yards the lock lets go, like Ocarina's lock breaking when the enemy runs off.
 const LOCK_RANGE: f32 = 30.0;
 /// How long the enemy may stay behind a wall before the lock lets go, seconds.
-const SIGHT_GRACE: f32 = 1.0;
-/// The sight line runs between the two at about chest height, yards above the feet.
-const SIGHT_HEIGHT: f32 = 1.5;
+const SIGHT_GRACE: f32 = 2.5;
+/// The sight lines run between the two at these heights above the feet (knee, chest, head): the enemy
+/// is in sight when any one of them is clear, so a bump in the ground or a fence between them does not
+/// break the lock (the server's own line of sight, which the bow and the boomerang use, is laxer still).
+const SIGHT_HEIGHTS: [f32; 3] = [0.9, 1.5, 2.3];
+/// A hit this close to either end is the doodad one of them stands in or against (a tree, a gravestone,
+/// a crate), not something between them.
+const SIGHT_END_SLACK: f32 = 1.0;
 /// How fast the hero turns onto the target, radians per second (much faster than a keyboard turn).
 const FACE_RATE: f32 = 4.0 * std::f32::consts::PI;
 /// How quickly the camera settles behind the hero, as a fraction of the gap closed per second.
@@ -231,15 +236,24 @@ fn steer_yaw(face: f32, bearing: f32, dt: f32) -> f32 {
     steer(face, bearing, FACE_RATE, dt)
 }
 
-/// A clear sight line between the two, chest to chest, both ways round (the world's rays are
-/// one-sided, so a wall seen from its back still blocks).
+/// A clear sight line between the two at any of [`SIGHT_HEIGHTS`], both ways round (the world's rays
+/// are one-sided, so a wall seen from its back still blocks), not counting what lies within
+/// [`SIGHT_END_SLACK`] of either of them.
 fn in_sight(world: &benilla_world::collision::WorldCollision, from: Vec3, to: Vec3) -> bool {
-    let a = from + Vec3::Y * SIGHT_HEIGHT;
-    let b = to + Vec3::Y * SIGHT_HEIGHT;
-    let line = b - a;
-    let length = line.length();
-    let Ok(dir) = Dir3::new(line) else {
-        return true;
-    };
-    world.ray_body(a, dir, length).is_none() && world.ray_body(b, -dir, length).is_none()
+    SIGHT_HEIGHTS.iter().any(|&h| {
+        let a = from + Vec3::Y * h;
+        let b = to + Vec3::Y * h;
+        let line = b - a;
+        let length = line.length();
+        if length <= 2.0 * SIGHT_END_SLACK {
+            return true;
+        }
+        let Ok(dir) = Dir3::new(line) else {
+            return true;
+        };
+        let span = length - 2.0 * SIGHT_END_SLACK;
+        let start = a + dir * SIGHT_END_SLACK;
+        let end = b - dir * SIGHT_END_SLACK;
+        world.ray_body(start, dir, span).is_none() && world.ray_body(end, -dir, span).is_none()
+    })
 }
