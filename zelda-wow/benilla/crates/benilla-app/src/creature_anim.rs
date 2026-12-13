@@ -895,6 +895,7 @@ impl Plugin for CreatureAnimPlugin {
                         .after(drive_animations)
                         .before(crate::entities::EntityVisualsSet),
                     zelda_windup::zelda_windup_tint.before(crate::aura_visual::apply_aura_tint),
+                    zelda_windup::zelda_windup_trace.after(zelda_windup::zelda_windup_pose),
                 ),
             )
             // The CharProc 11 freeze, after the driver so this frame's arms are in when it holds

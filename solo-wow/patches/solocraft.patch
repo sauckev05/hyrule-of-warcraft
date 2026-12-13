@@ -2196,10 +2196,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..d045b38d1
+index 000000000..7d2b9eab1
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7365 @@
+@@ -0,0 +1,7374 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -6896,7 +6896,12 @@ index 000000000..d045b38d1
 +        bool const fair = ZeldaFairFight(c);
 +        uint32 const spellId = melee ? (fair ? FAIR_HEAVY_BLOW : HEAVY_BLOW) : CHARGED_BOLT;
 +        c->SetFacingToObject(player);
-+        if (c->CastSpell(player, spellId, TRIGGERED_NONE) != SPELL_CAST_OK)
++        SpellCastResult const cast = c->CastSpell(player, spellId, TRIGGERED_NONE);
++        if (fair)   // TEST trace (step 4): remove with .zvancleef
++            sLog.outString("Zelda fair: %s heavy blow %u -> cast result %u, %.1f yd, casting now %u",
++                           c->GetName(), spellId, uint32(cast), c->GetDistance(player),
++                           uint32(c->IsNonMeleeSpellCasted(false)));
++        if (cast != SPELL_CAST_OK)
 +        {
 +            itr->second = now + 1500;
 +            continue;
@@ -7036,6 +7041,10 @@ index 000000000..d045b38d1
 +    }
 +    WorldSession* session = hero->GetSession();
 +    bool const inFront = hero->HasInArc(caster, M_PI_F * 2.0f / 3.0f);
++    if (spellId == FAIR_HEAVY_BLOW)   // TEST trace (step 4): remove with .zvancleef
++        sLog.outString("Zelda fair: %s heavy blow lands: rolling %u, in reach %u, shield %u, in front %u",
++                       caster->GetName(), uint32(WorldTimer::getMSTime() < snapshot.invulnerableUntil),
++                       uint32(caster->CanReachWithMeleeAttack(hero, 1.5f)), uint32(snapshot.shield), uint32(inFront));
 +    if (WorldTimer::getMSTime() < snapshot.invulnerableUntil ||
 +        (melee && !caster->CanReachWithMeleeAttack(hero, 1.5f)))
 +    {

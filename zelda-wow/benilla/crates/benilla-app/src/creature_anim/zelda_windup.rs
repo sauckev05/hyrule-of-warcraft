@@ -165,6 +165,59 @@ pub(super) fn zelda_windup_tint(
     });
 }
 
+/// `WOW_MOVE_TRACE_TAGS=zwind`: every quarter second of a heavy blow's cast and lunge, what the unit
+/// holds - the cast's hold clip, whether the model has it, whether it plays, where and how fast, and
+/// the red - so a wind-up that does not show can be told apart from one that does not arrive.
+pub(super) fn zelda_windup_trace(
+    time: Res<Time>,
+    units: Query<(
+        Entity,
+        Option<&Casting>,
+        Option<&CastHold>,
+        Option<&ZeldaLunge>,
+        Option<&benilla_assets::ModelAnimations>,
+        Option<&AnimationPlayer>,
+        Option<&ZeldaWindupTint>,
+    )>,
+    mut last: Local<f32>,
+) {
+    if !benilla_assets::trace::enabled_for("zwind") {
+        return;
+    }
+    let now = time.elapsed_secs();
+    if now - *last < 0.25 {
+        return;
+    }
+    let mut any = false;
+    for (entity, casting, hold, lunge, anims, player, tint) in &units {
+        let cast = casting.map(|c| c.spell_id);
+        let held = hold.map(|h| (h.spell_id, h.anim_id));
+        if !cast.is_some_and(is_windup) && !held.is_some_and(|(s, _)| is_windup(s)) && lunge.is_none() {
+            continue;
+        }
+        any = true;
+        let clip = held.and_then(|(_, a)| anims.and_then(|m| m.find(a)));
+        let playing = clip.and_then(|c| player.and_then(|p| p.animation(c.node)));
+        benilla_assets::trace::line(
+            "zwind",
+            &format!(
+                "unit={entity} cast={cast:?} hold={held:?} lunge={} clip={} playing={} t={:.2}/{:.2} speed={:.2} \
+                 tint={:?}",
+                lunge.is_some(),
+                clip.is_some(),
+                playing.is_some(),
+                playing.map_or(0.0, |a| a.seek_time()),
+                clip.map_or(0.0, |c| c.duration),
+                playing.map_or(0.0, |a| a.speed()),
+                tint.map(|t| t.0),
+            ),
+        );
+    }
+    if any {
+        *last = now;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
