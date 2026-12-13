@@ -1147,3 +1147,12 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Cape (installed 2026-12-13, commit ba7f2c69): the jump attack sets ZeldaSwingRequests.4.diving (ZeldaPlungeLook,
   the cape-masked Run clip) at its push and clears it on touchdown (ZeldaRollState::jump_flying; not while a plunge
   dives). Installed: benilla 0ca8fe10 (backup .before-cape 5ea18655). User: the jump attack is complete.
+
+## Lock-on moves to the next attacker (installed 2026-12-13, commit b82d3b15)
+- zelda_lock.rs steer_zelda_lock: while locked, when the selected unit dies (health 0) or is gone, next_attacker()
+  picks the nearest unit within LOCK_RANGE whose UNIT_FIELD_TARGET is the hero, alive, UNIT_FLAG_IN_COMBAT, and
+  attackable (SelectCommit::zelda_attackable, so never his summons); SelectCommit::zelda_select commits it (as a
+  click: CMSG_SET_SELECTION, re-points a running swing) and pushes a ZELDA_LOCK 1 notice so the addon re-sends
+  .zlock 1 (the arrow moves). No attacker left: the lock lets go as before. Out of range / out of sight still
+  let go. New SelectCommit helpers in target/by_name.rs: selected(), zelda_select(), zelda_attackable().
+- Installed: benilla 08996f50 (backup .before-nextlock 0ca8fe10).
