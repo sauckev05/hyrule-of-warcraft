@@ -2194,10 +2194,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..83c582e90
+index 000000000..5753ab8bb
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7266 @@
+@@ -0,0 +1,7289 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2377,6 +2377,8 @@ index 000000000..83c582e90
 +        uint32 bigHitUntil = 0;                         // untouchable after a big hit until then (getMSTime)
 +        uint32 jumpAttackAt = 0;                        // the jump attack lands then (getMSTime), 0: none
 +        uint32 jumpAttackReadyAt = 0;                   // the next jump attack after (getMSTime)
++        uint32 jumpAttackGiveUpAt = 0;                  // a landing not seen by then strikes nothing
++        bool jumpAttackAirUsed = false;                 // used in the air: once until the hero touches ground
 +        ObjectGuid jumpAttackTarget;                    // and strikes this enemy
 +        int8 dualWielding = -1;                         // the main hand's damage was last set for this
 +        // the dungeon clear progress last sent to the client ("killed;total;section")
@@ -3961,6 +3963,11 @@ index 000000000..83c582e90
 +    // the jump attack's landing strike
 +    if (state.jumpAttackAt)
 +        ZeldaJumpAttackLand(player, state);
++    // on the ground again (or swimming): the air's one jump attack is back
++    else if (state.jumpAttackAirUsed &&
++             (!player->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR)) ||
++              player->IsInWater()))
++        state.jumpAttackAirUsed = false;
 +
 +    // the untouchable moment after a big hit is over: the hero is solid again
 +    if (state.bigHitUntil && int32(WorldTimer::getMSTime() - state.bigHitUntil) >= 0)
@@ -7684,7 +7691,8 @@ index 000000000..83c582e90
 +    return true;
 +}
 +
-+// The jump attack (".zjump", locked on, forward + key 5): the hero leaps at the selected enemy, up to
++// The jump attack (".zjump", locked on, forward + key 5; from the ground, or once in the air until the hero
++// lands again, the strike then waiting for the touchdown): the hero leaps at the selected enemy, up to
 +// JUMP_ATTACK_RANGE yards, landing at sword reach (the client plays the leaping strike, Special2H),
 +// and the landing strikes it for twice the weapon's damage (Jump Attack, a melee-class strike that
 +// crits like a hit). It shares the rolls' cooldown.
@@ -7705,8 +7713,11 @@ index 000000000..83c582e90
 +        ZeldaSpur(player);
 +        return true;
 +    }
-+    if (!CanAct(player) || player->IsInWater() ||
-+        player->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR)))
++    if (!CanAct(player) || player->IsInWater())
++        return true;
++    // from the ground, or once in the air (a jump, a fall, a double jump) until the hero lands again
++    bool const airborne = player->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR));
++    if (airborne && StateFor(player).jumpAttackAirUsed)
 +        return true;
 +    Unit* target = player->GetMap()->GetUnit(player->GetSelectionGuid());
 +    if (!target || target == player || !target->IsAlive() || !player->IsEnemy(target))
@@ -7723,17 +7734,24 @@ index 000000000..83c582e90
 +    }
 +    state.dodgeReadyAt = now + DODGE_COOLDOWN_MS;
 +    state.jumpAttackReadyAt = now + JUMP_ATTACK_COOLDOWN_MS;
++    if (airborne)
++        state.jumpAttackAirUsed = true;
 +
 +    float const centre = player->GetDistance2d(target->GetPositionX(), target->GetPositionY());
 +    float const stop = target->GetObjectBoundingRadius() + 1.5f;
 +    float const leap = std::min(JUMP_ATTACK_RANGE, std::max(0.0f, centre - stop));
-+    float const flight = 2.0f * JUMP_ATTACK_LIFT / JUMP_GRAVITY;
++    // the time in the air: the arc back down to the enemy's height (from the ground 0.52 s; from up in
++    // the air longer), so the leap's speed still lands it at sword reach
++    float const drop = std::max(0.0f, player->GetPositionZ() - target->GetPositionZ());
++    float const flight = (JUMP_ATTACK_LIFT + std::sqrt(JUMP_ATTACK_LIFT * JUMP_ATTACK_LIFT + 2.0f * JUMP_GRAVITY * drop)) /
++                         JUMP_GRAVITY;
 +    // no SetFacingTo: for a player it is a server-driven move that the Zelda client takes as losing
 +    // control, which ended the lock-on; locked on, the client already faces the enemy
 +    float const angle = player->GetAngle(target);
 +    player->SetOrientation(angle);
 +    player->KnockBackWithAngle(angle, leap / flight, JUMP_ATTACK_LIFT);
 +    state.jumpAttackAt = (now + uint32(flight * 1000.0f)) | 1;
++    state.jumpAttackGiveUpAt = now + 5000;
 +    state.jumpAttackTarget = target->GetObjectGuid();
 +    return true;
 +}
@@ -7741,7 +7759,12 @@ index 000000000..83c582e90
 +// the jump attack's landing: the strike, if the enemy is within reach
 +static void ZeldaJumpAttackLand(Player* player, ZeldaState& state)
 +{
-+    if (!state.jumpAttackAt || int32(WorldTimer::getMSTime() - state.jumpAttackAt) < 0)
++    uint32 const now = WorldTimer::getMSTime();
++    if (!state.jumpAttackAt || int32(now - state.jumpAttackAt) < 0)
++        return;
++    // the arc's time is up, but a leap from up in the air comes down later: wait for the touchdown
++    if (player->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR)) &&
++        int32(now - state.jumpAttackGiveUpAt) < 0 && !player->IsInWater())
 +        return;
 +    state.jumpAttackAt = 0;
 +    Unit* target = player->GetMap()->GetUnit(state.jumpAttackTarget);

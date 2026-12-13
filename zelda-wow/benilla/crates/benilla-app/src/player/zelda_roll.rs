@@ -7,8 +7,8 @@
 //! The ZeldaControls addon calls `ZeldaRollAnim(kind)` as it asks the server for the dodge
 //! (`.zroll f|l|r`, `.zflip`). Locked on (Z-targeting), left or right is the side jump instead
 //! (kinds 5 and 6, `.zroll l|r 5 j`): Link's small upright hop, about 3 yards, with no tumble, so the
-//! body's own jump and fall clips play through it. Forward is the jump attack (kind 7, `.zjump`): the
-//! server leaps the hero at the enemy, and the body plays the leaping strike (Special2H) on to its
+//! body's own jump and fall clips play through it. Forward is the jump attack (kind 7, `.zjump`; from the ground, or once in the
+//! air until he lands): the server leaps the hero at the enemy, and the body plays the leaping strike (Special2H) on to its
 //! sword-overhead pose in the air, holds it, and lets the downward slash go just before landing. The side rolls and the backflip are the server's knockbacks, or
 //! nothing (on cooldown, in the air, stunned), so those requests only arm the tumble: it starts
 //! when the push does within [`ARM_SECS`]. The forward roll is the client's own dash along the
@@ -42,6 +42,8 @@ const JUMP_ATTACK_SECS: f32 = 0.52;
 const JUMP_ATTACK_DRAW_SECS: f32 = 0.3;
 /// ...and let go this long before landing, so the slash meets the ground as the hero does.
 const JUMP_ATTACK_RELEASE_EARLY: f32 = 0.2;
+/// A jump attack still up in the air this long after its push lets the slash go anyway.
+const JUMP_ATTACK_GIVE_UP_SECS: f32 = 5.0;
 const ROLL_SOUNDS: [&str; 7] = [
     "Sound\\Character\\ZeldaHero\\HumanMaleFinal\\HumanMaleMainAttackC.wav",
     "Sound\\Character\\ZeldaHero\\HumanMaleFinal\\HumanMaleMainAttackB.wav",
@@ -102,8 +104,9 @@ pub(super) struct ZeldaRollState {
     spurs: usize,
     /// The plunge is diving: its landing is still to play.
     plunging: bool,
-    /// The jump attack's held sword-overhead pose lets go then (elapsed secs).
-    jump_release: Option<f32>,
+    /// The jump attack's held sword-overhead pose lets go no sooner than this (elapsed secs), and the
+    /// push that launched it (elapsed secs): `(earliest, launched)`.
+    jump_release: Option<(f32, f32)>,
 }
 
 fn trace(msg: impl FnOnce() -> String) {
@@ -177,6 +180,7 @@ fn tumble(
     body: Query<Option<&benilla_assets::ModelAnimations>, (With<Embodied>, Without<FlyCam>)>,
     own: Query<&crate::net::ObjectStore, (With<Embodied>, Without<FlyCam>)>,
     script: Option<NonSendMut<benilla_ui::script::UiScript>>,
+    world: benilla_world::collision::WorldCollision,
 ) {
     let now = time.elapsed_secs();
     // in the saddle the forward roll's key spurs the mount (the server's ZeldaSpur): no dash, which
@@ -341,7 +345,7 @@ fn tumble(
                         guard.held = true;
                         guard.start = true;
                         guard.draw_secs = JUMP_ATTACK_DRAW_SECS;
-                        state.jump_release = Some(since + lasts - JUMP_ATTACK_RELEASE_EARLY);
+                        state.jump_release = Some((since + lasts - JUMP_ATTACK_RELEASE_EARLY, since));
                     }
                 }
                 if let (true, Some((_, step)), Some(swings)) =
@@ -369,8 +373,15 @@ fn tumble(
             None => {}
         }
     }
-    if let Some(at) = state.jump_release {
-        if now >= at || player.airborne_since.is_none() && now - at > -JUMP_ATTACK_RELEASE_EARLY {
+    if let Some((at, launched)) = state.jump_release {
+        // the slash comes down as the ground comes up: from the ground the arc's own time; from up in the
+        // air (a jump attack after a jump or a fall) only once the ground is about the slash's time away
+        let reach = (-player.vel_y * JUMP_ATTACK_RELEASE_EARLY).max(0.6);
+        let near_ground = world
+            .ray_body(player.pos + Vec3::Y * 0.2, Dir3::NEG_Y, reach + 0.2)
+            .is_some();
+        let landed = player.airborne_since.is_none() && now - launched > 0.15;
+        if (now >= at && near_ground) || landed || now - launched > JUMP_ATTACK_GIVE_UP_SECS {
             state.jump_release = None;
             if let Some(sw) = swings.as_deref_mut() {
                 if sw.1.kind == 5 {
