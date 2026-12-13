@@ -1014,3 +1014,19 @@ installed on the PC with models in `E:\.ollama` (unused).
   006_mastery.sql.before-tabards 2f9443e6), patch-Z b2429438 (backup patch-Z.MPQ.before-tabards fc0850b3,
   rebuilt with tools/rebuild_spells_local.py: only Spell.dbc rows 40044-40049 added), mangosd.conf 6f5455c5
   (backup mangosd.conf.before-tabards 5298371b).
+
+## Tabard of Endless Steel (installed 2026-12-12)
+- Item 191220 (build_mastery.py: clone of the Tabard of Flame 23705), display 60310 = 37060's row on
+  TABARD_A_08STEELSKULL_CHEST_TU/TL (_M/_F) textures, option A "dark steel" (steel_tabard.py: luminance,
+  contrast 1.15, cool tint; reads the palette BLP's alpha by hand - Pillow returns alpha 0). Source textures
+  exported by the user with MPQ Editor to E:\wow\New folder\_download\extract\ITEM\TEXTURECOMPONENTS
+  (not in the public repo).
+- Spells 40050 (buff, Hand of Justice icon), 40051 Endless Steel (Hand of Justice clone, 1 extra attack).
+  Core: ZeldaTabardWeaponBuffs on every non-ranged weapon hit (extra swings included): Zelda.SteelTabardChance
+  (5) % casts 40051; inside Unit::DoExtraAttacks the new attack keeps the loop going, so it chains; at most
+  20 per run (ZeldaState::steelChain). Galahad gets it through Zelda.Gifts.
+- patch-Z rebuilt with tools/rebuild_steel_tabard_local.py (adds only Spell rows 40050/40051, display 60310
+  and the 4 textures).
+- Installed: mangosd dc4bd037 (backup mangosd.before-steel.exe bb050754), 006 9b986691 (backup
+  006_mastery.sql.before-steel e15d2430), patch-Z 49327670 (backup patch-Z.MPQ.before-steel b2429438),
+  mangosd.conf 4b673cc5 (backup mangosd.conf.before-steel 6f5455c5).
