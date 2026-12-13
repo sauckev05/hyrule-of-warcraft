@@ -1030,3 +1030,22 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed: mangosd dc4bd037 (backup mangosd.before-steel.exe bb050754), 006 9b986691 (backup
   006_mastery.sql.before-steel e15d2430), patch-Z 49327670 (backup patch-Z.MPQ.before-steel b2429438),
   mangosd.conf 4b673cc5 (backup mangosd.conf.before-steel 6f5455c5).
+
+## Lock-on, step 1 of the combat build order (installed 2026-12-12, commit b7c075c6)
+- Benilla player/zelda_lock.rs: LOCK_RANGE 30 yd (was 45); lets go on the target's death (unit_health 0), when
+  out of sight for SIGHT_GRACE 1 s (WorldCollision::ray_body both ways, chest height 1.5 yd); camera eases to
+  pitch LOCK_PITCH -0.28 + 0.5 x the target's rise angle (clamped -0.9..0.6) besides the yaw catch-up.
+  ZeldaLockNotices: fires ZELDA_LOCK (1/0) on every change and ZELDA_RIGHT_CLICK ("world"/"unit") in UiFeed.
+- target/click.rs act_on_right_click: an empty-world right-click no longer walks (click to move); it fires
+  ZELDA_RIGHT_CLICK "world"; a unit right-click interacts as before, then fires "unit". Deviation noted there.
+- ZeldaControls lockon.lua (new, in the .toc after ZeldaControls.lua): world right-click / Shift tap toggles
+  (ZeldaControls_ToggleLock, enemies only: TargetNearestEnemy then UnitCanAttack); a right-clicked enemy locks;
+  black bars 8% of the screen top and bottom slide in/out in 0.25 s (BACKGROUND strata); sends .zlock 1/0.
+  ZeldaControls_Target also locks enemies only.
+- Server .zlock (HandleZeldaLockCommand): the selected enemy casts 40052 Locked On on itself (Hunter's Mark
+  1130 clone: dummy aura, visual 3239 = the arrow, no threat); removed on .zlock 0 / a new lock (ZeldaState::lockMarked).
+- Installed: benilla.exe 694f06f7 (backup benilla.before-lockon.exe 26c5028e), mangosd f19fb02b (backup
+  mangosd.before-lockon.exe dc4bd037), 006 03bb008d (backup 006_mastery.sql.before-lockon 9b986691), patch-Z
+  fdc45d6f (backup patch-Z.MPQ.before-lockon 49327670; only Spell row 40052 added), benilla-config AddOns
+  ZeldaControls.lua b348d4ac / .toc 0f849131 (backups *.before-lockon.bak) + lockon.lua 6e4cf856.
+- The proposed 9-button map (shield to 2, items on 3/4, Shift+3/4 wheel, Shift+Q/E/S retired) is not applied yet.
