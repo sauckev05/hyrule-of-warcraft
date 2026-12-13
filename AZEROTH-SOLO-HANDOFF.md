@@ -1135,3 +1135,12 @@ installed on the PC with models in `E:\.ollama` (unused).
   from the events (no IsMouseButtonDown in this client). HELP text updated.
 - Installed: lockon.lua b1f74989 (backup .before-tap.bak 7c8cad80), ZeldaControls.lua 8fb667be (backup
   .before-tap.bak 7903e40b).
+
+## Jump attack in the air (installed 2026-12-13, commit 4baa0ec3)
+- Server: .zjump works airborne once (ZeldaState::jumpAttackAirUsed, reset in ZeldaPlayerUpdate once the hero is
+  off the JUMPING/FALLINGFAR flags or in water, with no jump attack pending). The flight is timed to the drop to the
+  enemy's height: t = (LIFT + sqrt(LIFT^2 + 2 g drop)) / g, so the leap still lands at sword reach. The landing
+  strike waits while the hero is still flagged airborne, up to jumpAttackGiveUpAt (5 s after the leap).
+- Benilla zelda_roll.rs: jump_release = (earliest, launched); the slash lets go once past the earliest time AND the
+  ground is within max(0.6, -vel_y * 0.2) yd below (ray_body), or on landing, or 5 s after the push.
+- Installed: mangosd 930e7bb3 (backup .before-airjump 337ab45e), benilla 5ea18655 (backup .before-airjump bc2e1300).
