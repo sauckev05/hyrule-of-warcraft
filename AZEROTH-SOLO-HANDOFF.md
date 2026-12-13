@@ -1049,3 +1049,12 @@ installed on the PC with models in `E:\.ollama` (unused).
   fdc45d6f (backup patch-Z.MPQ.before-lockon 49327670; only Spell row 40052 added), benilla-config AddOns
   ZeldaControls.lua b348d4ac / .toc 0f849131 (backups *.before-lockon.bak) + lockon.lua 6e4cf856.
 - The proposed 9-button map (shield to 2, items on 3/4, Shift+3/4 wheel, Shift+Q/E/S retired) is not applied yet.
+- Hold to lock (installed 2026-12-12, commit 756c5923): target/zelda_hold.rs (after latch_press_pick) fires
+  ZELDA_RIGHT_BUTTON "enemy" (press over an Attack-cursor unit, selected at once via SelectCommit), "world",
+  "friend" (unit, corpse or object: no lock) and "up"; lockon.lua locks on enemy/world and lets go on "up" only
+  for a lock the button started (Shift tap still toggles). Empty-world right-click still walks nowhere.
+- The hero's own summons are never enemies: ring.rs can_attack_between returns false for a unit whose
+  SUMMONEDBY/CREATEDBY/CHARMEDBY is the player (ObjectFields::object_guid added): Tab, UnitCanAttack, the
+  sword cursor and the lock skip Dragon's Call's whelps (they kept a hostile-looking faction).
+- Installed: benilla.exe 7a7e3bb5 (backup benilla.before-hold.exe 694f06f7), lockon.lua 7c8cad80 /
+  ZeldaControls.lua bfb8e30b (backups *.before-hold.bak).
