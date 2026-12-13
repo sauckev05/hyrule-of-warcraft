@@ -1183,3 +1183,11 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed: mangosd b12ade07 (backup .before-step4 930e7bb3), benilla c1c237b0 (.before-step4 08996f50), 006 3ebe7940
   (.before-step4 2644f40d), ZeldaControls.lua 9daceeb3 (.before-step4.bak 8fb667be), patch-Z 2e03a27f (.before-step4
   46ce075b).
+
+## TEST Van Cleef (installed 2026-12-13, commit 2e424381) - REMOVE after the user's step-4 test
+- ".zvancleef" (HandleZeldaTestVanCleefCommand, Chat.cpp/.h entries marked TEST) summons Edwin VanCleef (639) 8 yd in
+  front of the hero, SelectLevel(hero level), TEMPSPAWN_TIMED_OOC_OR_DEAD_DESPAWN 5 min; ".zvancleef off" despawns
+  him (ZeldaState::testVanCleef). Asked for near the bridge to Andorhal: the command places him wherever the hero
+  stands. ThreatOf treats entry 639 as Boss everywhere (keep this part: he only exists as the Deadmines boss).
+- To remove: drop the command, its Chat.cpp/.h lines and ZeldaState::testVanCleef; reinstall mangosd.
+- Installed: mangosd 2ffb37e1 (backup .before-vctest b12ade07).
