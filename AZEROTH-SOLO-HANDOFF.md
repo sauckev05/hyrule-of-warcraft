@@ -1058,3 +1058,13 @@ installed on the PC with models in `E:\.ollama` (unused).
   sword cursor and the lock skip Dragon's Call's whelps (they kept a hostile-looking faction).
 - Installed: benilla.exe 7a7e3bb5 (backup benilla.before-hold.exe 694f06f7), lockon.lua 7c8cad80 /
   ZeldaControls.lua bfb8e30b (backups *.before-hold.bak).
+
+## Untouchable after a big hit, step 2 of the combat build order (installed 2026-12-12, commit 28ef87d3)
+- ZeldaModifyIncomingDamage (end): a blow from another unit taking Zelda.BigHitPercent (25) % of max health
+  or more, that does not kill, extends ZeldaState::invulnerableUntil (the roll's window, so every damage is 0)
+  by Zelda.BigHitInvulnMs (1000), casts 40053 Untouchable (Stealth 1784 clone, dummy aura, visual 184 =
+  see-through in Benilla, can't cancel) and KnockBackFrom(attacker, 7, 3) unless mounted/flying.
+  ZeldaPlayerUpdate removes 40053 when ZeldaState::bigHitUntil passes.
+- Installed: mangosd 5337a7f8 (backup mangosd.before-untouchable.exe f19fb02b), 006 103bc2c7 (backup
+  006_mastery.sql.before-untouchable 03bb008d), patch-Z c60bb54b (backup patch-Z.MPQ.before-untouchable fdc45d6f;
+  only Spell row 40053 added).
