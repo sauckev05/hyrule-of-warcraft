@@ -1106,3 +1106,20 @@ installed on the PC with models in `E:\.ollama` (unused).
     attack log a line each to Server.log. Read Server.log after the next test; remove the trace once found.
   - Installed: mangosd bec9d524 (backup mangosd.before-lockfix.exe 5d1e0879), benilla 2f2638b0 (backup
     benilla.before-lockfix.exe 313dfbfb).
+- Jump attack hit + cooldown, lock sight (installed 2026-12-12, commit 10cf30e7):
+  - The boomerang trace found no boomerang command in the next test (44 zjump, no zboomerang); the trace is removed.
+  - 3 s cooldown (ZeldaState::jumpAttackReadyAt, JUMP_ATTACK_COOLDOWN_MS; notification "The jump attack is not
+    ready (N s)"), on top of the shared 0.9 s dodge cooldown.
+  - Landing (always, hit or miss): PlaySpellVisual(player, 40056, {player}) - SpellVisual 7899 = cast kit 1066
+    (Charge's DustCloud_Land at the feet) + impact kit 1284 (shake group 3: CameraShakes 1, 2 in, 0.4 s) on the hero.
+  - Hit: 40054 now uses SpellVisual 7898 = impact kit 1666 (Concussion Blow: Slam_Impact_Chest, flinch anim 10,
+    sound 42 m1hSwordHitMetalShieldCrit). Then InterruptNonMeleeSpells + 40055 Jump Attack daze (Charge Stun 7922
+    clone, 1 s, StunSwirl state). No push-back.
+  - build_mastery: KIT_VISUALS {new visual: (stock visual, [precast, cast, impact, state, statedone, channel])}.
+    SpellVisualKit.dbc is NOT patched: patch.MPQ (1.9 GB, not staged) may hold a newer one than dbc.MPQ, so only
+    stock kits are reused. patch-Z: Spell 40055/40056 added, 40054 visual 7898; SpellVisual 7898/7899 added.
+  - Lock-on sight (zelda_lock.rs): the lock dropped exactly 1 s after locking on at range (bow test): the client's
+    chest ray was blocked while the server's LOS was clear. Now clear at any of three heights (0.9/1.5/2.3), hits
+    within 1 yd of either end ignored, SIGHT_GRACE 2.5 s.
+  - Installed: mangosd 337ab45e (backup .before-jumphit bec9d524), benilla bc2e1300 (backup .before-jumphit
+    2f2638b0), 006 2644f40d (backup .before-jumphit 8efed4ff), patch-Z 46ce075b (backup .before-jumphit 08eeb590).
