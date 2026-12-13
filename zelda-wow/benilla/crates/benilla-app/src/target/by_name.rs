@@ -586,6 +586,28 @@ impl SelectCommit<'_, '_> {
         }
     }
 
+    /// Zelda of Warcraft: the selected unit, for the lock-on ([`crate::player::ZeldaLock`]).
+    pub(crate) fn selected(&self) -> Option<Entity> {
+        self.selection.target
+    }
+
+    /// Zelda of Warcraft: select `entity` as a click would; the lock-on moves to the next enemy
+    /// attacking the hero when its target dies.
+    pub(crate) fn zelda_select(&mut self, entity: Entity, guid: u64) {
+        self.commit(entity, guid);
+    }
+
+    /// Zelda of Warcraft: whether the hero may attack `entity` (never his own summons).
+    pub(crate) fn zelda_attackable(&self, entity: Entity) -> bool {
+        let me = self.me.single().ok();
+        super::relations::can_attack(
+            self.stores.get(entity).ok(),
+            self.factions.as_deref(),
+            &self.reputations,
+            me.and_then(|(_, store, _)| store),
+        )
+    }
+
     /// Whether we are mid-swing, which a deselect stops.
     pub(super) fn engaged(&self) -> bool {
         self.me.single().is_ok_and(|(_, _, engaged)| engaged)

@@ -3,7 +3,8 @@
 //! strafe instead of turning ([`super::input::move_axes`] reads [`Player::zelda_locked`]), so
 //! walking sideways circles the target. The lock is driven by the `ZeldaLock(mode)` script global,
 //! which the ZeldaControls addon binds (Shift tap, right-click), and lets go when the target dies,
-//! is gone, is deselected, runs past [`LOCK_RANGE`] or stays out of sight for [`SIGHT_GRACE`].
+//! is gone, is deselected, runs past [`LOCK_RANGE`] or stays out of sight for [`SIGHT_GRACE`]; when the
+//! locked enemy dies in a fight, the lock moves to the nearest enemy still attacking the hero.
 //!
 //! Every change of the lock fires `ZELDA_LOCK` (1 on, 0 off) to the addon, which draws the black
 //! bars and asks the server for the marker over the enemy; the right mouse button fires
@@ -18,7 +19,6 @@ use super::camera::FlyCam;
 use super::follow::{bearing_to, steer, wrap_pi};
 use super::state::Player;
 use crate::net::ObjectStore;
-use crate::target::Selection;
 
 /// Past this many yards the lock lets go, like Ocarina's lock breaking when the enemy runs off.
 const LOCK_RANGE: f32 = 30.0;
@@ -111,21 +111,38 @@ fn steer_zelda_lock(
     mut lock: ResMut<ZeldaLock>,
     mut notices: ResMut<ZeldaLockNotices>,
     mut player: ResMut<Player>,
-    selection: Res<Selection>,
+    mut commit: crate::target::SelectCommit,
     transforms: Query<&Transform, Without<FlyCam>>,
     stores: Query<&ObjectStore>,
+    units: Query<(Entity, &crate::net::Guid), Without<crate::net::SelfPlayer>>,
+    me: Query<&crate::net::Guid, With<crate::net::SelfPlayer>>,
     world: benilla_world::collision::WorldCollision,
     mut cams: Query<&mut FlyCam>,
 ) {
-    let target_pos = selection
-        .target
+    let mut selected = commit.selected();
+    let dead = |e: Option<Entity>| {
+        e.and_then(|e| stores.get(e).ok()).and_then(|s| s.0.unit_health()) == Some(0)
+    };
+    // The locked enemy fell (or vanished) in a fight: the lock moves on to the nearest enemy still
+    // attacking the hero, as Ocarina's Z jumps to the next foe, instead of letting go.
+    let gone = selected.and_then(|e| transforms.get(e).ok()).is_none();
+    if lock.on && lock.pending.is_none() && (gone || dead(selected)) {
+        let my_guid = me.single().ok().map(|g| g.0);
+        if let Some((next, guid)) = my_guid.and_then(|my_guid| {
+            next_attacker(my_guid, selected, &player, &units, &stores, &transforms, &commit)
+        }) {
+            info!("zelda: Z-target moves to the next attacker, guid {guid:#x}");
+            commit.zelda_select(next, guid);
+            selected = Some(next);
+            lock.unseen = 0.0;
+            // the addon re-marks the new enemy (`.zlock 1`): the arrow follows the lock
+            notices.lock_changes.push(true);
+        }
+    }
+    let target_pos = selected
         .and_then(|e| transforms.get(e).ok())
         .map(|t| t.translation);
-    let target_dead = selection
-        .target
-        .and_then(|e| stores.get(e).ok())
-        .and_then(|s| s.0.unit_health())
-        == Some(0);
+    let target_dead = dead(selected);
 
     if let Some(mode) = lock.pending.take() {
         let want = match mode {
@@ -158,6 +175,46 @@ fn steer_zelda_lock(
         notices.told = lock.on;
         notices.lock_changes.push(lock.on);
     }
+}
+
+/// `UNIT_FLAG_IN_COMBAT`.
+const IN_COMBAT: u32 = 0x0008_0000;
+
+/// The nearest living unit, within [`LOCK_RANGE`], in combat with the hero's guid as its target and
+/// attackable by him: an enemy still attacking him.
+#[allow(clippy::too_many_arguments)]
+fn next_attacker(
+    my_guid: u64,
+    skip: Option<Entity>,
+    player: &Player,
+    units: &Query<(Entity, &crate::net::Guid), Without<crate::net::SelfPlayer>>,
+    stores: &Query<&ObjectStore>,
+    transforms: &Query<&Transform, Without<FlyCam>>,
+    commit: &crate::target::SelectCommit,
+) -> Option<(Entity, u64)> {
+    let mut best: Option<(f32, Entity, u64)> = None;
+    for (entity, guid) in units.iter() {
+        if Some(entity) == skip {
+            continue;
+        }
+        let Ok(store) = stores.get(entity) else {
+            continue;
+        };
+        let attacking = store.0.unit_target() == Some(my_guid)
+            && store.0.unit_health().is_some_and(|h| h > 0)
+            && store.0.unit_flags() & IN_COMBAT != 0;
+        if !attacking || !commit.zelda_attackable(entity) {
+            continue;
+        }
+        let Ok(t) = transforms.get(entity) else {
+            continue;
+        };
+        let d = (t.translation - player.pos).length();
+        if d <= LOCK_RANGE && best.is_none_or(|(bd, ..)| d < bd) {
+            best = Some((d, entity, guid.0));
+        }
+    }
+    best.map(|(_, e, g)| (e, g))
 }
 
 #[allow(clippy::too_many_arguments)]
