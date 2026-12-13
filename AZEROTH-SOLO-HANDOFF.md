@@ -1156,3 +1156,30 @@ installed on the PC with models in `E:\.ollama` (unused).
   .zlock 1 (the arrow moves). No attacker left: the lock lets go as before. Out of range / out of sight still
   let go. New SelectCommit helpers in target/by_name.rs: selected(), zelda_select(), zelda_attackable().
 - Installed: benilla 08996f50 (backup .before-nextlock 0ca8fe10).
+
+## Step 4: light swings + heavy blows told on the enemy, Van Cleef first (installed 2026-12-13, commit 7b8b65a1)
+- Approved from render vancleef_heavy_blow_render.png (tools/jump_attack_render/windup.py: the human male mannequin,
+  Special1H held at 0.30, the red ramp, the lunge at 0.52).
+- Server (Zelda.FairFightEntries, code default "639" = Edwin VanCleef; conf can list more entries):
+  - ZeldaEnemyMeleeMultiplier: their swings use Zelda.LightSwingDamageRate (1.5) instead of EliteMeleeDamageRate (6).
+  - ZeldaEnemyMechanics casts 40057 (FAIR_HEAVY_BLOW) instead of 40011 for them: same HeavyInterval (boss 7-10 s),
+    same HeavyShare (boss 40% of max health) + knockdown, resolved by ZeldaHeavyBlowLands (dodge/roll/out of reach:
+    nothing; shield in front: block + 2 s stagger). PlayDistanceSound(700 UnsheathMetal) at the start; no area
+    trigger message; ZeldaEnemyCharge returns its own 1.3 s (no ZCAST cast bar, no 1.5 s minimum).
+- Weapon parry removed (Zelda.WeaponParry default false): ZeldaParryHolds returns false (no swing/ability/stun
+  parries, no parried heavy blows); .zshield without a shield raises nothing; the addon's guard key does nothing
+  without a shield (HELP "3 shield (hold)", binding "Shield (hold)"). Planned for that key (checklist): Arms Guard
+  Crush, Fury Dash Step + Flurry Rush, after step 4.
+- Content: 40057 Heavy Blow (1464 clone like 40011, CastingTimeIndex 50 = 1300 ms, SpellVisual 7900); KIT_VISUALS
+  7900 = precast kit 324 (Heroic Strike's cast kit: anim 57 only). patch-Z: Spell 40057, SpellVisual 7900 added.
+- Benilla creature_anim/zelda_windup.rs (WINDUP_SPELLS [40057]):
+  - zelda_windup_pose (after drive_animations): the CastHold clip (57) runs to WINDUP_POSE 0.30 in 0.35 s and
+    freezes; released (speed 1) 0.2 s before Casting.until; spell_visual's Go edge keeps the CastHold for windup
+    spells and inserts ZeldaLunge, which removes the CastHold at 0.92 of the clip (or 1.5 s).
+  - zelda_windup_tint: ZeldaWindupTint ramps white -> (255,60,45) over the cast, fades over 0.4 s after;
+    aura_visual::chained_tint lets it outrank an aura tint. No creep toward the hero yet (render showed one).
+- Local cargo test of benilla-app could not finish here (the test build is killed for memory on this machine);
+  cargo check is clean.
+- Installed: mangosd b12ade07 (backup .before-step4 930e7bb3), benilla c1c237b0 (.before-step4 08996f50), 006 3ebe7940
+  (.before-step4 2644f40d), ZeldaControls.lua 9daceeb3 (.before-step4.bak 8fb667be), patch-Z 2e03a27f (.before-step4
+  46ce075b).
