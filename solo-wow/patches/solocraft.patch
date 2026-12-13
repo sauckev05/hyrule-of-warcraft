@@ -2093,10 +2093,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..266d4a93e 100644
+index ffa25ba3d..cfab8aef7 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,23 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,24 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2117,14 +2117,15 @@ index ffa25ba3d..266d4a93e 100644
 +        { "zbow",           SEC_PLAYER,         false, &ChatHandler::HandleZeldaBowCommand,            "", nullptr },
 +        { "zboomerang",     SEC_PLAYER,         false, &ChatHandler::HandleZeldaBoomerangCommand,      "", nullptr },
 +        { "zlock",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaLockCommand,           "", nullptr },
++        { "zjump",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaJumpAttackCommand,     "", nullptr },
          { "guid",           SEC_GAMEMASTER,     false, &ChatHandler::HandleGUIDCommand,                "", nullptr },
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..232e69dcd 100644
+index 00fde0a85..30ac0c970 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,24 @@ class ChatHandler
+@@ -679,6 +679,25 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2146,6 +2147,7 @@ index 00fde0a85..232e69dcd 100644
 +        bool HandleZeldaBowCommand(char* args);
 +        bool HandleZeldaBoomerangCommand(char* args);
 +        bool HandleZeldaLockCommand(char* args);
++        bool HandleZeldaJumpAttackCommand(char* args);
          bool HandleTaxiCheatCommand(char* args);
          bool HandleWhispersCommand(char* args);
          bool HandleWhisperRestrictionCommand(char* args);
@@ -2192,10 +2194,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..490190030
+index 000000000..4f7f91643
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7174 @@
+@@ -0,0 +1,7243 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2373,6 +2375,8 @@ index 000000000..490190030
 +        uint32 steelChain = 0;                          // Tabard of Endless Steel: extra swings granted in this run
 +        ObjectGuid lockMarked;                          // the enemy wearing lock-on's marker (.zlock)
 +        uint32 bigHitUntil = 0;                         // untouchable after a big hit until then (getMSTime)
++        uint32 jumpAttackAt = 0;                        // the jump attack lands then (getMSTime), 0: none
++        ObjectGuid jumpAttackTarget;                    // and strikes this enemy
 +        int8 dualWielding = -1;                         // the main hand's damage was last set for this
 +        // the dungeon clear progress last sent to the client ("killed;total;section")
 +        std::string lastClearReport;
@@ -3776,6 +3780,7 @@ index 000000000..490190030
 +}
 +
 +static void ZeldaEnemyMechanics(Player* player, ZeldaState& state);
++static void ZeldaJumpAttackLand(Player* player, ZeldaState& state);
 +static void ZeldaGifts(Player* player);
 +static void ZeldaTakeBack(Player* player);
 +static void ZeldaResetOnce(Player* player);
@@ -3951,6 +3956,10 @@ index 000000000..490190030
 +            FitStanceWeapons(player, form);
 +        }
 +    }
++
++    // the jump attack's landing strike
++    if (state.jumpAttackAt)
++        ZeldaJumpAttackLand(player, state);
 +
 +    // the untouchable moment after a big hit is over: the hero is solid again
 +    if (state.bigHitUntil && int32(WorldTimer::getMSTime() - state.bigHitUntil) >= 0)
@@ -7662,12 +7671,74 @@ index 000000000..490190030
 +        }
 +    }
 +    // the forward roll is the client's dash of about 14 yards along the ground (0.65 s); the side
-+    // rolls are hops of about 4.5 yards that tumble for 0.36 s
++    // rolls are hops of about 4.5 yards that tumble for 0.36 s; locked on (".zroll l 5 j"), the side
++    // jump is a higher hop over the same 4.5 yards, 0.47 s in the air, with no tumble
++    bool const sideJump = args && std::strchr(args, 'j');
 +    if (offset == 0.0f)
 +        ZeldaDodge(player, offset, 21.5f, 0.0f, 650);
++    else if (sideJump)
++        ZeldaDodge(player, offset, 9.6f, 4.5f, 470);
 +    else
 +        ZeldaDodge(player, offset, 14.5f, 3.0f, 360);
 +    return true;
++}
++
++// The jump attack (".zjump", locked on, forward + key 5): the hero leaps at the selected enemy, up to
++// JUMP_ATTACK_RANGE yards, landing at sword reach (the client plays the leaping strike, Special2H),
++// and the landing strikes it for twice the weapon's damage (Jump Attack, a melee-class strike that
++// crits like a hit). It shares the rolls' cooldown.
++static float const JUMP_ATTACK_RANGE = 8.0f;
++static float const JUMP_ATTACK_LIFT = 5.0f;             // 0.52 s in the air, about 0.65 yd up (the clip hops too)
++static float const JUMP_GRAVITY = 19.29f;
++static uint32 const JUMP_ATTACK_SPELL = 40054;          // build_mastery.py JUMP_ATTACK
++
++bool ChatHandler::HandleZeldaJumpAttackCommand(char* /*args*/)
++{
++    Player* player = m_session->GetPlayer();
++    // key 5 in the saddle spurs the mount, whatever the lock
++    if (player->IsMounted() && !player->IsTaxiFlying())
++    {
++        ZeldaSpur(player);
++        return true;
++    }
++    if (!CanAct(player) || player->IsInWater() ||
++        player->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR)))
++        return true;
++    Unit* target = player->GetMap()->GetUnit(player->GetSelectionGuid());
++    if (!target || target == player || !target->IsAlive() || !player->IsEnemy(target))
++        return true;
++    ZeldaState& state = StateFor(player);
++    uint32 const now = WorldTimer::getMSTime();
++    if (now < state.dodgeReadyAt)
++        return true;
++    state.dodgeReadyAt = now + DODGE_COOLDOWN_MS;
++
++    float const centre = player->GetDistance2d(target->GetPositionX(), target->GetPositionY());
++    float const stop = target->GetObjectBoundingRadius() + 1.5f;
++    float const leap = std::min(JUMP_ATTACK_RANGE, std::max(0.0f, centre - stop));
++    float const flight = 2.0f * JUMP_ATTACK_LIFT / JUMP_GRAVITY;
++    float const angle = player->GetAngle(target);
++    player->SetFacingTo(angle);
++    player->KnockBackWithAngle(angle, leap / flight, JUMP_ATTACK_LIFT);
++    state.jumpAttackAt = (now + uint32(flight * 1000.0f)) | 1;
++    state.jumpAttackTarget = target->GetObjectGuid();
++    return true;
++}
++
++// the jump attack's landing: the strike, if the enemy is within reach
++static void ZeldaJumpAttackLand(Player* player, ZeldaState& state)
++{
++    if (!state.jumpAttackAt || int32(WorldTimer::getMSTime() - state.jumpAttackAt) < 0)
++        return;
++    state.jumpAttackAt = 0;
++    Unit* target = player->GetMap()->GetUnit(state.jumpAttackTarget);
++    state.jumpAttackTarget = ObjectGuid();
++    if (!target || !target->IsAlive() || !player->IsAlive() || !player->CanReachWithMeleeAttack(target, 1.5f))
++        return;
++    player->SetFacingToObject(target);
++    int32 const damage = std::max<int32>(1, int32(player->CalculateDamage(BASE_ATTACK, false)) * 2);
++    player->CastCustomSpell(target, JUMP_ATTACK_SPELL, &damage, nullptr, nullptr,
++                            TriggerCastFlags(TRIGGERED_OLD_TRIGGERED | TRIGGERED_IGNORE_COSTS));
 +}
 +
 +bool ChatHandler::HandleZeldaFlipCommand(char* args)

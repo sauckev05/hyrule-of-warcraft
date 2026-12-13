@@ -30,11 +30,16 @@ local BOW_DRAW_DELAY = 0.25    -- held this long, the hero stops and draws; a qu
 local bowDrawing = false       -- ".zbow draw" went out: the hero stands rooted until the key is let go
 
 -- the roll the Zelda client tumbles the hero through when the server's push lands: 1 forward,
--- 2 left, 3 right, 4 the backflip
-local ROLL_KINDS = { [".zroll f"] = 1, [".zroll l"] = 2, [".zroll r"] = 3, [".zflip"] = 4 }
+-- 2 left, 3 right, 4 the backflip; locked on, 5 and 6 the side jumps (no tumble) and 7 the jump
+-- attack (the leaping strike, sword raised in the air, the slash as he lands)
+local ROLL_KINDS = { [".zroll f"] = 1, [".zroll l"] = 2, [".zroll r"] = 3, [".zflip"] = 4,
+	[".zroll l 5 j"] = 5, [".zroll r 5 j"] = 6, [".zjump"] = 7 }
 
 function ZeldaControls_Command(cmd)
 	local base, key5 = string.gsub(cmd, " 5$", "")  -- key 5's rolls carry a " 5" for the server
+	if ROLL_KINDS[cmd] then
+		base, key5 = cmd, 1                          -- the locked-on moves: key 5 too
+	end
 	if ROLL_KINDS[base] and ZeldaRollAnim then
 		-- key 5 also tells the client, which strikes the mount as the press spurs it in the saddle
 		-- at five red circles the server takes no more spurs, so the rider does not strike the mount
@@ -75,6 +80,23 @@ Track("StrafeRightStart", "StrafeRightStop", "strafeRight")
 function ZeldaControls_Roll()
 	local cmd = ".zroll f"
 	local steering = IsMouselooking and IsMouselooking()
+	local left = held.turnLeft or held.strafeLeft
+	local right = held.turnRight or held.strafeRight
+	-- Locked on (Z-targeting) the moves are Link's: back the backflip, left or right the side jump,
+	-- forward (or standing) the jump attack at the locked enemy
+	if ZeldaLockOn then
+		if held.back then
+			cmd = ".zflip 5"
+		elseif left and not right then
+			cmd = ".zroll l 5 j"
+		elseif right and not left then
+			cmd = ".zroll r 5 j"
+		else
+			cmd = ".zjump"
+		end
+		ZeldaControls_Command(cmd)
+		return
+	end
 	if held.back then
 		cmd = ".zflip"
 	elseif steering and (held.turnLeft or held.strafeLeft) and not (held.turnRight or held.strafeRight) then
@@ -428,7 +450,7 @@ local DEFAULT_KEYS = {
 -- keys older versions used; freed if they still hold a Zelda move
 local OLD_KEYS = { "F", "G", "R", "V", "H", "Z", "SHIFT-W", "SHIFT-A", "SHIFT-D" }
 local KEYS_VERSION = 9
-local HELP = "|cff33ff99Zelda Controls|r: hold the right mouse button to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; leaping strike in Berserker Stance; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold; parry without a shield), 4 boomerang, 5 roll, 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
+local HELP = "|cff33ff99Zelda Controls|r: hold the right mouse button to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; leaping strike in Berserker Stance; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold; parry without a shield), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
 
 local frame = CreateFrame("Frame", "ZeldaControlsFrame", UIParent)
 frame:RegisterEvent("VARIABLES_LOADED")

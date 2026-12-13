@@ -329,6 +329,15 @@ SPELLS += [
           tooltip='Untouchable.')),
 ]
 
+# The jump attack (ZeldaCommands.cpp, HandleZeldaJumpAttackCommand): locked on, forward + key 5 leaps at the
+# enemy and the landing strikes it for twice the weapon's damage; like Leaping Strike, a plain melee-class
+# physical strike (2816) whose damage the server sets, so it crits like melee
+JUMP_ATTACK, LEAPING_STRIKE_SOURCE = 40054, 2816
+SPELLS += [
+    (JUMP_ATTACK, LEAPING_STRIKE_SOURCE, 'Jump Attack',
+     'Leaps at the locked-on enemy and strikes it on landing for twice your weapon damage.', {}),
+]
+
 # stock items changed in place: {item entry: {item_template column: value}}
 ITEM_EDITS = {
     DIAMOND_FLASK: dict(spellid_1=DIAMOND_FLASK_WORN, spelltrigger_1=1, spellcharges_1=0, spellppmRate_1=0,

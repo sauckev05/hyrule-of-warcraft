@@ -5,7 +5,11 @@
 //! for the forward roll and the backflip instead, at the rate that fits the arc.
 //!
 //! The ZeldaControls addon calls `ZeldaRollAnim(kind)` as it asks the server for the dodge
-//! (`.zroll f|l|r`, `.zflip`). The side rolls and the backflip are the server's knockbacks, or
+//! (`.zroll f|l|r`, `.zflip`). Locked on (Z-targeting), left or right is the side jump instead
+//! (kinds 5 and 6, `.zroll l|r 5 j`): the same push a little higher, with no tumble, so the body's
+//! own jump and fall clips play through it. Forward is the jump attack (kind 7, `.zjump`): the
+//! server leaps the hero at the enemy, and the body plays the leaping strike (Special2H) on to its
+//! sword-overhead pose in the air, holds it, and lets the downward slash go just before landing. The side rolls and the backflip are the server's knockbacks, or
 //! nothing (on cooldown, in the air, stunned), so those requests only arm the tumble: it starts
 //! when the push does within [`ARM_SECS`]. The forward roll is the client's own dash along the
 //! ground, like a run at roll speed (the controller runs [`super::state::ZeldaDash`]), so it
@@ -22,18 +26,27 @@ use crate::net::Embodied;
 
 /// How long an asked-for roll waits for the server's push before it is dropped (s).
 const ARM_SECS: f32 = 0.5;
-/// How long each roll tumbles (s), by kind: the forward roll, the side rolls and the backflip. The
-/// server makes every blow a dodge for the same time (`HandleZeldaRollCommand`,
+/// How long each roll tumbles (s), by kind: the forward roll, the side rolls, the backflip and the
+/// side jumps. The server makes every blow a dodge for the same time (`HandleZeldaRollCommand`,
 /// `HandleZeldaFlipCommand`); the forward roll ends a little after its arc lands.
-const ROLL_SECS: [f32; 4] = [0.65, 0.36, 0.36, 0.726];
+const ROLL_SECS: [f32; 7] = [0.65, 0.36, 0.36, 0.726, 0.47, 0.47, JUMP_ATTACK_SECS];
 /// The backflip's own clip is its turn up to the landing (port_roll.py keeps 500 ms of 600): it
 /// plays at the pace the whole 600 ms had over the arc, and the arc's last moment is the fall pose.
 const BACKFLIP_CLIP_SHARE: f32 = 500.0 / 600.0;
 /// The hero's grunt as each roll leaves the ground, by kind: the forward roll, the side rolls and
 /// the backflip (the young hero's attack exertions, patch-Z's copy of `SoundEntries` 2941 in his
 /// own voice, build_hero.py).
-const ROLL_SOUNDS: [&str; 4] = [
+/// The jump attack's time in the air (the server's `JUMP_ATTACK_LIFT` arc: 2 × 5.0 / 19.29 s).
+const JUMP_ATTACK_SECS: f32 = 0.52;
+/// The leaping strike's sword-overhead pose is reached this soon after the push...
+const JUMP_ATTACK_DRAW_SECS: f32 = 0.3;
+/// ...and let go this long before landing, so the slash meets the ground as the hero does.
+const JUMP_ATTACK_RELEASE_EARLY: f32 = 0.2;
+const ROLL_SOUNDS: [&str; 7] = [
     "Sound\\Character\\ZeldaHero\\HumanMaleFinal\\HumanMaleMainAttackC.wav",
+    "Sound\\Character\\ZeldaHero\\HumanMaleFinal\\HumanMaleMainAttackB.wav",
+    "Sound\\Character\\ZeldaHero\\HumanMaleFinal\\HumanMaleMainAttackB.wav",
+    "Sound\\Character\\ZeldaHero\\HumanMaleFinal\\HumanMaleMainAttackA.wav",
     "Sound\\Character\\ZeldaHero\\HumanMaleFinal\\HumanMaleMainAttackB.wav",
     "Sound\\Character\\ZeldaHero\\HumanMaleFinal\\HumanMaleMainAttackB.wav",
     "Sound\\Character\\ZeldaHero\\HumanMaleFinal\\HumanMaleMainAttackA.wav",
@@ -89,6 +102,8 @@ pub(super) struct ZeldaRollState {
     spurs: usize,
     /// The plunge is diving: its landing is still to play.
     plunging: bool,
+    /// The jump attack's held sword-overhead pose lets go then (elapsed secs).
+    jump_release: Option<f32>,
 }
 
 fn trace(msg: impl FnOnce() -> String) {
@@ -305,9 +320,9 @@ fn tumble(
         match started {
             // the push landed: the arc's time in the air is the turn's
             Some(since) => {
-                let lasts = ROLL_SECS[usize::from(kind.clamp(1, 4) - 1)];
+                let lasts = ROLL_SECS[usize::from(kind.clamp(1, 7) - 1)];
                 sounds.write(crate::sound::ZeldaRollSound(
-                    ROLL_SOUNDS[usize::from(kind.clamp(1, 4) - 1)],
+                    ROLL_SOUNDS[usize::from(kind.clamp(1, 7) - 1)],
                     1.0,
                 ));
                 // a model with the roll's own clip plays it over the arc; the rest turn whole
@@ -317,6 +332,18 @@ fn tumble(
                         .flatten()
                         .is_some_and(|a| a.clips.iter().any(|c| c.anim_id == clip))
                 });
+                // the jump attack: the leaping strike on to its sword-overhead pose, held in the
+                // air as a guard key holds its pose (kind 5), let go just before landing
+                if kind == 7 {
+                    if let Some(swings) = swings.as_deref_mut() {
+                        let guard = &mut swings.1;
+                        guard.kind = 5;
+                        guard.held = true;
+                        guard.start = true;
+                        guard.draw_secs = JUMP_ATTACK_DRAW_SECS;
+                        state.jump_release = Some(since + lasts - JUMP_ATTACK_RELEASE_EARLY);
+                    }
+                }
                 if let (true, Some((_, step)), Some(swings)) =
                     (has_clip, own_clip(kind), swings.as_deref_mut())
                 {
@@ -340,6 +367,17 @@ fn tumble(
                 state.armed = None;
             }
             None => {}
+        }
+    }
+    if let Some(at) = state.jump_release {
+        if now >= at || player.airborne_since.is_none() && now - at > -JUMP_ATTACK_RELEASE_EARLY {
+            state.jump_release = None;
+            if let Some(sw) = swings.as_deref_mut() {
+                if sw.1.kind == 5 {
+                    sw.1.held = false;
+                }
+            }
+            trace(|| "jump attack slash".to_string());
         }
     }
     if let Some((_, start, lasts, _)) = state.rolling {
@@ -369,8 +407,8 @@ fn turn_body(
         state.written = None;
         return;
     };
-    // the clip turns the body itself
-    if own {
+    // the clip turns the body itself; the side jumps do not turn at all
+    if own || kind >= 5 {
         return;
     }
     let p = (time.elapsed_secs() - start) / lasts;

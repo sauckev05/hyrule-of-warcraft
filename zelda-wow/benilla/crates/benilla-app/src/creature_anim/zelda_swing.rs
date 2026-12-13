@@ -133,6 +133,9 @@ pub(crate) const MOUNT_PUNCH: (u16, usize) = (17, 0);
 pub(crate) const PLUNGE_CLIP: (u16, usize) = (58, 0);
 pub(crate) const PLUNGE_POSE: f32 = 0.7;
 pub(crate) const PLUNGE_DRAW_SECS: f32 = 0.25;
+/// The jump attack (kind 5, player::zelda_roll): the same Special2H, held where the hero is up in
+/// the air with the sword raised overhead, then let go into the downward slash as he lands.
+pub(crate) const JUMP_ATTACK_POSE: f32 = 0.42;
 /// A landing clip of its own (step 10), unused while the strike's rest is the landing.
 pub(crate) const PLUNGE_LANDING: (u16, usize) = (116, 0); // KneelEnd: down on one knee, then up
 
@@ -145,6 +148,7 @@ pub(super) fn hold_pose(kind: u8) -> f32 {
     match kind {
         3 => DRAW_POSE,
         4 => PLUNGE_POSE,
+        5 => JUMP_ATTACK_POSE,
         _ => GUARD_POSE,
     }
 }
@@ -162,7 +166,7 @@ pub(super) fn guard_clip(kind: u8, main: Option<(u8, u8)>, ranged: Option<(u8, u
     if kind == 3 {
         return super::select::ranged_load_anim(ranged);
     }
-    if kind == 4 {
+    if kind == 4 || kind == 5 {
         return PLUNGE_CLIP.0;
     }
     super::select::defense_anim(3, main).unwrap_or(21)
