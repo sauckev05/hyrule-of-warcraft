@@ -6,8 +6,8 @@
 //!
 //! The ZeldaControls addon calls `ZeldaRollAnim(kind)` as it asks the server for the dodge
 //! (`.zroll f|l|r`, `.zflip`). Locked on (Z-targeting), left or right is the side jump instead
-//! (kinds 5 and 6, `.zroll l|r 5 j`): the same push a little higher, with no tumble, so the body's
-//! own jump and fall clips play through it. Forward is the jump attack (kind 7, `.zjump`): the
+//! (kinds 5 and 6, `.zroll l|r 5 j`): Link's small upright hop, about 3 yards, with no tumble, so the
+//! body's own jump and fall clips play through it. Forward is the jump attack (kind 7, `.zjump`): the
 //! server leaps the hero at the enemy, and the body plays the leaping strike (Special2H) on to its
 //! sword-overhead pose in the air, holds it, and lets the downward slash go just before landing. The side rolls and the backflip are the server's knockbacks, or
 //! nothing (on cooldown, in the air, stunned), so those requests only arm the tumble: it starts
@@ -29,7 +29,7 @@ const ARM_SECS: f32 = 0.5;
 /// How long each roll tumbles (s), by kind: the forward roll, the side rolls, the backflip and the
 /// side jumps. The server makes every blow a dodge for the same time (`HandleZeldaRollCommand`,
 /// `HandleZeldaFlipCommand`); the forward roll ends a little after its arc lands.
-const ROLL_SECS: [f32; 7] = [0.65, 0.36, 0.36, 0.726, 0.47, 0.47, JUMP_ATTACK_SECS];
+const ROLL_SECS: [f32; 7] = [0.65, 0.36, 0.36, 0.726, 0.36, 0.36, JUMP_ATTACK_SECS];
 /// The backflip's own clip is its turn up to the landing (port_roll.py keeps 500 ms of 600): it
 /// plays at the pace the whole 600 ms had over the arc, and the arc's last moment is the fall pose.
 const BACKFLIP_CLIP_SHARE: f32 = 500.0 / 600.0;

@@ -166,16 +166,22 @@ fn track_target(
     world: &benilla_world::collision::WorldCollision,
     cams: &mut Query<&mut FlyCam>,
 ) {
-    let Some(target) = target_pos.filter(|_| lock.on && usable && !target_dead) else {
+    let Some(target) = target_pos.filter(|_| lock.on && !target_dead) else {
         if lock.on && target_pos.is_none() {
             info!("zelda: Z-target released — the target is gone");
         } else if lock.on && target_dead {
             info!("zelda: Z-target released — the target died");
         }
-        lock.on = lock.on && usable && target_pos.is_some() && !target_dead;
+        lock.on = lock.on && target_pos.is_some() && !target_dead;
         player.zelda_locked = false;
         return;
     };
+    // A moment the server drives the body (a facing turn, a charge, a knockback's control edge) only
+    // pauses the steering: the lock holds through it, and the camera picks the target up again after.
+    if !usable {
+        player.zelda_locked = false;
+        return;
+    }
 
     let delta = target - player.pos;
     let flat = Vec3::new(delta.x, 0.0, delta.z);
