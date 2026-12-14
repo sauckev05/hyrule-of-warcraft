@@ -1220,3 +1220,9 @@ installed on the PC with models in `E:\.ollama` (unused).
   cast on the enemy at the wind-up, removed when the blow resolves, on Stagger and on the jump attack's daze.
   patch-Z: Spell 40058 + 40057 field 18 50->130; SpellVisual 7901. Installed: mangosd b54e2b71 (.before-glow 8b1a399e),
   benilla eab32c0a (.before-glow 9908f93c), 006 60c0829b (.before-glow 1c35a863), patch-Z 8b4b3d7a (.before-glow dc1132c0).
+- User: "seems perfect". Test removed (commit fd70884a): .zvancleef, its Chat.cpp/.h lines and ZeldaState::testVanCleef,
+  the "Zelda fair" Server.log lines, Benilla's zwind traces (spell/net.rs, zelda_windup_trace); PLAY-ZELDA-DEBUG.bat
+  restored to zroll,fct,use. Kept: ThreatOf treats 639 as Boss everywhere. Installed: mangosd 09d04b7b (backup
+  .before-untest b54e2b71), benilla da2ecb22 (backup .before-untest eab32c0a). Step 4 on Van Cleef: approved.
+  Next: which other enemies get Zelda.FairFightEntries (their heavy blow clip: anim 57 needs a character-model body;
+  beasts/other skeletons need their own wind-up clip), then step 5 (stagger).
