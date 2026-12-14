@@ -70,7 +70,10 @@ CAST_ONLY_VISUALS = {PLUNGE_GROUND_VISUAL: (WAR_STOMP_VISUAL, RING_ONLY_KIT)}
 # SpellVisuals of our own with only a state kit (the aura's look while it lasts): {new id: stock visual}. The
 # untouchable moment's see-through body: kit 3450 (alpha 0.5, no sound), from visual 6339 without its impact
 UNTOUCHABLE_VISUAL, SEE_THROUGH_SOURCE = 7897, 6339
-STATE_ONLY_VISUALS = {UNTOUCHABLE_VISUAL: SEE_THROUGH_SOURCE}
+# The fair heavy blow's wind-up glow (7901): Bloodlust's visual (6682) with only its state kit 108, the red
+# BloodLust_State_Hand glow on both hands - additive, so it shows on any outfit
+BLOODLUST_VISUAL, WINDUP_GLOW_VISUAL = 6682, 7901
+STATE_ONLY_VISUALS = {UNTOUCHABLE_VISUAL: SEE_THROUGH_SOURCE, WINDUP_GLOW_VISUAL: BLOODLUST_VISUAL}
 # SpellVisuals built from stock kits: {new id: (stock visual, [precast, cast, impact, state, statedone, channel])}.
 # The jump attack's hit (7898): Concussion Blow's impact kit 1666 (Slam_Impact_Chest, the enemy's flinch, a
 # metal crit clang). Its landing (7899), played on the hero with the hero among its hits: kit 1066 as the cast
@@ -153,9 +156,9 @@ SPELLS = [
           PowerType=0, InterruptFlags=0, EquippedItemClass=-1, SpellFamilyName=0, SpellFamilyFlags=0,
           Attributes=16, AttributesEx=0, AttributesEx3=0)),
     # step 4's heavy blow (ZeldaCommands.cpp, FAIR_HEAVY_BLOW, on Zelda.FairFightEntries - Van Cleef first): the
-    # same blow on a 1.3 s wind-up (SpellCastTimes 50) told on the enemy itself (SpellVisual 7900)
+    # same blow on a 1.6 s wind-up (SpellCastTimes 130) told on the enemy itself (SpellVisual 7900)
     (40057, 1464, 'Heavy Blow', 'A slow, crushing blow. Roll, jump, raise your shield or step away!',
-     dict(CastingTimeIndex=50, Effect1=3, EffectBasePoints1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
+     dict(CastingTimeIndex=130, Effect1=3, EffectBasePoints1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
           PowerType=0, InterruptFlags=0, EquippedItemClass=-1, SpellFamilyName=0, SpellFamilyFlags=0,
           Attributes=16, AttributesEx=0, AttributesEx3=0, SpellVisual=7900,
           # Vision Range: the cast always finishes, so a hero out of reach is told "Dodged!" (ZeldaHeavyBlowLands
@@ -360,6 +363,18 @@ SPELLS += [
      'Leaps at the locked-on enemy and strikes it on landing for twice your weapon damage, dazing it for 1 sec.',
      dict(SpellVisual=JUMP_HIT_VISUAL)),
     (JUMP_DAZE, CHARGE_STUN, 'Jump Attack', 'Dazed.', dict(tooltip='Dazed.')),
+]
+
+# The fair heavy blow's wind-up glow (ZeldaCommands.cpp, FAIR_WINDUP_GLOW): a dummy aura the enemy wears through
+# its wind-up, red glowing hands (WINDUP_GLOW_VISUAL); the core takes it off when the blow lands, 3 s at most
+FAIR_WINDUP_GLOW = 40058
+SPELLS += [
+    (FAIR_WINDUP_GLOW, STEALTH, 'Heavy Blow', 'Winding up a heavy blow.',
+     dict(Effect1=6, EffectApplyAuraName1=4, EffectBasePoints1=0, EffectDieSides1=1, EffectImplicitTargetA1=1,
+          Effect2=0, EffectApplyAuraName2=0, EffectBasePoints2=0, Effect3=0, EffectApplyAuraName3=0,
+          EffectBasePoints3=0, Attributes=CANT_CANCEL, AttributesEx=0, AuraInterruptFlags=0, Stances=0,
+          SpellFamilyName=0, SpellFamilyFlags=0, DurationIndex=27, SpellVisual=WINDUP_GLOW_VISUAL,
+          ManaCost=0, PowerType=0, RangeIndex=1, tooltip='Winding up a heavy blow.')),
 ]
 
 # stock items changed in place: {item entry: {item_template column: value}}

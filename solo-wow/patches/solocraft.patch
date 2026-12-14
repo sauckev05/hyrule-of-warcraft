@@ -2196,10 +2196,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..14417b3fb
+index 000000000..82ba283af
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7386 @@
+@@ -0,0 +1,7396 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -6737,10 +6737,11 @@ index 000000000..14417b3fb
 +static uint32 const CHARGED_BOLT = 40012;
 +// Step 4 of the combat build order ("fair fights"), on the enemies Zelda.FairFightEntries names (Van
 +// Cleef, 639, first): their swings only chip (Zelda.LightSwingDamageRate) and their heavy blow is
-+// 40057, a 1.3 s wind-up told on the enemy itself - the Zelda client holds Heroic Strike's swing drawn
++// 40057, a 1.6 s wind-up told on the enemy itself - the Zelda client holds Heroic Strike's swing drawn
 +// back and turns it redder as the blow nears (no cast bar, no message), with a weapon-draw ring at its
 +// start - then it lunges. Rolls, jumps, the shield or stepping out of reach answer it.
 +static uint32 const FAIR_HEAVY_BLOW = 40057;           // build_mastery.py FAIR_HEAVY_BLOW
++static uint32 const FAIR_WINDUP_GLOW = 40058;          // FAIR_WINDUP_GLOW: red glowing hands through the wind-up
 +static uint32 const WEAPON_DRAW_SOUND = 700;           // SoundEntries UnsheathMetal
 +
 +bool ZeldaFairFight(Unit const* unit)
@@ -6817,6 +6818,7 @@ index 000000000..14417b3fb
 +        if (!enemy->IsAlive())
 +            return;
 +        enemy->InterruptNonMeleeSpells(false);
++        enemy->RemoveAurasDueToSpell(40058);    // FAIR_WINDUP_GLOW: the wind-up is broken off
 +        hero->CastSpell(enemy, HEAVY_STAGGER, TRIGGERED_OLD_TRIGGERED);
 +        if (SpellAuraHolder* holder = enemy->GetSpellAuraHolder(HEAVY_STAGGER, hero->GetObjectGuid()))
 +        {
@@ -6903,7 +6905,11 @@ index 000000000..14417b3fb
 +        }
 +        uint32 const spellId = melee ? (fair ? FAIR_HEAVY_BLOW : HEAVY_BLOW) : CHARGED_BOLT;
 +        c->SetFacingToObject(player);
++        if (melee && fair)
++            c->CastSpell(c, FAIR_WINDUP_GLOW, TRIGGERED_OLD_TRIGGERED);   // the hands glow red through the wind-up
 +        SpellCastResult const cast = c->CastSpell(player, spellId, TRIGGERED_NONE);
++        if (melee && fair && cast != SPELL_CAST_OK)
++            c->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
 +        if (fair)   // TEST trace (step 4): remove with .zvancleef
 +            sLog.outString("Zelda fair: %s heavy blow %u -> cast result %u, %.1f yd, casting now %u",
 +                           c->GetName(), spellId, uint32(cast), c->GetDistance(player),
@@ -7051,8 +7057,11 @@ index 000000000..14417b3fb
 +    // after a fair-fight heavy blow, hit or not, the enemy recovers: no swing for 1.2 s, so its lunge plays
 +    // out and the hero has an opening
 +    if (spellId == FAIR_HEAVY_BLOW)
++    {
++        caster->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
 +        for (WeaponAttackType att : { BASE_ATTACK, OFF_ATTACK })
 +            caster->setAttackTimer(att, std::max<uint32>(caster->getAttackTimer(att), 1200));
++    }
 +    if (spellId == FAIR_HEAVY_BLOW)   // TEST trace (step 4): remove with .zvancleef
 +        sLog.outString("Zelda fair: %s heavy blow lands: rolling %u, in reach %u, shield %u, in front %u",
 +                       caster->GetName(), uint32(WorldTimer::getMSTime() < snapshot.invulnerableUntil),
@@ -7858,6 +7867,7 @@ index 000000000..14417b3fb
 +    if (target->IsAlive())
 +    {
 +        target->InterruptNonMeleeSpells(false);
++        target->RemoveAurasDueToSpell(40058);   // FAIR_WINDUP_GLOW
 +        player->CastSpell(target, JUMP_DAZE_SPELL, TRIGGERED_OLD_TRIGGERED);
 +    }
 +}

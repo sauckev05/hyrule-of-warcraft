@@ -1,5 +1,5 @@
 //! Zelda of Warcraft: an enemy's heavy blow told on the enemy itself (step 4 of the combat build
-//! order, "fair fights"). The server's 40057 Heavy Blow is a 1.3 s cast whose precast kit holds
+//! order, "fair fights"). The server's 40057 Heavy Blow is a 1.6 s cast whose precast kit holds
 //! Heroic Strike's swing (Special1H, 57) as the cast's [`CastHold`]. Here:
 //!
 //! - the swing runs up to its sword-drawn-back pose ([`WINDUP_POSE`]) and freezes there;
@@ -7,8 +7,9 @@
 //!   peaks as the blow lands;
 //! - the cast's GO keeps the hold alive as a [`ZeldaLunge`] (spell_visual's Go edge) until the
 //!   slash has played, then the enemy returns to its ready stance;
-//! - the enemy turns redder as the blow nears ([`ZeldaWindupTint`], read by
-//!   [`crate::aura_visual::apply_aura_tint`]), and the red fades out after ([`FADE_SECS`]).
+//! - the enemy turns red over the first [`FULL_RED_AT`] of the cast and stays full red until the blow
+//!   ([`ZeldaWindupTint`], read by [`crate::aura_visual::apply_aura_tint`]); the red fades out after
+//!   ([`FADE_SECS`]). The server's wind-up aura (40058) adds red glowing hands.
 
 use std::time::Instant;
 
@@ -37,8 +38,11 @@ const LUNGE_END: f32 = 0.92;
 const LUNGE_MAX_SECS: f32 = 1.5;
 /// The red fades out over this long after the blow.
 const FADE_SECS: f32 = 0.4;
-/// The body's colour at full red, a multiply on its own: red kept, green and blue pulled down.
-const FULL_RED: [f32; 3] = [255.0, 60.0, 45.0];
+/// The body's colour at full red, a multiply on its own: red kept, green and blue pulled almost out (the
+/// server's wind-up aura adds red glowing hands on top, which show on any outfit).
+const FULL_RED: [f32; 3] = [255.0, 22.0, 16.0];
+/// The red is full this far into the cast, and stays full until the blow, so there is time to react.
+const FULL_RED_AT: f32 = 0.45;
 
 /// After the heavy blow's GO: the cast's hold stays on the unit until the slash has played.
 #[derive(Component, Clone, Copy, Default)]
@@ -156,7 +160,7 @@ pub(super) fn zelda_windup_tint(
                 .1
                 .map_or(1.3, |until| until.saturating_duration_since(run.0).as_secs_f32())
                 .max(0.1);
-            (wall.saturating_duration_since(run.0).as_secs_f32() / total).clamp(0.0, 1.0)
+            (wall.saturating_duration_since(run.0).as_secs_f32() / (total * FULL_RED_AT)).clamp(0.0, 1.0)
         } else {
             let since = *run.2.get_or_insert(wall);
             1.0 - (wall.saturating_duration_since(since).as_secs_f32() / FADE_SECS)
