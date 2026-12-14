@@ -528,7 +528,7 @@ pub(crate) use driver::oneshot_is_live;
 /// Zelda of Warcraft: the sword combo's swings, asked for by the ZeldaControls addon.
 mod zelda_swing;
 mod zelda_windup;
-pub(crate) use zelda_windup::ZeldaWindupTint;
+pub(crate) use zelda_windup::{is_windup, ZeldaWindupTint};
 use driver::{drive_animations, drive_hand_grip};
 pub(crate) use zelda_swing::{
     ZeldaShieldOnBack, ZeldaSwingRequests, BACKFLIP_CLIP, FLIP_CLIP, PLUNGE_CLIP, PLUNGE_DRAW_SECS,

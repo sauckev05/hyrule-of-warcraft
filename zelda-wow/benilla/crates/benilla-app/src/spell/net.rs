@@ -770,6 +770,16 @@ fn spell_start(
         // The real cast time replaces the guard's send-time deadline, ranged casts included.
         pending.refine(cast_time_ms, Instant::now());
     }
+    // Zelda of Warcraft: what a heavy blow's wind-up starts from (WOW_MOVE_TRACE_TAGS=zwind)
+    if crate::creature_anim::is_windup(spell_id) && benilla_assets::trace::enabled_for("zwind") {
+        benilla_assets::trace::line(
+            "zwind",
+            &format!(
+                "SPELL_START {spell_id} caster={caster:#x} streamed={} cast_time={cast_time_ms}ms flags={cast_flags:#x}",
+                index.0.contains_key(&caster)
+            ),
+        );
+    }
     if let Some(&e) = index.0.get(&caster) {
         if cast_time_ms > 0 {
             commands.entity(e).insert(Casting {
