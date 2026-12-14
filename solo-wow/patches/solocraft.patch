@@ -2196,10 +2196,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..7d2b9eab1
+index 000000000..14417b3fb
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7374 @@
+@@ -0,0 +1,7386 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -6894,6 +6894,13 @@ index 000000000..7d2b9eab1
 +            continue;
 +        }
 +        bool const fair = ZeldaFairFight(c);
++        // a fair-fight enemy winds up only once its last swing has played out (about 0.8 s), so the
++        // client shows the whole wind-up instead of finishing the swing first
++        if (melee && fair && c->getAttackTimer(BASE_ATTACK) + 800 > c->GetAttackTime(BASE_ATTACK))
++        {
++            itr->second = now + 200;
++            continue;
++        }
 +        uint32 const spellId = melee ? (fair ? FAIR_HEAVY_BLOW : HEAVY_BLOW) : CHARGED_BOLT;
 +        c->SetFacingToObject(player);
 +        SpellCastResult const cast = c->CastSpell(player, spellId, TRIGGERED_NONE);
@@ -7041,6 +7048,11 @@ index 000000000..7d2b9eab1
 +    }
 +    WorldSession* session = hero->GetSession();
 +    bool const inFront = hero->HasInArc(caster, M_PI_F * 2.0f / 3.0f);
++    // after a fair-fight heavy blow, hit or not, the enemy recovers: no swing for 1.2 s, so its lunge plays
++    // out and the hero has an opening
++    if (spellId == FAIR_HEAVY_BLOW)
++        for (WeaponAttackType att : { BASE_ATTACK, OFF_ATTACK })
++            caster->setAttackTimer(att, std::max<uint32>(caster->getAttackTimer(att), 1200));
 +    if (spellId == FAIR_HEAVY_BLOW)   // TEST trace (step 4): remove with .zvancleef
 +        sLog.outString("Zelda fair: %s heavy blow lands: rolling %u, in reach %u, shield %u, in front %u",
 +                       caster->GetName(), uint32(WorldTimer::getMSTime() < snapshot.invulnerableUntil),

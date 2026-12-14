@@ -74,20 +74,22 @@ pub(super) fn zelda_windup_pose(
             }
             continue;
         };
-        let Some(clip) = anims.find(hold.anim_id) else {
-            continue;
-        };
-        let (node, duration) = (clip.node, clip.duration.max(0.01));
-        let Some(active) = player.animation_mut(node) else {
-            continue;
-        };
+        let clip = anims.find(hold.anim_id);
         if let Some(lunge) = lunge.as_deref_mut() {
-            // the slash plays at its own pace; once it is through, the enemy stands ready again
+            // the slash plays at its own pace; once it is through - or something else took the body,
+            // or the model has no such clip - the enemy stands ready again
             let since = *lunge.since.get_or_insert(now);
-            if active.speed() == 0.0 {
-                active.set_speed(1.0);
-            }
-            if active.seek_time() >= duration * LUNGE_END || now - since > LUNGE_MAX_SECS {
+            let active = clip.and_then(|c| player.animation_mut(c.node).map(|a| (a, c.duration)));
+            let done = match active {
+                Some((active, duration)) => {
+                    if active.speed() == 0.0 {
+                        active.set_speed(1.0);
+                    }
+                    active.seek_time() >= duration.max(0.01) * LUNGE_END
+                }
+                None => true,
+            };
+            if done || now - since > LUNGE_MAX_SECS {
                 commands
                     .entity(entity)
                     .try_remove::<CastHold>()
@@ -95,6 +97,13 @@ pub(super) fn zelda_windup_pose(
             }
             continue;
         }
+        let Some(clip) = clip else {
+            continue;
+        };
+        let (node, duration) = (clip.node, clip.duration.max(0.01));
+        let Some(active) = player.animation_mut(node) else {
+            continue;
+        };
         let pose = duration * WINDUP_POSE;
         let left = casting
             .filter(|c| c.spell_id == hold.spell_id)

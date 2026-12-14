@@ -748,8 +748,14 @@ pub(super) fn route_cast_visuals(
                     } else {
                         commands.entity(ev.entity).try_remove::<super::RangedHold>();
                     }
-                    // Zelda of Warcraft: a proc's GO shows its effect without the casting pose
-                    let kit = if ev.quiet {
+                    // Zelda of Warcraft: a proc's GO shows its effect without the casting pose, and
+                    // so does any other spell's GO on a unit mid heavy-blow wind-up or lunge (the
+                    // blow's own Knockdown is the enemy's cast), which would cut the slash short
+                    let winding = !super::zelda_windup::is_windup(ev.spell_id)
+                        && holds
+                            .get(ev.entity)
+                            .is_ok_and(|h| super::zelda_windup::is_windup(h.spell_id));
+                    let kit = if ev.quiet || winding {
                         VisualKit { anim_id: None, ..kit }
                     } else {
                         kit
