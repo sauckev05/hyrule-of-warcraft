@@ -1191,3 +1191,9 @@ installed on the PC with models in `E:\.ollama` (unused).
   stands. ThreatOf treats entry 639 as Boss everywhere (keep this part: he only exists as the Deadmines boss).
 - To remove: drop the command, its Chat.cpp/.h lines and ZeldaState::testVanCleef; reinstall mangosd.
 - Installed: mangosd 2ffb37e1 (backup .before-vctest b12ade07).
+- User test 1 (2026-12-13): no red, no held wind-up seen; big hits landed without warning (Server.log: two
+  Untouchable procs, nothing else). Instrumented (commit eef7c46f, TEST, remove with .zvancleef): Server.log lines
+  "Zelda fair: ... heavy blow ... cast result" and "... heavy blow lands: rolling/in reach/shield/in front"; Benilla
+  trace tag zwind (zelda_windup_trace: cast/hold/clip/playing/seek/speed/tint every 0.25 s) and fx (kit precast
+  anim). PLAY-ZELDA-DEBUG.bat tags now zroll,fct,use,fx,zwind (backup .before-zwind). Installed: mangosd 7e11a62b
+  (backup .before-trace 2ffb37e1), benilla 6a3426e6 (backup .before-trace c1c237b0).
