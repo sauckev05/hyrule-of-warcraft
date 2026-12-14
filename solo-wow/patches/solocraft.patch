@@ -2093,10 +2093,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..41369487a 100644
+index ffa25ba3d..cfab8aef7 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,25 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,24 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2118,15 +2118,14 @@ index ffa25ba3d..41369487a 100644
 +        { "zboomerang",     SEC_PLAYER,         false, &ChatHandler::HandleZeldaBoomerangCommand,      "", nullptr },
 +        { "zlock",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaLockCommand,           "", nullptr },
 +        { "zjump",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaJumpAttackCommand,     "", nullptr },
-+        { "zvancleef",      SEC_PLAYER,         false, &ChatHandler::HandleZeldaTestVanCleefCommand,   "", nullptr },
          { "guid",           SEC_GAMEMASTER,     false, &ChatHandler::HandleGUIDCommand,                "", nullptr },
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..ed21638a2 100644
+index 00fde0a85..30ac0c970 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,26 @@ class ChatHandler
+@@ -679,6 +679,25 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2149,7 +2148,6 @@ index 00fde0a85..ed21638a2 100644
 +        bool HandleZeldaBoomerangCommand(char* args);
 +        bool HandleZeldaLockCommand(char* args);
 +        bool HandleZeldaJumpAttackCommand(char* args);
-+        bool HandleZeldaTestVanCleefCommand(char* args);       // TEST: remove after the step-4 test
          bool HandleTaxiCheatCommand(char* args);
          bool HandleWhispersCommand(char* args);
          bool HandleWhisperRestrictionCommand(char* args);
@@ -2196,10 +2194,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..82ba283af
+index 000000000..471d89b67
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7396 @@
+@@ -0,0 +1,7359 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2381,7 +2379,6 @@ index 000000000..82ba283af
 +        uint32 bigHitUntil = 0;                         // untouchable after a big hit until then (getMSTime)
 +        uint32 jumpAttackAt = 0;                        // the jump attack lands then (getMSTime), 0: none
 +        uint32 jumpAttackReadyAt = 0;                   // the next jump attack after (getMSTime)
-+        ObjectGuid testVanCleef;                        // TEST (.zvancleef): the summoned test Van Cleef
 +        uint32 jumpAttackGiveUpAt = 0;                  // a landing not seen by then strikes nothing
 +        bool jumpAttackAirUsed = false;                 // used in the air: once until the hero touches ground
 +        ObjectGuid jumpAttackTarget;                    // and strikes this enemy
@@ -6773,7 +6770,7 @@ index 000000000..82ba283af
 +    Threat ThreatOf(Creature const* creature)
 +    {
 +        CreatureInfo const* info = creature->GetCreatureInfo();
-+        if (creature->GetEntry() == 639)                // Edwin VanCleef: a boss wherever he stands (the test copy too)
++        if (creature->GetEntry() == 639)                // Edwin VanCleef: a boss wherever he stands
 +            return Threat::Boss;
 +        if (creature->IsWorldBoss() || info->Rank == CREATURE_ELITE_WORLDBOSS)
 +            return Threat::Boss;
@@ -6910,10 +6907,6 @@ index 000000000..82ba283af
 +        SpellCastResult const cast = c->CastSpell(player, spellId, TRIGGERED_NONE);
 +        if (melee && fair && cast != SPELL_CAST_OK)
 +            c->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
-+        if (fair)   // TEST trace (step 4): remove with .zvancleef
-+            sLog.outString("Zelda fair: %s heavy blow %u -> cast result %u, %.1f yd, casting now %u",
-+                           c->GetName(), spellId, uint32(cast), c->GetDistance(player),
-+                           uint32(c->IsNonMeleeSpellCasted(false)));
 +        if (cast != SPELL_CAST_OK)
 +        {
 +            itr->second = now + 1500;
@@ -7062,10 +7055,6 @@ index 000000000..82ba283af
 +        for (WeaponAttackType att : { BASE_ATTACK, OFF_ATTACK })
 +            caster->setAttackTimer(att, std::max<uint32>(caster->getAttackTimer(att), 1200));
 +    }
-+    if (spellId == FAIR_HEAVY_BLOW)   // TEST trace (step 4): remove with .zvancleef
-+        sLog.outString("Zelda fair: %s heavy blow lands: rolling %u, in reach %u, shield %u, in front %u",
-+                       caster->GetName(), uint32(WorldTimer::getMSTime() < snapshot.invulnerableUntil),
-+                       uint32(caster->CanReachWithMeleeAttack(hero, 1.5f)), uint32(snapshot.shield), uint32(inFront));
 +    if (WorldTimer::getMSTime() < snapshot.invulnerableUntil ||
 +        (melee && !caster->CanReachWithMeleeAttack(hero, 1.5f)))
 +    {
@@ -8121,34 +8110,6 @@ index 000000000..82ba283af
 +        return true;
 +    target->CastSpell(target, ZELDA_LOCK_MARK, TRIGGERED_OLD_TRIGGERED);
 +    state.lockMarked = target->GetObjectGuid();
-+    return true;
-+}
-+
-+// TEST, to be removed after the step-4 test: ".zvancleef" summons Edwin VanCleef (639) 8 yards in front of the
-+// hero, at the hero's level (his own elite multipliers), so his fair-fight heavy blows can be tried out in the
-+// open world; he despawns 5 minutes out of combat or when he dies; ".zvancleef off" sends him away.
-+bool ChatHandler::HandleZeldaTestVanCleefCommand(char* args)
-+{
-+    Player* player = m_session->GetPlayer();
-+    ZeldaState& state = StateFor(player);
-+    if (Creature* old = player->GetMap()->GetAnyTypeCreature(state.testVanCleef))
-+        old->ForcedDespawn();
-+    state.testVanCleef = ObjectGuid();
-+    if (args && (*args == 'o' || *args == '0'))
-+        return true;
-+    float x, y, z;
-+    player->GetClosePoint(x, y, z, 0.0f, 8.0f, 0.0f);
-+    Creature* vc = player->SummonCreature(639, x, y, z, MapManager::NormalizeOrientation(player->GetOrientation() + M_PI_F),
-+                                          TEMPSPAWN_TIMED_OOC_OR_DEAD_DESPAWN, 5 * MINUTE * IN_MILLISECONDS);
-+    if (!vc)
-+    {
-+        SendSysMessage("Van Cleef could not be summoned here.");
-+        return true;
-+    }
-+    vc->SelectLevel(player->GetLevel());
-+    vc->SetHealth(vc->GetMaxHealth());
-+    state.testVanCleef = vc->GetObjectGuid();
-+    PSendSysMessage("Test Van Cleef summoned (level %u). Type .zvancleef off to send him away.", player->GetLevel());
 +    return true;
 +}
 +
