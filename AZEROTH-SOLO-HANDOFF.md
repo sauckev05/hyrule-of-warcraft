@@ -1213,3 +1213,10 @@ installed on the PC with models in `E:\.ollama` (unused).
   starts a fair heavy blow only when getAttackTimer(BASE_ATTACK)+800 <= GetAttackTime (the last swing played out),
   and ZeldaHeavyBlowLands sets both attack timers to >= 1200 ms after a fair blow (his recovery, the hero's opening).
   Installed: mangosd 8b1a399e (backup .before-slash 7e11a62b), benilla 9908f93c (backup .before-slash 61b85b14).
+- User: the red blends with combat (Van Cleef's outfit is red/black and the tint can only multiply), wants it redder
+  and on longer. (commit c7a36625) 40057 CastingTimeIndex 130 (1.6 s); Benilla FULL_RED (255,22,16) reached at
+  FULL_RED_AT 0.45 of the cast and held to the blow; 40058 FAIR_WINDUP_GLOW (Stealth-clone dummy aura, DurationIndex
+  27 = 3 s, SpellVisual 7901 = Bloodlust visual 6682's state kit 108 only: BloodLust_State_Hand on both hands, additive)
+  cast on the enemy at the wind-up, removed when the blow resolves, on Stagger and on the jump attack's daze.
+  patch-Z: Spell 40058 + 40057 field 18 50->130; SpellVisual 7901. Installed: mangosd b54e2b71 (.before-glow 8b1a399e),
+  benilla eab32c0a (.before-glow 9908f93c), 006 60c0829b (.before-glow 1c35a863), patch-Z 8b4b3d7a (.before-glow dc1132c0).
