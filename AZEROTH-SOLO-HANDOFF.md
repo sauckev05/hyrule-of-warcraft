@@ -1204,3 +1204,12 @@ installed on the PC with models in `E:\.ollama` (unused).
   "Dodged!" by the real distance. Benilla: zwind trace line at SPELL_START (spell/net.rs). Installed: benilla 61b85b14
   (backup .before-range 6a3426e6), 006 1c35a863 (.before-range 3ebe7940), patch-Z dc1132c0 (.before-range 2e03a27f;
   only Spell 40057 field 36 2 -> 6). Visual (red, held pose) still unexplained: needs a PLAY-ZELDA-DEBUG.bat run.
+- User test 3 (PLAY-ZELDA-DEBUG.bat): visuals show. zwind trace: SPELL_START 40057 1300 ms arrives, kit 324 anim 57,
+  the clip freezes at 0.30, red ramps to (255,60,45). Two faults found and fixed (commit 09f0bb00): (1) at the GO the
+  server's HEAVY_KNOCKDOWN (5164, cast by the enemy) played its cast kit 517 anim 16 on him and cut the slash; the
+  lunge branch then never cleared the CastHold (it bailed while the clip was not playing). spell_visual's GO now
+  drops the anim of any other spell's cast kit on a unit holding a windup CastHold; the lunge clears the hold when
+  the clip is not playing, at 0.92 or 1.5 s. (2) the hold started ~0.5 s late behind a melee one-shot: the server now
+  starts a fair heavy blow only when getAttackTimer(BASE_ATTACK)+800 <= GetAttackTime (the last swing played out),
+  and ZeldaHeavyBlowLands sets both attack timers to >= 1200 ms after a fair blow (his recovery, the hero's opening).
+  Installed: mangosd 8b1a399e (backup .before-slash 7e11a62b), benilla 9908f93c (backup .before-slash 61b85b14).
