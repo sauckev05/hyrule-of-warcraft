@@ -1197,3 +1197,10 @@ installed on the PC with models in `E:\.ollama` (unused).
   trace tag zwind (zelda_windup_trace: cast/hold/clip/playing/seek/speed/tint every 0.25 s) and fx (kit precast
   anim). PLAY-ZELDA-DEBUG.bat tags now zroll,fct,use,fx,zwind (backup .before-zwind). Installed: mangosd 7e11a62b
   (backup .before-trace 2ffb37e1), benilla 6a3426e6 (backup .before-trace c1c237b0).
+- User test 2 (Server.log): 10 casts of 40057 started (result 255 = OK, 1.5-5.5 yd), only 2 reached ZeldaHeavyBlowLands
+  (both landed); the rest failed at the end of the cast - Slam's RangeIndex 2 (Combat Range 5 yd) with the hero out
+  of reach - silently, with no lunge. zelda-trace.txt was not written (the normal launcher was used).
+  Fix (commit 432e8c24): 40057 RangeIndex 6 (Vision Range): the cast always finishes and ZeldaHeavyBlowLands tells
+  "Dodged!" by the real distance. Benilla: zwind trace line at SPELL_START (spell/net.rs). Installed: benilla 61b85b14
+  (backup .before-range 6a3426e6), 006 1c35a863 (.before-range 3ebe7940), patch-Z dc1132c0 (.before-range 2e03a27f;
+  only Spell 40057 field 36 2 -> 6). Visual (red, held pose) still unexplained: needs a PLAY-ZELDA-DEBUG.bat run.
