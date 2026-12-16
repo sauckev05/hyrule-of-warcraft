@@ -2194,10 +2194,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..471d89b67
+index 000000000..2e8caaad8
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7359 @@
+@@ -0,0 +1,7377 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2692,7 +2692,7 @@ index 000000000..471d89b67
 +    return rate;
 +}
 +
-+bool ZeldaFairFight(Unit const* unit);   // the step-4 enemies (Zelda.FairFightEntries), below
++bool ZeldaFairFight(Unit const* unit);   // the step-4 enemies (FairFightEntries + character bodies), below
 +
 +float ZeldaEnemyDamageMultiplier(Unit const* attacker, Unit const* victim, SpellEntry const* spellInfo)
 +{
@@ -6758,7 +6758,25 @@ index 000000000..471d89b67
 +    }();
 +    if (!unit || unit->GetTypeId() != TYPEID_UNIT || unit->IsPlayerControlled())
 +        return false;
-+    return entries.count(static_cast<Creature const*>(unit)->GetEntry()) != 0;
++    Creature const* creature = static_cast<Creature const*>(unit);
++    if (entries.count(creature->GetEntry()) != 0)
++        return true;
++    // every elite, rare and boss drawn with a character-model body (a player race's skeleton: the
++    // display has CreatureDisplayInfoExtra) fights fair too (Zelda.FairFightCharacterBodies, on): only
++    // those skeletons have the Heroic Strike swing (anim 57) the client holds for the wind-up. Beasts and
++    // other bodies keep the old heavy blow (40011) until they get a wind-up clip of their own. The
++    // current display counts, so a shapeshifted or morphed enemy goes by the body it shows.
++    static bool const bodies = sConfig.GetBoolDefault("Zelda.FairFightCharacterBodies", true);
++    if (!bodies)
++        return false;
++    uint32 const rank = creature->GetCreatureInfo()->Rank;
++    if (rank == CREATURE_ELITE_NORMAL)              // common enemies never wind up heavy blows
++        return false;
++    uint32 const entry = creature->GetEntry();
++    if (entry >= 190000 && entry < 190960)          // companions, story characters, Beedle
++        return false;
++    CreatureDisplayInfoEntry const* display = sCreatureDisplayInfoStore.LookupEntry(creature->GetDisplayId());
++    return display && display->ExtendedDisplayInfoID != 0;
 +}
 +static uint32 const HEAVY_KNOCKDOWN = 5164;    // Knockdown
 +static uint32 const HEAVY_STAGGER = 7922;      // Charge Stun, held for the stagger

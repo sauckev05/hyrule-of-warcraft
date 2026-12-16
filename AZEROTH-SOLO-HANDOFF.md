@@ -1226,3 +1226,14 @@ installed on the PC with models in `E:\.ollama` (unused).
   .before-untest b54e2b71), benilla da2ecb22 (backup .before-untest eab32c0a). Step 4 on Van Cleef: approved.
   Next: which other enemies get Zelda.FairFightEntries (their heavy blow clip: anim 57 needs a character-model body;
   beasts/other skeletons need their own wind-up clip), then step 5 (stagger).
+
+## Step 4 spread: heavy blows on every character-model elite (2026-12-16)
+- ZeldaFairFight (ZeldaCommands.cpp): besides Zelda.FairFightEntries (still "639"), every creature that is not
+  rank normal (elite, rare elite, rare, world boss) and whose current display has CreatureDisplayInfo
+  ExtendedDisplayInfoID != 0 (a player-race skeleton, so anim 57 exists for the held wind-up) fights fair:
+  40057 wind-up told on the body (red ramp + glowing hands, no message), light swings (LightSwingDamageRate 1.5
+  instead of EliteMeleeDamageRate 6), 1.2 s recovery after the blow. Companions/story/Beedle (190000-190959)
+  excluded. Off switch: Zelda.FairFightCharacterBodies = 0. No client or content change: Benilla keys the
+  wind-up on spell 40057 only. Beasts, ogres, trolls etc. on their own skeletons keep 40011 with the screen
+  message until they get their own wind-up clip. Battleground soldiers 190980-3 count too (their swings keep
+  BattlegroundMeleeDamageRate, which is checked first).
