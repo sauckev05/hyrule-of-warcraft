@@ -1292,3 +1292,8 @@ installed on the PC with models in `E:\.ollama` (unused).
   on free disk, needs ~17 GB) and device_commit_files takes at most 25 MB a file, so the exe went to
   _download\srv32\mangosd.exe.part00/01 with AzerothSolo\INSTALL-HEAVY-BLOWS.bat (stops the server, backs up
   mangosd.exe as mangosd.before-bodies.exe (md5 09d04b7b), joins the parts and copies them in). Kev runs the .bat.
+- Installed 2026-12-16 from the first chat (the project chat has no SendUserFile), the normal way: mangosd 7257700a
+  (run 49855188423) over 09d04b7b, backup mangosd.before-bodies.exe (09d04b7b), both md5-verified. INSTALL-HEAVY-BLOWS.bat
+  and _download\srv32\mangosd.exe.part00/01 were NOT run and are no longer needed.
+- If a chat has no SendUserFile, it cannot install a file over 25 MB itself: ask the user to use a chat that has it, or
+  fall back to the split-parts + .bat route above (the user runs the .bat with the server closed).
