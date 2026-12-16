@@ -1237,3 +1237,7 @@ installed on the PC with models in `E:\.ollama` (unused).
   wind-up on spell 40057 only. Beasts, ogres, trolls etc. on their own skeletons keep 40011 with the screen
   message until they get their own wind-up clip. Battleground soldiers 190980-3 count too (their swings keep
   BattlegroundMeleeDamageRate, which is checked first).
+- Built by run 49855188423 (commit 8e2375a2): mangosd md5 7257700a. The cloud device shell could not start (PC short
+  on free disk, needs ~17 GB) and device_commit_files takes at most 25 MB a file, so the exe went to
+  _download\srv32\mangosd.exe.part00/01 with AzerothSolo\INSTALL-HEAVY-BLOWS.bat (stops the server, backs up
+  mangosd.exe as mangosd.before-bodies.exe (md5 09d04b7b), joins the parts and copies them in). Kev runs the .bat.
