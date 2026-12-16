@@ -247,6 +247,11 @@ impl Creatures {
         self.catalog.display_race_sex(display_id)
     }
 
+    /// A display's M2 path (`Creature\\Bear\\Bear.m2`), for the heavy blow's per-body wind-up.
+    pub(crate) fn model_path(&self, display_id: u32) -> Option<String> {
+        self.catalog.model(display_id).map(|m| m.model_path)
+    }
+
     /// A display's collision height in raw model units; [`CollisionHeight`] is the world value.
     pub(crate) fn collision_height(&self, display_id: u32) -> Option<f32> {
         self.catalog.collision_height(display_id)

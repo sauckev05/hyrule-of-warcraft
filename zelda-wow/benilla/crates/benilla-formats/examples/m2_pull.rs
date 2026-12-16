@@ -5,7 +5,12 @@ fn main() -> anyhow::Result<()> {
     if a[1] == "atts" {
         for f in &a[2..] {
             let b = std::fs::read(f)?;
-            for t in benilla_formats::parse_m2_attachments(&b)? { println!("{f} A {} {} {} {} {}", t.id, t.bone, t.position[0], t.position[1], t.position[2]); }
+            for t in benilla_formats::parse_m2_attachments(&b)? {
+                println!(
+                    "{f} A {} {} {} {} {}",
+                    t.id, t.bone, t.position[0], t.position[1], t.position[2]
+                );
+            }
         }
         return Ok(());
     }
@@ -14,7 +19,9 @@ fn main() -> anyhow::Result<()> {
         for e in chain.list()? {
             let n = format!("{} {}", e.name, e.size);
             let l = n.to_lowercase();
-            if a[3..].iter().all(|s| l.contains(&s.to_lowercase())) { println!("{n}"); }
+            if a[3..].iter().all(|s| l.contains(&s.to_lowercase())) {
+                println!("{n}");
+            }
         }
     } else {
         for v in &a[4..] {

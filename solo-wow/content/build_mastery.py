@@ -164,6 +164,13 @@ SPELLS = [
           # Vision Range: the cast always finishes, so a hero out of reach is told "Dodged!" (ZeldaHeavyBlowLands
           # decides by the real distance) and the lunge plays; on Slam's Combat Range it failed silently
           RangeIndex=6)),
+    # the biggest bosses' area slam (ZeldaCommands.cpp, FAIR_STOMP: boss-rank dragons and giants, half their heavy
+    # blows): the same 1.6 s wind-up told on the boss (SpellVisual 7900; the Zelda client holds a dragon rearing up
+    # roaring and draws a red ring on the ground), resolved by ZeldaStompLands for every hero inside the ring
+    (40059, 1464, 'Stomp', 'A crushing stomp that shakes the ground around it. Roll, jump or get out of the ring!',
+     dict(CastingTimeIndex=130, Effect1=3, EffectBasePoints1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
+          PowerType=0, InterruptFlags=0, EquippedItemClass=-1, SpellFamilyName=0, SpellFamilyFlags=0,
+          Attributes=16, AttributesEx=0, AttributesEx3=0, SpellVisual=7900, RangeIndex=6)),
     (40012, 17393, 'Charged Bolt', 'A slow, heavy bolt. Raise your shield or roll away!',
      dict(Effect1=3, EffectBasePoints1=0, EffectDieSides1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
           InterruptFlags=0, School=6, SpellFamilyName=0, SpellFamilyFlags=0)),

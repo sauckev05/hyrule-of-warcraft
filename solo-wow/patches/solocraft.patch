@@ -2194,10 +2194,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..2e8caaad8
+index 000000000..749e25502
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7377 @@
+@@ -0,0 +1,7477 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2692,20 +2692,21 @@ index 000000000..2e8caaad8
 +    return rate;
 +}
 +
-+bool ZeldaFairFight(Unit const* unit);   // the step-4 enemies (FairFightEntries + character bodies), below
++bool ZeldaFairFight(Unit const* unit);   // the step-4 enemies (FairFightEntries + every elite, rare and boss body), below
 +
 +float ZeldaEnemyDamageMultiplier(Unit const* attacker, Unit const* victim, SpellEntry const* spellInfo)
 +{
 +    float const armyVsBoss = ZeldaArmyVsBoss(attacker, victim);
 +    if (armyVsBoss != 1.0f)
 +        return armyVsBoss;
-+    const uint32 HEAVY_BLOW = 40011, CHARGED_BOLT = 40012, FAIR_HEAVY_BLOW = 40057;
++    const uint32 HEAVY_BLOW = 40011, CHARGED_BOLT = 40012, FAIR_HEAVY_BLOW = 40057, FAIR_STOMP = 40059;
 +    static float const rate = std::max(0.0f, sConfig.GetFloatDefault("Zelda.EnemyDamageRate", 1.0f));
 +    if (!attacker || !victim || attacker->GetTypeId() != TYPEID_UNIT || attacker->IsPlayerControlled())
 +        return 1.0f;
 +    if (victim->GetTypeId() != TYPEID_PLAYER && !victim->IsPlayerControlled())
 +        return 1.0f;
-+    if (spellInfo && (spellInfo->Id == HEAVY_BLOW || spellInfo->Id == CHARGED_BOLT || spellInfo->Id == FAIR_HEAVY_BLOW))
++    if (spellInfo && (spellInfo->Id == HEAVY_BLOW || spellInfo->Id == CHARGED_BOLT || spellInfo->Id == FAIR_HEAVY_BLOW ||
++                      spellInfo->Id == FAIR_STOMP))
 +        return 1.0f;
 +    return rate;
 +}
@@ -6739,6 +6740,14 @@ index 000000000..2e8caaad8
 +// start - then it lunges. Rolls, jumps, the shield or stepping out of reach answer it.
 +static uint32 const FAIR_HEAVY_BLOW = 40057;           // build_mastery.py FAIR_HEAVY_BLOW
 +static uint32 const FAIR_WINDUP_GLOW = 40058;          // FAIR_WINDUP_GLOW: red glowing hands through the wind-up
++// The biggest bosses' area slam (Zelda.BossStomp, on): a boss-rank dragon or giant fighting fair winds up a
++// stomp instead of its heavy blow half the time - the same 1.6 s red wind-up (the Zelda client holds a dragon
++// rearing up roaring, a giant's fist drawn back) with a red ring on the ground around it, then a stomp that
++// shakes the ground. It hits every hero inside the ring (STOMP_REACH past the boss's own combat reach): a
++// shield does not stop it, a roll, a jump or getting out of the ring does.
++static uint32 const FAIR_STOMP = 40059;                // build_mastery.py FAIR_STOMP
++static float const STOMP_REACH = 6.0f;                 // the Zelda client draws the ring at the same radius
++static uint32 const STOMP_LANDING_VISUAL = 40056;      // the jump attack's landing: dust and a ground shake
 +static uint32 const WEAPON_DRAW_SOUND = 700;           // SoundEntries UnsheathMetal
 +
 +bool ZeldaFairFight(Unit const* unit)
@@ -6762,12 +6771,14 @@ index 000000000..2e8caaad8
 +    if (entries.count(creature->GetEntry()) != 0)
 +        return true;
 +    // every elite, rare and boss drawn with a character-model body (a player race's skeleton: the
-+    // display has CreatureDisplayInfoExtra) fights fair too (Zelda.FairFightCharacterBodies, on): only
-+    // those skeletons have the Heroic Strike swing (anim 57) the client holds for the wind-up. Beasts and
-+    // other bodies keep the old heavy blow (40011) until they get a wind-up clip of their own. The
-+    // current display counts, so a shapeshifted or morphed enemy goes by the body it shows.
++    // display has CreatureDisplayInfoExtra) fights fair too (Zelda.FairFightCharacterBodies, on), and so
++    // does every other body - beasts, giants, dragons, spiders... (Zelda.FairFightCreatureBodies, on): the
++    // Zelda client holds each body's own wind-up (a bear rearing up, a giant's fist drawn back, a dragon's
++    // head reared back; any other body its attack frozen at the pull-back). The current display counts,
++    // so a shapeshifted or morphed enemy goes by the body it shows.
 +    static bool const bodies = sConfig.GetBoolDefault("Zelda.FairFightCharacterBodies", true);
-+    if (!bodies)
++    static bool const creatureBodies = sConfig.GetBoolDefault("Zelda.FairFightCreatureBodies", true);
++    if (!bodies && !creatureBodies)
 +        return false;
 +    uint32 const rank = creature->GetCreatureInfo()->Rank;
 +    if (rank == CREATURE_ELITE_NORMAL)              // common enemies never wind up heavy blows
@@ -6776,6 +6787,14 @@ index 000000000..2e8caaad8
 +    if (entry >= 190000 && entry < 190960)          // companions, story characters, Beedle
 +        return false;
 +    CreatureDisplayInfoEntry const* display = sCreatureDisplayInfoStore.LookupEntry(creature->GetDisplayId());
++    bool const characterBody = display && display->ExtendedDisplayInfoID != 0;
++    return characterBody ? bodies : creatureBodies;
++}
++
++// whether the enemy's body is a character model (a player race's skeleton), which draws a weapon for its wind-up
++static bool ZeldaCharacterBody(Unit const* unit)
++{
++    CreatureDisplayInfoEntry const* display = sCreatureDisplayInfoStore.LookupEntry(unit->GetDisplayId());
 +    return display && display->ExtendedDisplayInfoID != 0;
 +}
 +static uint32 const HEAVY_KNOCKDOWN = 5164;    // Knockdown
@@ -6871,7 +6890,7 @@ index 000000000..2e8caaad8
 +    for (Unit* attacker : player->getAttackers())
 +        if (Spell const* spell = attacker->GetCurrentSpell(CURRENT_GENERIC_SPELL))
 +            if (spell->m_spellInfo->Id == HEAVY_BLOW || spell->m_spellInfo->Id == CHARGED_BOLT ||
-+                spell->m_spellInfo->Id == FAIR_HEAVY_BLOW)
++                spell->m_spellInfo->Id == FAIR_HEAVY_BLOW || spell->m_spellInfo->Id == FAIR_STOMP)
 +                return;
 +
 +    for (Unit* attacker : player->getAttackers())
@@ -6918,7 +6937,12 @@ index 000000000..2e8caaad8
 +            itr->second = now + 200;
 +            continue;
 +        }
-+        uint32 const spellId = melee ? (fair ? FAIR_HEAVY_BLOW : HEAVY_BLOW) : CHARGED_BOLT;
++        uint32 spellId = melee ? (fair ? FAIR_HEAVY_BLOW : HEAVY_BLOW) : CHARGED_BOLT;
++        // the biggest bosses (boss-rank dragons and giants) stomp instead, half the time
++        static bool const stomps = sConfig.GetBoolDefault("Zelda.BossStomp", true);
++        if (spellId == FAIR_HEAVY_BLOW && stomps && threat == Threat::Boss &&
++            (info->CreatureType == CREATURE_TYPE_DRAGONKIN || info->CreatureType == CREATURE_TYPE_GIANT) && urand(0, 1))
++            spellId = FAIR_STOMP;
 +        c->SetFacingToObject(player);
 +        if (melee && fair)
 +            c->CastSpell(c, FAIR_WINDUP_GLOW, TRIGGERED_OLD_TRIGGERED);   // the hands glow red through the wind-up
@@ -6933,7 +6957,8 @@ index 000000000..2e8caaad8
 +        itr->second = now + HeavyInterval(threat);
 +        if (melee && fair)
 +        {
-+            c->PlayDistanceSound(WEAPON_DRAW_SOUND);    // the warning is on the enemy: no message
++            if (ZeldaCharacterBody(c))
++                c->PlayDistanceSound(WEAPON_DRAW_SOUND);    // the warning is on the enemy: no message
 +            return;
 +        }
 +        if (melee)
@@ -6973,7 +6998,7 @@ index 000000000..2e8caaad8
 +    SpellEntry const* info = spell->m_spellInfo;
 +    if (!caster || !info || caster->GetTypeId() != TYPEID_UNIT || caster->IsPlayerControlled() || !caster->IsAlive())
 +        return castTime;
-+    if (info->Id == FAIR_HEAVY_BLOW)
++    if (info->Id == FAIR_HEAVY_BLOW || info->Id == FAIR_STOMP)
 +        return castTime;                        // told on the enemy itself, with no cast bar
 +    if (IsChanneledSpell(info) || IsNextMeleeSwingSpell(info) || info->HasAttribute(SPELL_ATTR_PASSIVE) ||
 +        spell->IsAutoRepeat())
@@ -7017,7 +7042,8 @@ index 000000000..2e8caaad8
 +    spell->m_zeldaChargeAlert = ObjectGuid();
 +    SpellEntry const* info = spell->m_spellInfo;
 +    Unit* caster = spell->GetCaster();
-+    if (!info || !caster || info->Id == HEAVY_BLOW || info->Id == CHARGED_BOLT || info->Id == FAIR_HEAVY_BLOW)
++    if (!info || !caster || info->Id == HEAVY_BLOW || info->Id == CHARGED_BOLT || info->Id == FAIR_HEAVY_BLOW ||
++        info->Id == FAIR_STOMP)
 +        return;                                 // these resolve themselves (ZeldaHeavyBlowLands)
 +    Player* hero = ObjectAccessor::FindPlayer(heroGuid);
 +    if (!hero || hero->GetMap() != caster->GetMap())
@@ -7047,8 +7073,16 @@ index 000000000..2e8caaad8
 +    return std::max<uint32>(1, uint32(victim->GetMaxHealth() * part));
 +}
 +
++static void ZeldaStompLands(Unit* caster);
++
 +bool ZeldaHeavyBlowLands(Unit* caster, Unit* target, uint32 spellId)
 +{
++    if (spellId == FAIR_STOMP)
++    {
++        if (caster)
++            ZeldaStompLands(caster);
++        return true;
++    }
 +    if (spellId != HEAVY_BLOW && spellId != CHARGED_BOLT && spellId != FAIR_HEAVY_BLOW)
 +        return false;
 +    if (!caster || !target || !target->IsAlive() || target->GetTypeId() != TYPEID_PLAYER)
@@ -7142,6 +7176,72 @@ index 000000000..2e8caaad8
 +    if (melee && !parried && !freed && hero->IsAlive())
 +        caster->CastSpell(hero, HEAVY_KNOCKDOWN, TRIGGERED_OLD_TRIGGERED);
 +    return true;
++}
++
++// The stomp lands: dust and a ground shake at the boss's feet for everyone near, and every hero inside the ring
++// (STOMP_REACH past the boss's combat reach, the ring the Zelda client draws) takes the blow and is knocked
++// down - unless he is rolling (the roll's invulnerable moment) or in the air (a jump, a side jump, a backflip).
++// A raised shield does not stop a stomp.
++static void ZeldaStompLands(Unit* caster)
++{
++    caster->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
++    for (WeaponAttackType att : { BASE_ATTACK, OFF_ATTACK })
++        caster->setAttackTimer(att, std::max<uint32>(caster->getAttackTimer(att), 1200));
++    {
++        WorldPacket data(SMSG_SPELL_GO, 32);
++        data << caster->GetPackGUID();
++        data << caster->GetPackGUID();
++        data << uint32(STOMP_LANDING_VISUAL);
++        data << uint16(0x0100 | 0x0001);               // CAST_FLAG_UNKNOWN9 | CAST_FLAG_HIDDEN_COMBATLOG
++        data << uint8(0);                              // hit targets
++        data << uint8(0);                              // missed targets
++        data << uint16(0);                             // TARGET_FLAG_SELF
++        caster->SendMessageToSet(data, false);
++    }
++    float const radius = caster->GetCombatReach() + STOMP_REACH;
++    Threat const threat = caster->GetTypeId() == TYPEID_UNIT ? ThreatOf(static_cast<Creature*>(caster)) : Threat::Boss;
++    std::vector<Player*> heroes;
++    for (auto const& ref : caster->GetMap()->GetPlayers())
++    {
++        Player* hero = ref.getSource();
++        if (!hero || !hero->IsInWorld() || !hero->IsAlive() || hero->IsGameMaster() || !caster->CanAttack(hero))
++            continue;
++        float const dx = hero->GetPositionX() - caster->GetPositionX();
++        float const dy = hero->GetPositionY() - caster->GetPositionY();
++        if (dx * dx + dy * dy > radius * radius || std::fabs(hero->GetPositionZ() - caster->GetPositionZ()) > 6.0f)
++            continue;
++        heroes.push_back(hero);
++    }
++    for (Player* hero : heroes)
++    {
++        uint32 invulnerableUntil = 0;
++        {
++            std::lock_guard<std::mutex> guard(s_statesLock);
++            auto itr = s_states.find(hero->GetGUIDLow());
++            if (itr != s_states.end())
++                invulnerableUntil = itr->second.invulnerableUntil;
++        }
++        WorldSession* session = hero->GetSession();
++        bool const airborne = hero->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR));
++        if (WorldTimer::getMSTime() < invulnerableUntil || airborne)
++        {
++            Unit::SendSpellMiss(caster, hero, FAIR_STOMP, SPELL_MISS_DODGE);
++            session->SendAreaTriggerMessage(airborne ? "|cff66ff66Jumped clear!|r" : "|cff66ff66Dodged!|r");
++            continue;
++        }
++        uint32 const damage = std::max<uint32>(1, uint32(hero->GetMaxHealth() * HeavyShare(threat)));
++        SpellNonMeleeDamage info(caster, hero, FAIR_STOMP, SPELL_SCHOOL_NORMAL);
++        uint32 absorb = 0;
++        int32 resist = 0;
++        uint32 dealt = damage;
++        hero->CalculateDamageAbsorbAndResist(caster, SPELL_SCHOOL_MASK_NORMAL, SPELL_DIRECT_DAMAGE, dealt, &absorb, &resist, false, false);
++        info.absorb = absorb;
++        info.damage = dealt > absorb ? dealt - absorb : 0;
++        Unit::SendSpellNonMeleeDamageLog(&info);
++        Unit::DealSpellDamage(caster, &info, true, false);
++        if (hero->IsAlive())
++            caster->CastSpell(hero, HEAVY_KNOCKDOWN, TRIGGERED_OLD_TRIGGERED);
++    }
 +}
 +
 +// A sword swing from the saddle: the hero jumps down and swings.
