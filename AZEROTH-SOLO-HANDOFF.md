@@ -1324,3 +1324,10 @@ installed on the PC with models in `E:\.ollama` (unused).
 - Installed: mangosd 052346f7 (backup mangosd.before-allbodies.exe 7257700a), benilla bc6dcb66
   (benilla.before-allbodies.exe da2ecb22), patch-Z ffc22910 (patch-Z.MPQ.before-allbodies 8b4b3d7a),
   006 edca75fb (zelda-sql\006_mastery.sql.before-allbodies 60c0829b). Untested live.
+- TEST (commit 5a6413aa, REMOVE after the test): `.ztest <bear|wolf|raptor|giant|golem|dragon|scorpion|spider|basic>
+  [boss]` summons a Kobold Vermin (entry 6) 8 yd ahead (14 for dragon/giant) at the hero's level, display swapped
+  (706, 165, 322, 1918, 473, 17251, 2414, 336; basic = kobold), virtual items cleared, health x3 (boss x8), 5 min
+  OOC despawn; s_testBodies (raw guid -> boss, creature type) makes it fair-fight, Threat Elite/Boss, and dragon/giant
+  boss stomps (ZeldaTypeOf). `.ztest off` despawns all. Installed mangosd 31703a48 (backup mangosd.before-ztest.exe
+  052346f7). To remove: drop HandleZeldaTestBodyCommand, its Chat.cpp/.h lines, s_testBodies/ZeldaTestBody/ZeldaTypeOf
+  (stomp check back to info->CreatureType) and the ThreatOf test lines.
