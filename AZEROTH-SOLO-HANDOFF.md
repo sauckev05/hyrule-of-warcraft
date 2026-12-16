@@ -3,6 +3,57 @@
 Paste this into a new chat (or point it at this file in the repo) to continue the project.
 Written 2026-10-16. The previous chat lost its link to the PC after Claude was reinstalled.
 
+
+## HOW TO INSTALL (read first) - the exact method every install has used
+
+No shell on the PC: device_bash fails (the Claude desktop app's local workspace needs ~25 GB free on C:).
+Everything is done by copying files with the remote-devices tools, into the one connected folder
+E:\wow\New folder (connect only this folder).
+
+Installed files on the PC:
+- Server:  E:\wow\New folder\AzerothSolo\server\mangosd.exe (CMaNGOS classic + solo-wow/patches/solocraft.patch)
+- Server SQL (applied at server start): E:\wow\New folder\AzerothSolo\server\zelda-sql\*.sql (e.g. 006_mastery.sql)
+- Server conf: E:\wow\New folder\AzerothSolo\server\mangosd.conf (conf values override code defaults)
+- Client:  E:\wow\New folder\ZeldaWoW\benilla.exe
+- Addons:  E:\wow\New folder\ZeldaWoW\benilla-config\AddOns\ZeldaControls\*.lua (and ZeldaHUD)
+- Client data: E:\wow\New folder\SoloCraft 1.12.1\Data\patch-Z.MPQ (Spell.dbc, SpellVisual.dbc, textures...)
+- Logs: AzerothSolo\server\Server.log; ZeldaWoW\zelda-trace.txt (only with PLAY-ZELDA-DEBUG.bat)
+- Saved scripts: E:\wow\New folder\Claude outputs\scripts\ (content_scripts_backup.zip, valemont_scripts_backup.zip,
+  AZEROTH-SOLO-HANDOFF.md)
+
+1. Build in the cloud workspace, never on the PC:
+   - Repo: git clone sauckev05/hyrule-of-warcraft. Server code = cmangos-classic at SHA
+     8ec338a1704e7dcb1c0213eb7ed58f9231ade40f with solo-wow/patches/solocraft.patch applied; edit there, then
+     `git add -A && git diff --cached > solo-wow/patches/solocraft.patch` and check it with `git apply --check` on a
+     clean checkout. Syntax-check a changed .cpp with g++ -fsyntax-only (include paths in the handoff).
+   - Client (Benilla): `cargo +stable check -p benilla-app --no-default-features --offline` in zelda-wow/benilla.
+   - Content: `python3 solo-wow/content/build_mastery.py` writes zelda-sql/006_mastery.sql;
+     `python3 solo-wow/tools/rebuild_spells_local.py <installed patch-Z.MPQ (staged)> <out.MPQ>` refreshes patch-Z's
+     Spell/SpellVisual.dbc; then compare old vs new DBC rows (string-aware) so only the intended rows changed.
+   - Commit and push; GitHub Actions builds: build-solo-wow -> release azeroth-solo-latest
+     (AzerothSolo-Windows.zip: SoloWoW/server/mangosd.exe + zelda-sql); build-zelda-wow -> release zelda-wow-latest
+     (ZeldaWoW-Windows.zip: ZeldaWoW/benilla.exe + benilla-config/AddOns). Poll with
+     `gh api repos/sauckev05/hyrule-of-warcraft/actions/runs` (gh run list fails), download with
+     `gh api -H "Accept: application/octet-stream" repos/sauckev05/hyrule-of-warcraft/releases/assets/<id>`.
+     Check the download contains the change (strings / md5) before installing.
+2. Make sure the game and server are closed: device_stage_files Server.log; its last line must be "Halting process...".
+3. Stage the files about to be replaced (device_stage_files) and md5 them; they must match the checksums the handoff
+   lists as currently installed. Keep each staged mtimeMs.
+4. Back up: copy each staged current file into /mnt/user-data/outputs/<task>/bak/ as <name>.before-<tag>
+   (e.g. mangosd.before-step4.exe, 006_mastery.sql.before-step4, ZeldaControls.lua.before-step4.bak) and write it back
+   beside the original with device_commit_files.
+   - Files up to 25 MB: device_commit_files with stagedPath (must be under /mnt/user-data/outputs/).
+   - Files over 25 MB (mangosd.exe ~27 MB, benilla.exe ~118 MB): first SendUserFile them (it returns a file_uuid),
+     then device_commit_files with fileUuid.
+5. Install: device_commit_files the new files over the originals, each with expectedMtimeMs = the staged mtimeMs
+   (refuses if the file changed since staging; never force).
+6. Verify: device_stage_files the installed files AND the backups again, md5 them, and compare with the built files.
+   Report the checksums.
+7. Save: append what changed + the new checksums + backup names to AZEROTH-SOLO-HANDOFF.md (repo, commit + push),
+   add the changed scripts into content_scripts_backup.zip (stage the PC zip, add files, commit it back with
+   expectedMtimeMs), commit the handoff to Claude outputs\scripts\ too, and update the checklist doc.
+To undo an install: commit the .before-<tag> backup back over the file (same verify step).
+
 ## What this is
 
 Two linked projects in the GitHub repo **sauckev05/hyrule-of-warcraft**:
