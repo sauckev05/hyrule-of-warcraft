@@ -1297,3 +1297,30 @@ installed on the PC with models in `E:\.ollama` (unused).
   and _download\srv32\mangosd.exe.part00/01 were NOT run and are no longer needed.
 - If a chat has no SendUserFile, it cannot install a file over 25 MB itself: ask the user to use a chat that has it, or
   fall back to the split-parts + .bat route above (the user runs the .bat with the server closed).
+
+## Heavy blows on every body + boss stomp (installed 2026-12-16, commit fc2f87c2)
+- Approved from renders heavy_blow_bodies.png / heavy_blow_boss.png (solo-wow/tools/heavy_blow_bodies: bodies.py,
+  m2pose.py, sheet.py; creature M2s pulled with the benilla-formats example m2_pull (`m2_pull <Data> list|get`,
+  `m2_pull atts <m2>`), dumped with neli_check into /tmp/crx - Blizzard data, never committed).
+- Server: ZeldaFairFight now covers every elite/rare/boss body: character bodies (Zelda.FairFightCharacterBodies)
+  and every other body (Zelda.FairFightCreatureBodies, default on). So ALL elite melee now uses
+  Zelda.LightSwingDamageRate (1.5) instead of EliteMeleeDamageRate (6); the big damage is the heavy blow.
+  The weapon-draw sound only for character bodies. Boss stomp FAIR_STOMP 40059 (Zelda.BossStomp, on):
+  Threat::Boss + CreatureType dragonkin or giant, 50% of their heavy blows. ZeldaStompLands: removes the glow,
+  1.2 s swing pause, SMSG_SPELL_GO of 40056 (dust + shake) from the boss, hits every hero within
+  GetCombatReach()+6 yd (2D, |dz|<6) for HeavyShare(Boss) + Knockdown; rolling (invulnerable) or airborne
+  (jumping/falling flags) = "Dodged!"/"Jumped clear!". Shield does not block it.
+- Content: build_mastery.py 40059 'Stomp' (1464 clone like 40057, cast 130, SpellVisual 7900, RangeIndex 6).
+  patch-Z: only Spell row 40059 added (string-aware compare).
+- Benilla: zelda_windup.rs windup_body(path, spell, has): Special1H 57 if the model has it (character bodies);
+  dragon stomp = EmoteRoar 74 held at 0.60, released into DragonStomp 181 from 0.50; table BODIES by model path:
+  bear 118@0.36 (strike 0.62), wolf 118@0.13 (0.30), raptor 16@0.25, giant 16@0.30, golem 16@0.22,
+  dragon 16@0.38 (bite), scorpion 118@0.56, tarantula/spider 53@0.70; else 16@0.30. The hold lets go
+  (strike-blow_from)*duration (0.15-0.6 s) before the cast ends. Model path via Creatures::model_path(display).
+  Log line "zelda windup: display N spell S path ... -> body" once per display. target/stomp_ring.rs: red ring
+  decal (unitselecttexture, 4 projections) at unit_combat_reach()+6 while a unit casts 40059, brightening.
+- Hand glow (40058) only shows on bodies with hand attachments (golems, scorpions, spiders; not bears, wolves,
+  raptors, giants, earth elementals, dragons).
+- Installed: mangosd 052346f7 (backup mangosd.before-allbodies.exe 7257700a), benilla bc6dcb66
+  (benilla.before-allbodies.exe da2ecb22), patch-Z ffc22910 (patch-Z.MPQ.before-allbodies 8b4b3d7a),
+  006 edca75fb (zelda-sql\006_mastery.sql.before-allbodies 60c0829b). Untested live.
