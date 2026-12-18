@@ -1366,3 +1366,21 @@ installed on the PC with models in `E:\.ollama` (unused).
   ZeldaControls.lua 93fa945e (ZeldaControls.lua.before-earthbreaker 9daceeb3). .ztest still in this server build:
   remove it with the next server change. Untested live; if the mound shows nothing, 15712's display may be an
   invisible trigger model - then pick another dirt model.
+- 2026-12-17 Earthbreaker fixes (user's first test: no underground effect; wants the raised pose while charging and
+  Ouro's ground sound; commit d23500c9):
+  - Why nothing showed: Ouro's Dirt Mound (15712) is the Invisible Stalker body (display 15294 = model 1731,
+    InvisibleStalker.mdx); its look is Dirt Mound Passive (26092) casting Quake (26093, SpellVisual 7430, AQ kit 6466,
+    in patch.MPQ) every second. 031_earthbreaker.sql now makes 190990 with display 11686 (Invisible Stalker) directly;
+    each mound plays SMSG_SPELL_GO 26093 (visual only) 200 ms after it spawns (EB_QUAKE_AFTER: the client only knows
+    the mound from the next update; ZeldaEarthbreakerQuakes). Mounds every 1.5 yd, 0.9 s life.
+  - Sound: no Ouro-named SoundEntries exist; plays 1485 EarthquakeCameraShake (Sound\Spells) once at the smash, plus
+    whatever Quake's kit carries.
+  - The smash visual played twice (ebSpawned==0 test): now state.ebSmashed. EB_SMASH_DELAY 250 ms (from the held pose).
+  - Charge pose: guard kind 6 (EARTHBREAKER_CHARGE_POSE 0.2/1.5 of clip 156, raise 0.2 s) from SPIN_BAR_DELAY while the
+    sword key is held in Berserker Stance with rage; release past SPIN_HOLD -> ZeldaGuardAnim(6,false) plays the rest
+    (the smash) + ".zspin 1"; an early let-go sends ZeldaGuardAnim(6,false,-1): ZeldaGuard.cancel skips the clip to its
+    end (ready stance). input_verbs lets kind 6 through and passes a negative secs.
+  - .ztest removed (HandleZeldaTestBodyCommand, s_testBodies, ZeldaTypeOf; stomp check back to info->CreatureType).
+  - Installed: mangosd 00792847 (mangosd.before-ebfix.exe b4bc313a), benilla da5e620f (benilla.before-ebfix.exe
+    c88ca0c8), 031 73569d54 (031_earthbreaker.sql.before-ebfix 21e12c0a), ZeldaControls.lua 18e2857a
+    (ZeldaControls.lua.before-ebfix 93fa945e). patch-Z unchanged (0c18b582).
