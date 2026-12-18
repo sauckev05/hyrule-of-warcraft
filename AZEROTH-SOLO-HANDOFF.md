@@ -1392,3 +1392,9 @@ installed on the PC with models in `E:\.ollama` (unused).
   Installed: mangosd 37f5701a (mangosd.before-ebfull.exe 00792847), patch-Z 0367e558 (patch-Z.MPQ.before-ebfull
   0c18b582; only Spell.dbc changed), 006 08e54b4d (006_mastery.sql.before-ebfull b6764019), ZeldaControls.lua de98ea83
   (ZeldaControls.lua.before-ebfull 18e2857a). benilla unchanged (da5e620f).
+- 2026-12-18 Earthbreaker tweak (commit d32f658b): in Berserker Stance the charge can't START without a full rage
+  bar - the sword press is then just a swing (no bar, no raised pose), since a charge without the rage was useless;
+  charge time 5 s -> 3 s (EARTHBREAKER_HOLD 3.0). Spell 40008 tooltip "Charge for 3 sec". Server: comment only
+  (the installed mangosd 37f5701a already refuses below full rage; CI's rebuild for this commit need not be installed).
+  Installed: patch-Z 57a73cdb (patch-Z.MPQ.before-eb3s 0367e558; only Spell.dbc 40008's text changed), ZeldaControls.lua
+  c6212ee5 (ZeldaControls.lua.before-eb3s de98ea83). mangosd, 006 (08e54b4d) and benilla unchanged.
