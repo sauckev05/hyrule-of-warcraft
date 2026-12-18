@@ -1398,3 +1398,17 @@ installed on the PC with models in `E:\.ollama` (unused).
   (the installed mangosd 37f5701a already refuses below full rage; CI's rebuild for this commit need not be installed).
   Installed: patch-Z 57a73cdb (patch-Z.MPQ.before-eb3s 0367e558; only Spell.dbc 40008's text changed), ZeldaControls.lua
   c6212ee5 (ZeldaControls.lua.before-eb3s de98ea83). mangosd, 006 (08e54b4d) and benilla unchanged.
+
+## Guard-key moves without a shield: concept renders (sent 2026-12-18, NOT installed, waiting for approval)
+- The user calls it "key 2" (the guard key; the addon's HELP lists it as "3 shield"). The move is picked by what the
+  hero holds, in any stance: shield -> block (unchanged); two-hander -> Guard Crush; two one-handers (or one with
+  nothing in the off hand) -> Dash Step + Flurry Rush.
+- Renders: guard_crush_concept.png, dash_step_flurry_rush_concept.png (Claude outputs; scripts in
+  solo-wow/tools/key2_render/: hero.py shared mannequin, render_guard_crush.py, render_dash_step.py).
+- Proposed Guard Crush: 15 rage, 6 s cooldown, 3 yd lunge (ShieldBash 59 legs + Parry2H 22 arms), one normal swing;
+  into a heavy-blow wind-up / boss stomp: the blow is cancelled + 2 s stagger (stun clip 14 until step 5); else a
+  2 yd knockback shove.
+- Proposed Dash Step: free, 1.2 s cooldown, 4 yd in 0.2 s the way the hero moves (back with no key; locked on,
+  left/right circle), Dodge clip 30. Started in the last 0.4 s before a heavy blow / stomp lands -> Flurry Rush:
+  3 s, enemy stunned + slow-motion look, blue screen tint, every sword press an instant hit (no swing lock, ~8 hits),
+  once per heavy blow.
