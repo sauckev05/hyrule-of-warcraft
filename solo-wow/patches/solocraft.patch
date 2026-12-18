@@ -2194,10 +2194,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..28d77d575
+index 000000000..b7d5bd4e5
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7633 @@
+@@ -0,0 +1,7637 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -7457,11 +7457,11 @@ index 000000000..28d77d575
 +
 +// Berserker Stance's charged attack, Earthbreaker (replaced the Leaping Strike, 2026-12-17; see
 +// solo-wow/content/removed/leaping_strike.md): the hero drops to one knee and smashes the two-hander into
-+// the ground (the Zelda client plays the Kneel Smash itself). Ouro's burrowing mound then runs straight
-+// out from his front - EB_LENGTH_HALF yards with half rage spent, EB_LENGTH_FULL with all of it - its
-+// trail fading behind it, and strikes each enemy in the EB_HALF_WIDTH-wide strip as it reaches them (2x
-+// attack power at half, 3x at full; melee-class, so it crits like a melee hit). The smash gives Berserk
-+// Fury at once: +25% (half) or +50% (full) critical strike damage for 10 seconds (ZeldaBerserkFuryCrit).
++// the ground (the Zelda client plays the Kneel Smash itself, after a 5 s charge). It takes a full rage bar
++// and spends all of it (2026-12-17: the half-rage tier is gone). Ouro's burrowing mound then runs straight
++// out from his front for EB_LENGTH_FULL yards, its trail fading behind it, and strikes each enemy in the
++// EB_HALF_WIDTH-wide strip as it reaches them for 3x attack power (melee-class, so it crits like a melee
++// hit). The smash gives Berserk Fury at once: +50% critical strike damage for 10 seconds (ZeldaBerserkFuryCrit).
 +static const uint32 EARTHBREAKER_SPELL = 40008;        // build_mastery.py: Earthbreaker (was Leaping Strike)
 +static const uint32 BERSERK_FURY_SPELL = 40061;        // build_mastery.py BERSERK_FURY
 +static const uint32 EARTHBREAKER_MOUND = 190990;       // 031_earthbreaker.sql: Ouro's Dirt Mound's look
@@ -7649,15 +7649,19 @@ index 000000000..28d77d575
 +    // armor sets can make it cheaper
 +    uint32 const discount = std::min<uint32>(SPIN_RAGE_COST, uint32(SetBonusOf(player, SET_BONUS_SPIN_RAGE)) * 10);
 +    uint32 const spinCost = SPIN_RAGE_COST - discount;
++    // Earthbreaker takes a full rage bar, always - no armor set lowers it - and spends all of it
++    if (leaps && usesRage && player->GetPower(POWER_RAGE) < player->GetMaxPower(POWER_RAGE))
++    {
++        player->GetSession()->SendNotification("Earthbreaker needs full rage");
++        return true;
++    }
 +    if (usesRage && player->GetPower(POWER_RAGE) < spinCost)
 +    {
 +        player->GetSession()->SendNotification("Not enough rage for a Charge Attack (%u needed)", spinCost / 10);
 +        return true;
 +    }
-+    // Earthbreaker: a full rage bar spends it all for the full strike, else half rage for the half one
-+    bool const earthbreakerFull = leaps && usesRage && player->GetPower(POWER_RAGE) >= player->GetMaxPower(POWER_RAGE);
 +    if (usesRage)
-+        player->ModifyPower(POWER_RAGE, earthbreakerFull ? -int32(player->GetPower(POWER_RAGE)) : -int32(spinCost));
++        player->ModifyPower(POWER_RAGE, leaps ? -int32(player->GetPower(POWER_RAGE)) : -int32(spinCost));
 +
 +    if (leaps || slams)
 +        state.spinReadyAt = now + SPIN_COOLDOWN_MS;
@@ -7669,7 +7673,7 @@ index 000000000..28d77d575
 +        uint32 clientAnimates = 0;
 +        if (args && *args)
 +            ExtractUInt32(&args, clientAnimates);
-+        ZeldaEarthbreaker(player, state, earthbreakerFull || !usesRage, clientAnimates != 0);
++        ZeldaEarthbreaker(player, state, true, clientAnimates != 0);
 +        return true;
 +    }
 +
