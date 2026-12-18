@@ -9,7 +9,8 @@
 //! 4. Berserker Stance's charged attack: the two-hander's leaping Special2H, whatever is held;
 //! 5. the dodge roll and 6. the backflip, on a model that has their clips (player::zelda_roll);
 //! 7. the double jump's front flip; 8. the rider's fist on the mount as key 5 spurs it;
-//! 9. the plunge, a sword swing in the air: the hero dives sword first and slams the ground.
+//! 9. the plunge, a sword swing in the air: the hero dives sword first and slams the ground;
+//! 11. Berserker Stance's charged attack, Earthbreaker: the Kneel Smash ([`KNEEL_SMASH_CLIP`]).
 //!
 //! Which variation crosses which way differs by model, so [`VARIATIONS`] names them per race and
 //! gender, measured from the 1.12 character models (the right hand's sideways travel over the
@@ -119,6 +120,9 @@ pub(crate) const BACKFLIP_CLIP: u16 = 154;
 /// The double jump's front flip (Custom2, the night elf male's flipping JumpStart that patch-Z ports
 /// onto the human male: solo-wow/tools/port_flip.py).
 pub(crate) const FLIP_CLIP: u16 = 155;
+/// Earthbreaker's Kneel Smash (sequence 156, which patch-Z adds to the hero: solo-wow/tools/port_kneel.py):
+/// the weapon raised, down on one knee and smashed into the ground, held, then up.
+pub(crate) const KNEEL_SMASH_CLIP: u16 = 156;
 /// The dodge roll's clip is one whole turn of the tumble (333 ms); it plays this many times over
 /// the roll, each one complete, sped up to fit (two in the forward roll's 0.65 s: about its own pace).
 pub(crate) const ROLL_SPINS: u32 = 2;
@@ -206,6 +210,7 @@ pub(super) fn combo_clip(step: u8, main: Option<(u8, u8)>, race: u8, gender: u8)
         8 => return MOUNT_PUNCH,
         9 => return PLUNGE_CLIP,
         10 => return PLUNGE_LANDING,
+        11 => return (KNEEL_SMASH_CLIP, 0),
         s if s >= 4 => return (58, 0), // the leaping two-handed strike, even with a one-hander
         _ => {}
     }
@@ -245,6 +250,7 @@ mod tests {
         assert_eq!(combo_clip(3, Some((2, 8)), 1, 0), (58, 0)); // two-handed sword
         assert_eq!(combo_clip(1, sword, 2, 0), (17, 1)); // an orc's arcs are the other way round
         assert_eq!(combo_clip(4, sword, 1, 0), (58, 0)); // the leap, one-hander or not
+        assert_eq!(combo_clip(11, sword, 1, 0), (KNEEL_SMASH_CLIP, 0)); // Earthbreaker's Kneel Smash
         assert_eq!(combo_clip(8, sword, 1, 0), MOUNT_PUNCH); // the rider's fist on the mount
     }
 }

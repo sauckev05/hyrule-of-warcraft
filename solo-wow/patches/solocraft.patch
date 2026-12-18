@@ -2196,10 +2196,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..a60df5317
+index 000000000..7b7027163
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7619 @@
+@@ -0,0 +1,7703 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2382,6 +2382,13 @@ index 000000000..a60df5317
 +        uint32 jumpAttackAt = 0;                        // the jump attack lands then (getMSTime), 0: none
 +        uint32 jumpAttackReadyAt = 0;                   // the next jump attack after (getMSTime)
 +        uint32 jumpAttackGiveUpAt = 0;                  // a landing not seen by then strikes nothing
++        // Earthbreaker (Berserker Stance's charged attack): the mound running out from the smash
++        uint32 ebStartAt = 0;                           // the smash lands then (0: none running)
++        float ebX = 0.0f, ebY = 0.0f, ebZ = 0.0f, ebO = 0.0f;
++        float ebLength = 0.0f;                          // 10 yd (half) or 16 yd (full)
++        float ebSpawned = 0.0f;                         // how far out the trail's mounds reach
++        int32 ebDamage = 0;
++        std::set<ObjectGuid> ebHit;
 +        bool jumpAttackAirUsed = false;                 // used in the air: once until the hero touches ground
 +        ObjectGuid jumpAttackTarget;                    // and strikes this enemy
 +        int8 dualWielding = -1;                         // the main hand's damage was last set for this
@@ -3795,6 +3802,7 @@ index 000000000..a60df5317
 +
 +static void ZeldaEnemyMechanics(Player* player, ZeldaState& state);
 +static void ZeldaJumpAttackLand(Player* player, ZeldaState& state);
++static void ZeldaEarthbreakerUpdate(Player* player, ZeldaState& state);
 +static void ZeldaGifts(Player* player);
 +static void ZeldaTakeBack(Player* player);
 +static void ZeldaResetOnce(Player* player);
@@ -3970,6 +3978,10 @@ index 000000000..a60df5317
 +            FitStanceWeapons(player, form);
 +        }
 +    }
++
++    // Earthbreaker's mound on its run
++    if (state.ebStartAt)
++        ZeldaEarthbreakerUpdate(player, state);
 +
 +    // the jump attack's landing strike
 +    if (state.jumpAttackAt)
@@ -7556,37 +7568,107 @@ index 000000000..a60df5317
 +
 +static const uint32 BERSERKER_FURY_SPELL = 40026;
 +
-+// Berserker Stance's charged attack: a leaping strike on one enemy in front (the selected one when
-+// it is there), for the hero's attack power. A melee-class spell (Leaping Strike, 40008), so
-+// it crits like a melee hit and never glances. The Zelda client plays the leap (Special2H) itself.
-+static void ZeldaLeapingStrike(Player* player, bool clientAnimates)
++// Berserker Stance's charged attack, Earthbreaker (replaced the Leaping Strike, 2026-12-17; see
++// solo-wow/content/removed/leaping_strike.md): the hero drops to one knee and smashes the two-hander into
++// the ground (the Zelda client plays the Kneel Smash itself). Ouro's burrowing mound then runs straight
++// out from his front - EB_LENGTH_HALF yards with half rage spent, EB_LENGTH_FULL with all of it - its
++// trail fading behind it, and strikes each enemy in the EB_HALF_WIDTH-wide strip as it reaches them (2x
++// attack power at half, 3x at full; melee-class, so it crits like a melee hit). The smash gives Berserk
++// Fury at once: +25% (half) or +50% (full) critical strike damage for 10 seconds (ZeldaBerserkFuryCrit).
++static const uint32 EARTHBREAKER_SPELL = 40008;        // build_mastery.py: Earthbreaker (was Leaping Strike)
++static const uint32 BERSERK_FURY_SPELL = 40061;        // build_mastery.py BERSERK_FURY
++static const uint32 EARTHBREAKER_MOUND = 190990;       // 031_earthbreaker.sql: Ouro's Dirt Mound's look
++static const float EB_LENGTH_HALF = 10.0f;
++static const float EB_LENGTH_FULL = 16.0f;
++static const float EB_HALF_WIDTH = 1.5f;               // the strip is 3 yards wide
++static const float EB_SPEED = 16.0f / 1.4f;            // yards a second: the full strip in 1.4 s
++static const uint32 EB_SMASH_DELAY = 350;              // the kneel drop: the smash lands this long after the press
++static const float EB_MOUND_STEP = 1.2f;               // a mound every this many yards
++static const uint32 EB_MOUND_LIFE = 700;               // each lives this long: the trail fades from the back
++static const uint32 EB_SLAM_VISUAL = 40056;            // the jump attack's landing: dust and a ground shake
++
++static void ZeldaEarthbreaker(Player* player, ZeldaState& state, bool full, bool clientAnimates)
 +{
-+    // every enemy in front of the hero, within a two-hander's reach and arc, takes attack power x1
-+    const uint32 LEAPING_STRIKE_SPELL = 40008;
-+    StyleStats const reach = StatsFor(Style::TwoHanded);
-+    std::list<Unit*> enemies;
-+    CollectEnemies(player, reach.slashRange + 8.0f, enemies);
 +    if (!clientAnimates)
 +        player->HandleEmoteCommand(EMOTE_ONESHOT_SPECIALATTACK1H);
-+    int32 const damage = std::max<int32>(1, int32(player->GetTotalAttackPowerValue(BASE_ATTACK)));
-+    bool landed = false;
++    int32 const ap = std::max<int32>(1, int32(player->GetTotalAttackPowerValue(BASE_ATTACK)));
++    state.ebStartAt = WorldTimer::getMSTime() + EB_SMASH_DELAY;
++    state.ebX = player->GetPositionX();
++    state.ebY = player->GetPositionY();
++    state.ebZ = player->GetPositionZ();
++    state.ebO = player->GetOrientation();
++    state.ebLength = full ? EB_LENGTH_FULL : EB_LENGTH_HALF;
++    state.ebSpawned = 0.0f;
++    state.ebDamage = full ? ap * 3 : ap * 2;
++    state.ebHit.clear();
++    // Berserk Fury: the new one replaces the old
++    player->RemoveAurasDueToSpell(BERSERK_FURY_SPELL);
++    int32 bonus = full ? 50 : 25;
++    player->CastCustomSpell(player, BERSERK_FURY_SPELL, &bonus, nullptr, nullptr, TRIGGERED_OLD_TRIGGERED);
++}
++
++// the mound's run, each update while one is running
++static void ZeldaEarthbreakerUpdate(Player* player, ZeldaState& state)
++{
++    uint32 const now = WorldTimer::getMSTime();
++    if (int32(now - state.ebStartAt) < 0)
++        return;
++    if (!player->IsInWorld() || player->IsBeingTeleported() || !player->IsAlive())
++    {
++        state.ebStartAt = 0;
++        return;
++    }
++    float const cosO = std::cos(state.ebO), sinO = std::sin(state.ebO);
++    if (state.ebSpawned == 0.0f)
++        PlaySpellVisual(player, EB_SLAM_VISUAL, { player->GetObjectGuid() });     // the smash
++    float const reached = std::min(state.ebLength, 0.8f + EB_SPEED * (now - state.ebStartAt) / 1000.0f);
++    // the trail: a mound every EB_MOUND_STEP yards up to the front; each one goes after EB_MOUND_LIFE
++    while (state.ebSpawned + EB_MOUND_STEP <= reached + 0.01f)
++    {
++        state.ebSpawned += EB_MOUND_STEP;
++        float x = state.ebX + cosO * state.ebSpawned, y = state.ebY + sinO * state.ebSpawned, z = state.ebZ + 2.0f;
++        player->UpdateAllowedPositionZ(x, y, z);
++        if (std::fabs(z - state.ebZ) > 8.0f)
++            z = state.ebZ;
++        if (sObjectMgr.GetCreatureTemplate(EARTHBREAKER_MOUND))
++            if (Creature* mound = player->SummonCreature(EARTHBREAKER_MOUND, x, y, z, state.ebO,
++                                                         TEMPSPAWN_TIMED_DESPAWN, EB_MOUND_LIFE))
++            {
++                mound->SetFactionTemporary(35, TEMPFACTION_NONE);
++                mound->GetMotionMaster()->MoveIdle();
++            }
++    }
++    // every enemy in the strip that the mound has reached
++    std::list<Unit*> enemies;
++    CollectEnemies(player, state.ebLength + 6.0f, enemies);
 +    for (Unit* unit : enemies)
 +    {
-+        if (!unit->IsAlive() || !player->IsWithinDistInMap(unit, reach.slashRange + unit->GetCombatReach()) ||
-+            !player->HasInArc(unit, reach.slashArc))
++        if (!unit->IsAlive() || state.ebHit.count(unit->GetObjectGuid()))
 +            continue;
-+        uint32 const before = unit->GetHealth();
-+        player->CastCustomSpell(unit, LEAPING_STRIKE_SPELL, &damage, nullptr, nullptr,
++        float const dx = unit->GetPositionX() - state.ebX, dy = unit->GetPositionY() - state.ebY;
++        float const along = dx * cosO + dy * sinO, across = -dx * sinO + dy * cosO;
++        float const r = unit->GetObjectBoundingRadius();
++        if (along < -r || along > reached + r || std::fabs(across) > EB_HALF_WIDTH + r ||
++            std::fabs(unit->GetPositionZ() - state.ebZ) > 6.0f)
++            continue;
++        state.ebHit.insert(unit->GetObjectGuid());
++        int32 damage = state.ebDamage;
++        player->CastCustomSpell(unit, EARTHBREAKER_SPELL, &damage, nullptr, nullptr,
 +                                TriggerCastFlags(TRIGGERED_OLD_TRIGGERED | TRIGGERED_IGNORE_COSTS));
-+        // a miss, dodge or parry leaves the enemy's health as it was
-+        if (!unit->IsAlive() || unit->GetHealth() < before)
-+            landed = true;
 +    }
-+    // Berserker's Fury: one stack for each Leaping Strike that lands, however many it hits - +5%
-+    // attack power and spell power a stack, up to 10, for 20 seconds (a new stack renews them all),
-+    // and each critical strike heals 1% of maximum health a stack (ZeldaCritHeal)
-+    if (landed)
-+        player->CastSpell(player, BERSERKER_FURY_SPELL, TRIGGERED_OLD_TRIGGERED);
++    if (reached >= state.ebLength)
++        state.ebStartAt = 0;
++}
++
++// Berserk Fury's critical strike damage bonus, a share of the hit's own damage (0.25: a melee crit does 225%
++// instead of 200%), read by Unit::GetCritMultiplier
++float ZeldaBerserkFuryCrit(Unit const* unit)
++{
++    int32 pct = 0;
++    for (Aura const* aura : unit->GetAurasByType(SPELL_AURA_DUMMY))
++        if (aura->GetId() == BERSERK_FURY_SPELL)
++            pct += aura->GetModifier()->m_amount;
++    return pct / 100.0f;
 +}
 +
 +// Berserker's Fury's share of spell power, in percent (its third, dummy effect, 5 a stack)
@@ -7627,7 +7709,7 @@ index 000000000..a60df5317
 +        return true;
 +
 +    uint32 now = WorldTimer::getMSTime();
-+    // only the Leaping Strike and the Shield Slam rest between uses; the Spin Attack itself has no
++    // only Earthbreaker and the Shield Slam rest between uses; the Spin Attack itself has no
 +    // cooldown, so a spin can follow a spin as soon as the sword is charged again
 +    bool const leaps = player->GetShapeshiftForm() == FORM_BERSERKERSTANCE;
 +    bool const slams = player->GetShapeshiftForm() == FORM_DEFENSIVESTANCE && player->GetShield(true);
@@ -7644,20 +7726,22 @@ index 000000000..a60df5317
 +        player->GetSession()->SendNotification("Not enough rage for a Charge Attack (%u needed)", spinCost / 10);
 +        return true;
 +    }
++    // Earthbreaker: a full rage bar spends it all for the full strike, else half rage for the half one
++    bool const earthbreakerFull = leaps && usesRage && player->GetPower(POWER_RAGE) >= player->GetMaxPower(POWER_RAGE);
 +    if (usesRage)
-+        player->ModifyPower(POWER_RAGE, -int32(spinCost));
++        player->ModifyPower(POWER_RAGE, earthbreakerFull ? -int32(player->GetPower(POWER_RAGE)) : -int32(spinCost));
 +
 +    if (leaps || slams)
 +        state.spinReadyAt = now + SPIN_COOLDOWN_MS;
 +    state.comboCount = 0;
 +
-+    // Berserker Stance: a leaping strike on every enemy in front (".zspin 1" when the client animates it)
++    // Berserker Stance: Earthbreaker (".zspin 1" when the client animates the Kneel Smash)
 +    if (player->GetShapeshiftForm() == FORM_BERSERKERSTANCE)
 +    {
 +        uint32 clientAnimates = 0;
 +        if (args && *args)
 +            ExtractUInt32(&args, clientAnimates);
-+        ZeldaLeapingStrike(player, clientAnimates != 0);
++        ZeldaEarthbreaker(player, state, earthbreakerFull || !usesRage, clientAnimates != 0);
 +        return true;
 +    }
 +
@@ -9821,10 +9905,10 @@ index 000000000..a60df5317
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..c0c35bdca
+index 000000000..05b7435d1
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,358 @@
+@@ -0,0 +1,359 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -10087,6 +10171,7 @@ index 000000000..c0c35bdca
 +int32 ZeldaSpellPowerFromStats(Player const* player);
 +// Berserker's Fury: the percent its stacks add to spell power (0 without it)
 +int32 ZeldaBerserkerFuryPercent(Unit const* unit);
++float ZeldaBerserkFuryCrit(Unit const* unit);       // Earthbreaker's Berserk Fury: +0.25/+0.5 crit damage
 +bool ZeldaSpiritSpellCrit(Player const* player);
 +float ZeldaSpellCritFromSpirit(Player const* player);
 +// Zelda of Warcraft: crit and hit chance from gear count for spells as well (Zelda.GearCritForSpells)
@@ -11194,7 +11279,7 @@ index 70b4e7d00..540b7db72 100644
      crit += GetTotalAuraModifier(SPELL_AURA_MOD_SPELL_CRIT_CHANCE);
      // Increase crit by school from SPELL_AURA_MOD_SPELL_CRIT_CHANCE_SCHOOL
 diff --git a/src/game/Entities/Unit.cpp b/src/game/Entities/Unit.cpp
-index 00986af9e..f5a4e3fee 100644
+index 00986af9e..64c02dd8e 100644
 --- a/src/game/Entities/Unit.cpp
 +++ b/src/game/Entities/Unit.cpp
 @@ -17,6 +17,7 @@
@@ -11412,7 +11497,16 @@ index 00986af9e..f5a4e3fee 100644
          if (roll_chance_combat(chance))
              return SPELL_MISS_REFLECT;
      }
-@@ -3603,7 +3714,16 @@ uint32 Unit::CalculateCritAmount(const Unit *victim, uint32 amount, const SpellE
+@@ -3574,6 +3685,8 @@ float Unit::GetCritMultiplier(SpellSchoolMask dmgSchoolMask, uint32 creatureType
+         if (creatureTypeMask)
+             bonus += GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_CRIT_PERCENT_VERSUS, creatureTypeMask); // Creature slaying
+         multiplier *= (1.0f + (bonus * pct));
++        // Zelda of Warcraft: Earthbreaker's Berserk Fury adds to the crit's damage (a 200% crit does 225% or 250%)
++        multiplier += ZeldaBerserkFuryCrit(this);
+     }
+     // Apply spellInfo mods
+     if (spell)
+@@ -3603,7 +3716,16 @@ uint32 Unit::CalculateCritAmount(const Unit *victim, uint32 amount, const SpellE
          return 0;
      const SpellSchoolMask schoolMask = GetSpellSchoolMask(entry);
      const uint32 creatureTypeMask = (victim ? victim->GetCreatureTypeMask() : 0);
@@ -11430,7 +11524,7 @@ index 00986af9e..f5a4e3fee 100644
      const SpellDmgClass dmgClass = SpellDmgClass(entry->DmgClass);
      const float ignoreReduction = 0.0f;
      const float taken = (victim ? victim->GetCritTakenMultiplier(schoolMask, dmgClass, ignoreReduction, heal) : 1.0f);
-@@ -3628,7 +3748,12 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
+@@ -3628,7 +3750,12 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
          SubDamageInfo& subDamage = meleeInfo->subDamage[i];
          const uint32 amount = subDamage.damage;
          const SpellSchoolMask schoolMask = subDamage.damageSchoolMask;
@@ -11444,7 +11538,7 @@ index 00986af9e..f5a4e3fee 100644
          const float taken = (victim ? victim->GetCritTakenMultiplier(schoolMask, dmgClass, ignoreReduction) : 1.0f);
          const uint32 outgoing = uint32(amount * multiplier);
          // Crit amount can't be less than normal hit
-@@ -3643,7 +3768,7 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
+@@ -3643,7 +3770,7 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
  
  float Unit::GetHitChance(WeaponAttackType attackType) const
  {
@@ -11453,7 +11547,7 @@ index 00986af9e..f5a4e3fee 100644
  }
  
  float Unit::GetHitChance(SpellSchoolMask schoolMask) const
-@@ -3923,6 +4048,9 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
+@@ -3923,6 +4050,9 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
          {
              int32 amount = GetResistance(SpellSchools(school));
              int32 penetration = attacker ? attacker->GetResistancePenetration(SpellSchools(school)) : 0;
@@ -11463,7 +11557,7 @@ index 00986af9e..f5a4e3fee 100644
  
              // Modify by penetration, but can't go negative with it
              int32 result = (amount - penetration);
-@@ -3945,6 +4073,21 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
+@@ -3945,6 +4075,21 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
          percent += (float(resistance) / skill) * 100;
          // Pre-3.0: multiplied by 0.75
          percent *= 0.75f;
@@ -11485,7 +11579,7 @@ index 00986af9e..f5a4e3fee 100644
          // Bonus resistance percent by positive level difference when calculating damage hit for NPCs only
          if (!binary && GetTypeId() == TYPEID_UNIT && !HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_PLAYER_CONTROLLED))
              percent += (0.4f * std::max(int32(GetSkillMaxForLevel(attacker) - skill), 0));
-@@ -4976,6 +5119,11 @@ bool Unit::RemoveNoStackAurasDueToAuraHolder(SpellAuraHolder* holder)
+@@ -4976,6 +5121,11 @@ bool Unit::RemoveNoStackAurasDueToAuraHolder(SpellAuraHolder* holder)
                  || (holder->GetTriggeredBy() && holder->GetTriggeredBy()->Id == existingSpellId))
              continue;
  
@@ -11497,7 +11591,7 @@ index 00986af9e..f5a4e3fee 100644
          bool unique = false;
          bool personal = false;
          if (spellId == existingSpellId)
-@@ -6097,7 +6245,7 @@ void Unit::SendAttackStateUpdate(CalcDamageInfo* calcDamageInfo) const
+@@ -6097,7 +6247,7 @@ void Unit::SendAttackStateUpdate(CalcDamageInfo* calcDamageInfo) const
  
      WorldPacket data(SMSG_ATTACKERSTATEUPDATE, (4 + 8 + 8 + 4) + 1 + (lines * (4 + 4 + 4 + 4 + 4)) + (4 + 4 + 4 + 4));
  
@@ -11506,7 +11600,7 @@ index 00986af9e..f5a4e3fee 100644
      data << calcDamageInfo->attacker->GetPackGUID();
      data << calcDamageInfo->target->GetPackGUID();
      data << uint32(calcDamageInfo->totalDamage);                // Total damage
-@@ -7002,6 +7150,15 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, SpellEffectIndex
+@@ -7002,6 +7152,15 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, SpellEffectIndex
              total += int32(ap_bonus * (GetTotalAttackPowerValue(IsSpellRequiresRangedAP(spellProto) ? RANGED_ATTACK : BASE_ATTACK) + ap_benefit));
          }
      }
@@ -11522,7 +11616,7 @@ index 00986af9e..f5a4e3fee 100644
  
      if (benefit)
      {
-@@ -7050,7 +7207,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
+@@ -7050,7 +7209,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
  
      // Creature damage
      if (GetTypeId() == TYPEID_UNIT && !((Creature*)this)->IsPet())
@@ -11533,7 +11627,7 @@ index 00986af9e..f5a4e3fee 100644
  
      AuraList const& mModDamagePercentDone = GetAurasByType(SPELL_AURA_MOD_DAMAGE_PERCENT_DONE);
      for (auto i : mModDamagePercentDone)
-@@ -7167,6 +7326,13 @@ int32 Unit::SpellBaseDamageBonusDone(SpellSchoolMask schoolMask)
+@@ -7167,6 +7328,13 @@ int32 Unit::SpellBaseDamageBonusDone(SpellSchoolMask schoolMask)
                  DoneAdvertisedBenefit += int32(GetStat(usedStat) * i->GetModifier()->m_amount / 100.0f);
              }
          }
@@ -11547,7 +11641,7 @@ index 00986af9e..f5a4e3fee 100644
      }
      return DoneAdvertisedBenefit;
  }
-@@ -7309,6 +7475,13 @@ int32 Unit::SpellBaseHealingBonusDone(SpellSchoolMask schoolMask)
+@@ -7309,6 +7477,13 @@ int32 Unit::SpellBaseHealingBonusDone(SpellSchoolMask schoolMask)
              AdvertisedBenefit += int32(GetStat(usedStat) * i->GetModifier()->m_amount / 100.0f);
          }
      }
@@ -11561,7 +11655,7 @@ index 00986af9e..f5a4e3fee 100644
      return AdvertisedBenefit;
  }
  
-@@ -7598,6 +7771,9 @@ uint32 Unit::MeleeDamageBonusDone(Unit* victim, uint32 pdamage, WeaponAttackType
+@@ -7598,6 +7773,9 @@ uint32 Unit::MeleeDamageBonusDone(Unit* victim, uint32 pdamage, WeaponAttackType
      {
          if (Player* modOwner = GetSpellModOwner())
              modOwner->ApplySpellMod(spellInfo->Id, damagetype == DOT ? SPELLMOD_DOT : SPELLMOD_DAMAGE, tmpDamage);
@@ -11571,7 +11665,7 @@ index 00986af9e..f5a4e3fee 100644
      }
  
      // bonus result can be negative
-@@ -8095,6 +8271,13 @@ int32 Unit::ModifyPower(Powers power, int32 dVal)
+@@ -8095,6 +8273,13 @@ int32 Unit::ModifyPower(Powers power, int32 dVal)
      if (dVal == 0)
          return 0;
  
@@ -11585,7 +11679,7 @@ index 00986af9e..f5a4e3fee 100644
      int32 curPower = (int32)GetPower(power);
  
      int32 val = dVal + curPower;
-@@ -8404,6 +8587,9 @@ void Unit::UpdateSpeed(UnitMoveType mtype, bool forced, float ratio)
+@@ -8404,6 +8589,9 @@ void Unit::UpdateSpeed(UnitMoveType mtype, bool forced, float ratio)
      // for player case, we look for some custom rates
      if (GetTypeId() == TYPEID_PLAYER)
      {

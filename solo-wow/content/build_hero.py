@@ -1727,7 +1727,8 @@ def voice_files(voice_dir, files, work):
 
 def build_files(dbc_dir, stock_m2, face_dir, voice_dir, out_dir, ne_m2=None):
     """Every patch-Z file of the hero, and the server's three DBCs written into out_dir; with the
-    night elf male's model, the double jump's front flip is ported onto the hero first (port_flip)."""
+    night elf male's model, the double jump's front flip is ported onto the hero first (port_flip), then
+    Earthbreaker's Kneel Smash is added (port_kneel)."""
     os.makedirs(out_dir, exist_ok=True)
     if ne_m2:
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
@@ -1735,6 +1736,11 @@ def build_files(dbc_dir, stock_m2, face_dir, voice_dir, out_dir, ne_m2=None):
         flipped = os.path.join(out_dir, 'HumanMale-flip.m2')
         port_flip.port(stock_m2, ne_m2, flipped)
         stock_m2 = flipped
+        # Earthbreaker's Kneel Smash (sequence 156), built from the model's own kneel and two-handed swing
+        import port_kneel
+        kneeled = os.path.join(out_dir, 'HumanMale-kneel.m2')
+        port_kneel.port(stock_m2, kneeled)
+        stock_m2 = kneeled
     sounds, mapping, files = sound_entries(dbc_dir)
     model_data = patch_model_data(os.path.join(dbc_dir, 'CreatureModelData.dbc'))
     display = patch_display_info(os.path.join(dbc_dir, 'CreatureDisplayInfo.dbc'))

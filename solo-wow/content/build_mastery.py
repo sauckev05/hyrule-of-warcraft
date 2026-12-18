@@ -98,6 +98,7 @@ MIRROR_SHIELD_LOOK = 60300
 MIRROR_SHIELD_TEXTURE = 'Shield_ZeldaMirror'
 MIRROR_WARD, MIRROR_LAST_STAND, MIRROR_REFLECTION, PLACE_MIRROR_PLATE = 40022, 40023, 40024, 40025
 BERSERKER_FURY = 40026
+BERSERK_FURY = 40061                # Earthbreaker's buff: +25% / +50% critical strike damage
 RITE_OF_SULTHRAZE = 40027
 # the warrior talents' new effects (ZeldaCommands.cpp, "talents")
 BLEEDING_EDGE_BLEED, DUAL_WIELD_ENRAGE, SHIELD_FURY, SHIELD_CLEAVE = 40028, 40029, 40030, 40031
@@ -142,7 +143,10 @@ SPELLS = [
     (40007, 25914, 'Light of Linken', '', dict(EffectBasePoints1=74, EffectDieSides1=76, EffectBaseDice1=1)),
     # Berserker Stance's charged attack (ZeldaCommands.cpp, ZeldaLeapingStrike): a plain melee-class
     # physical strike whose damage the server sets (the attack power); it crits like melee
-    (40008, 2816, 'Leaping Strike', 'Leaps forward, striking every enemy in front of you for your attack power.', {}),
+    (40008, 2816, 'Earthbreaker',
+     'Drop to one knee and smash your two-hander into the ground: a rumbling mound runs out ahead of you, striking '
+     'every enemy in its path. With half your rage: 10 yards, twice your attack power, and 25% more critical strike '
+     'damage for 10 sec. With full rage: 16 yards, three times your attack power, and 50% more.', {}),
     # Navi's revive (ZeldaCommands.cpp, ZeldaNaviResurrection): a soulstone-style self resurrection that
     # brings you back with 10% of your health and mana, in a priest's resurrection light
     (40009, 3026, "Navi's Light", "Navi's light brings you back to life with 10% of your health and mana.",
@@ -202,6 +206,14 @@ SPELLS = [
           EffectBasePoints1=4, EffectBasePoints2=4, EffectBasePoints3=4, EffectMiscValue1=0, EffectMiscValue2=0,
           EffectMiscValue3=0, InterruptFlags=0, SpellFamilyName=0, SpellFamilyFlags=0,
           tooltip='Attack power and spell power increased by $s1% per stack.')),
+    # Earthbreaker's buff (ZeldaCommands.cpp ZeldaEarthbreaker): its dummy amount is the extra critical strike
+    # damage in percent of the hit (25 or 50, set by the cast), read by ZeldaBerserkFuryCrit; Death Wish's look
+    (BERSERK_FURY, DEATH_WISH, 'Berserk Fury',
+     'Your critical strikes deal more damage for $d.',
+     dict(Attributes=0, AttributesEx=0, RecoveryTime=0, ManaCost=0, PowerType=0, DurationIndex=DURATION_10_SEC,
+          SpellVisual=FURY_VISUAL, StackAmount=0, EffectApplyAuraName1=4, EffectApplyAuraName2=0, EffectApplyAuraName3=0,
+          Effect2=0, Effect3=0, EffectBasePoints1=24, EffectMiscValue1=0, InterruptFlags=0, SpellFamilyName=0,
+          SpellFamilyFlags=0, tooltip='Critical strikes deal $s1% more damage.')),
     (PLACE_MIRROR_PLATE, PLACE_UNFIRED_BLADE, 'Place Mirror Plate', 'Sets the Tarnished Mirror Plate on the ground.',
      dict(EffectMiscValue1=191182)),
     # The Rite of Sul'thraze (build_sulthraze.py): ten seconds at the Altar of Jammal'an, whose end

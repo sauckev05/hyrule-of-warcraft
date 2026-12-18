@@ -135,14 +135,16 @@ local spinText = spinBar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 spinText:SetPoint("TOP", spinBar, "TOP", 0, 5)
 
 -- The charged attack follows the stance: in Defensive Stance with a shield a Shield Slam (stuns the
--- enemies in front for 2 seconds, damage = the shield's armor), in Berserker Stance a Leaping
--- Strike (one enemy in front, twice the attack power), otherwise the Spin Attack.
-local LEAP_SECONDS = 1.2          -- the leap's animation length
+-- enemies in front for 2 seconds, damage = the shield's armor), in Berserker Stance Earthbreaker
+-- (the Kneel Smash and Ouro's mound running out ahead: half rage 10 yd, full rage 16 yd; Berserk Fury
+-- +25% / +50% critical strike damage), otherwise the Spin Attack.
+local EARTHBREAKER_SECONDS = 1.5  -- the Kneel Smash's animation length
+local EARTHBREAKER_STEP = 11      -- Benilla's ZeldaSwingAnim step for the Kneel Smash (clip 156)
 local function ChargedAttackName()
 	for i = 1, (GetNumShapeshiftForms and GetNumShapeshiftForms() or 0) do
 		local _, name, active = GetShapeshiftFormInfo(i)
 		if active and name == "Berserker Stance" then
-			return "Leaping Strike"
+			return "Earthbreaker"
 		end
 		if active and name == "Defensive Stance" then
 			local link = GetInventoryItemLink("player", 17)
@@ -170,6 +172,10 @@ spinBar:SetScript("OnUpdate", function()
 	end
 	local held = GetTime() - downAt
 	local name = attackDownAt and ChargedAttackName() or "Charged Shot"
+	if name == "Earthbreaker" and UnitPowerType("player") == 1 then
+		-- which Earthbreaker the release gives: all the rage (full) or half of it
+		name = name .. (UnitMana("player") >= UnitManaMax("player") and " (full)" or " (half)")
+	end
 	local hold = attackDownAt and SPIN_HOLD or BOW_HOLD
 	this:SetMinMaxValues(0, hold)
 	this:SetValue(math.min(held, hold))
@@ -295,9 +301,9 @@ function ZeldaControls_Attack(state)
 		ZeldaControls_Slash()
 	else
 		if attackDownAt and GetTime() - attackDownAt >= SPIN_HOLD then
-			-- the Zelda client plays the Leaping Strike's leap itself
-			if ChargedAttackName() == "Leaping Strike" and ZeldaSwingAnim and not SpinRageShort() then
-				ZeldaSwingAnim(4, LEAP_SECONDS)
+			-- the Zelda client plays Earthbreaker's Kneel Smash itself
+			if ChargedAttackName() == "Earthbreaker" and ZeldaSwingAnim and not SpinRageShort() then
+				ZeldaSwingAnim(EARTHBREAKER_STEP, EARTHBREAKER_SECONDS)
 				ZeldaControls_Command(".zspin 1")
 			else
 				ZeldaControls_Command(".zspin")
@@ -452,7 +458,7 @@ local DEFAULT_KEYS = {
 -- keys older versions used; freed if they still hold a Zelda move
 local OLD_KEYS = { "F", "G", "R", "V", "H", "Z", "SHIFT-W", "SHIFT-A", "SHIFT-D" }
 local KEYS_VERSION = 9
-local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; leaping strike in Berserker Stance; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
+local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; Earthbreaker in Berserker Stance: half rage 10 yd, full rage 16 yd; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
 
 local frame = CreateFrame("Frame", "ZeldaControlsFrame", UIParent)
 frame:RegisterEvent("VARIABLES_LOADED")
