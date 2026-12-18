@@ -2196,10 +2196,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..ceac007a3
+index 000000000..a60df5317
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7593 @@
+@@ -0,0 +1,7619 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -6853,13 +6853,39 @@ index 000000000..ceac007a3
 +        return Threat::Normal;
 +    }
 +
++    // how long an enemy waits between heavy blows (and charged bolts): bosses use them often, other elites and
++    // rares now and then, so a boss fight is a string of told blows to answer and an elite mostly chips
++    // (Zelda.HeavyIntervalBoss / Elite / Rare, "min-max" in ms)
++    static std::pair<uint32, uint32> IntervalSetting(char const* key, uint32 lo, uint32 hi)
++    {
++        std::string const v = sConfig.GetStringDefault(key, "");
++        uint32 a = 0, b = 0;
++        if (std::sscanf(v.c_str(), "%u-%u", &a, &b) == 2 && a > 0 && b >= a)
++            return { a, b };
++        return { lo, hi };
++    }
++
 +    uint32 HeavyInterval(Threat t)
++    {
++        static auto const boss = IntervalSetting("Zelda.HeavyIntervalBoss", 4500, 6500);
++        static auto const elite = IntervalSetting("Zelda.HeavyIntervalElite", 13000, 19000);
++        static auto const rare = IntervalSetting("Zelda.HeavyIntervalRare", 16000, 24000);
++        switch (t)
++        {
++            case Threat::Boss:  return urand(boss.first, boss.second);
++            case Threat::Elite: return urand(elite.first, elite.second);
++            default:            return urand(rare.first, rare.second);
++        }
++    }
++
++    // the first one after the fight starts
++    uint32 FirstHeavy(Threat t)
 +    {
 +        switch (t)
 +        {
-+            case Threat::Boss:  return urand(7000, 10000);
-+            case Threat::Elite: return urand(9000, 14000);
-+            default:            return urand(14000, 20000);
++            case Threat::Boss:  return urand(2500, 4000);
++            case Threat::Elite: return urand(6000, 9000);
++            default:            return urand(8000, 12000);
 +        }
 +    }
 +
@@ -6948,7 +6974,7 @@ index 000000000..ceac007a3
 +        auto itr = state.heavyReadyAt.find(key);
 +        if (itr == state.heavyReadyAt.end())
 +        {
-+            state.heavyReadyAt[key] = now + (threat == Threat::Normal ? urand(6000, 10000) : urand(3500, 6500));
++            state.heavyReadyAt[key] = now + FirstHeavy(threat);
 +            continue;
 +        }
 +        if (now < itr->second)
