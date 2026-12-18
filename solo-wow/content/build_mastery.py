@@ -144,7 +144,7 @@ SPELLS = [
     # Berserker Stance's charged attack (ZeldaCommands.cpp, ZeldaLeapingStrike): a plain melee-class
     # physical strike whose damage the server sets (the attack power); it crits like melee
     (40008, 2816, 'Earthbreaker',
-     'Charge for 5 sec, then drop to one knee and smash your two-hander into the ground: a rumbling mound runs 16 '
+     'Charge for 3 sec, then drop to one knee and smash your two-hander into the ground: a rumbling mound runs 16 '
      'yards ahead of you, striking every enemy in its path for three times your attack power, and your critical '
      'strikes deal 50% more damage for 10 sec. Takes a full rage bar.', {}),
     # Navi's revive (ZeldaCommands.cpp, ZeldaNaviResurrection): a soulstone-style self resurrection that

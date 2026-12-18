@@ -2194,7 +2194,7 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..b7d5bd4e5
+index 000000000..ddec8bb08
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
 @@ -0,0 +1,7637 @@
@@ -7457,7 +7457,7 @@ index 000000000..b7d5bd4e5
 +
 +// Berserker Stance's charged attack, Earthbreaker (replaced the Leaping Strike, 2026-12-17; see
 +// solo-wow/content/removed/leaping_strike.md): the hero drops to one knee and smashes the two-hander into
-+// the ground (the Zelda client plays the Kneel Smash itself, after a 5 s charge). It takes a full rage bar
++// the ground (the Zelda client plays the Kneel Smash itself, after a 3 s charge; the charge only starts with full rage). It takes a full rage bar
 +// and spends all of it (2026-12-17: the half-rage tier is gone). Ouro's burrowing mound then runs straight
 +// out from his front for EB_LENGTH_FULL yards, its trail fading behind it, and strikes each enemy in the
 +// EB_HALF_WIDTH-wide strip as it reaches them for 3x attack power (melee-class, so it crits like a melee

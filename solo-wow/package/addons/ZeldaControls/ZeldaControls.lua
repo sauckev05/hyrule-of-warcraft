@@ -139,7 +139,7 @@ spinText:SetPoint("TOP", spinBar, "TOP", 0, 5)
 -- (a 5 second charge and a full rage bar, all of it spent: the Kneel Smash and Ouro's mound running 16 yd
 -- ahead, 3x attack power; Berserk Fury +50% critical strike damage for 10 s), otherwise the Spin Attack.
 local EARTHBREAKER_SECONDS = 1.5  -- the Kneel Smash's animation length
-local EARTHBREAKER_HOLD = 5.0     -- Earthbreaker charges for 5 seconds (the other charged attacks: SPIN_HOLD)
+local EARTHBREAKER_HOLD = 3.0     -- Earthbreaker charges for 3 seconds (the other charged attacks: SPIN_HOLD)
 local EARTHBREAKER_STEP = 11      -- Benilla's ZeldaSwingAnim step for the Kneel Smash (clip 156)
 local EARTHBREAKER_GUARD = 6      -- Benilla's ZeldaGuardAnim kind: the Kneel Smash held raised while charging
 local EARTHBREAKER_RAISE = 0.2    -- seconds the two-hander takes to come up into the charge pose
@@ -175,7 +175,7 @@ local function SpinRageShort()
 	return UnitMana("player") < 50
 end
 
--- how long the sword key charges: Earthbreaker 5 s, the rest SPIN_HOLD
+-- how long the sword key charges: Earthbreaker 3 s, the rest SPIN_HOLD
 local function ChargeHold()
 	if ChargedAttackName() == "Earthbreaker" then
 		return EARTHBREAKER_HOLD
@@ -318,7 +318,13 @@ end
 
 function ZeldaControls_Attack(state)
 	if state == "down" then
-		attackDownAt = GetTime()
+		-- in Berserker Stance Earthbreaker can't even start charging without a full rage bar: the press is
+		-- just a swing (no bar, no raised pose), so holding the key never wastes time
+		if ChargedAttackName() == "Earthbreaker" and SpinRageShort() then
+			attackDownAt = nil
+		else
+			attackDownAt = GetTime()
+		end
 		ZeldaControls_Slash()
 	else
 		if attackDownAt and GetTime() - attackDownAt >= ChargeHold() then
@@ -489,7 +495,7 @@ local DEFAULT_KEYS = {
 -- keys older versions used; freed if they still hold a Zelda move
 local OLD_KEYS = { "F", "G", "R", "V", "H", "Z", "SHIFT-W", "SHIFT-A", "SHIFT-D" }
 local KEYS_VERSION = 9
-local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; Earthbreaker in Berserker Stance: 5 s charge, full rage; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
+local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; Earthbreaker in Berserker Stance: 3 s charge, only with full rage; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
 
 local frame = CreateFrame("Frame", "ZeldaControlsFrame", UIParent)
 frame:RegisterEvent("VARIABLES_LOADED")
