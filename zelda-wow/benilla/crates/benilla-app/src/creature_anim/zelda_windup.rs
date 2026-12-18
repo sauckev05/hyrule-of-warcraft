@@ -4,7 +4,7 @@
 //!
 //! - the body's wind-up clip ([`windup_body`]: a character model's Heroic Strike, a bear rearing up,
 //!   a wolf crouching, a giant's fist drawn back, a dragon's head reared back, a scorpion's stinger
-//!   raised; any other body its attack) runs up to its wind-up pose and freezes there;
+//!   raised; any other body its attack) moves toward its wind-up pose in slow motion for the whole cast;
 //! - a little before the cast ends it plays on into the blow, so the blow peaks as it lands - the
 //!   biggest bosses' stomp (40059) lets go of a roar into Onyxia's stomp;
 //! - the cast's GO keeps the hold alive as a [`ZeldaLunge`] (spell_visual's Go edge) until the
@@ -35,7 +35,7 @@ pub(crate) fn is_windup(spell_id: u32) -> bool {
 
 /// Where in Special1H the sword is drawn back, as a fraction of the clip.
 const WINDUP_POSE: f32 = 0.30;
-/// The swing reaches the pose this soon after the cast starts.
+/// With no cast end known, the swing reaches the pose this soon (otherwise it takes the whole cast, slowly).
 const DRAW_SECS: f32 = 0.35;
 /// The held pose lets go this long before the cast ends, so the slash meets the blow.
 const RELEASE_EARLY: f32 = 0.2;
@@ -269,8 +269,15 @@ pub(super) fn zelda_windup_pose(
             continue;
         }
         let pose = duration * body.pose;
-        if active.seek_time() < pose {
-            active.set_speed((pose / DRAW_SECS).max(0.05));
+        let seek = active.seek_time();
+        if seek < pose {
+            // slow motion: the wind-up creeps toward its pose for the whole cast and reaches it as the blow
+            // lets go, never a freeze (without a cast end, a quick draw to the pose)
+            let speed = match left {
+                Some(left) => (pose - seek) / (left - lead).max(0.05),
+                None => pose / DRAW_SECS,
+            };
+            active.set_speed(speed.clamp(0.02, 4.0));
         } else {
             if active.seek_time() - pose > 0.02 {
                 active.seek_to(pose);
