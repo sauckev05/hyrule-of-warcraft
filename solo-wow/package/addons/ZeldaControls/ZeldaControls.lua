@@ -292,8 +292,28 @@ function ZeldaControls_SwingTime(step)
 	return t / (1 + FlurryPercent() / 100)
 end
 
+-- Flurry Rush (after a Dash Step just before a heavy blow, the server's "ZFLURRY:ms"): for its few seconds
+-- every sword press is an instant hit, the hands taking turns, and the screen is tinted blue
+local FLURRY_SWING = 0.18
+local flurryUntil = 0
+local flurryHand = 0
+
 function ZeldaControls_Slash()
 	local now = GetTime()
+	if now < flurryUntil then
+		if now < swingReadyAt then
+			return
+		end
+		flurryHand = 3 - (flurryHand == 1 and 1 or 2)   -- 1, 2, 1, 2...
+		swingReadyAt = now + FLURRY_SWING
+		if ZeldaSwingAnim then
+			ZeldaSwingAnim(flurryHand, FLURRY_SWING)
+			ZeldaControls_Command(".zslash " .. flurryHand .. " 1 0")
+		else
+			ZeldaControls_Command(".zslash " .. flurryHand .. " 0")
+		end
+		return
+	end
 	if now < swingReadyAt then
 		return
 	end
@@ -394,10 +414,60 @@ end
 
 -- The guard key: with a shield it raises the shield (80% less damage from the front). Holding the key
 -- holds the guard pose - the Zelda of Warcraft client stops the block clip at its highest point
--- (ZeldaGuardAnim) - and a quick click plays the whole clip once. Without a shield it does nothing
--- (the weapon parry is gone; Guard Crush and Dash Step are planned for it).
+-- (ZeldaGuardAnim) - and a quick click plays the whole clip once. Without a shield it is Guard Crush or
+-- Dash Step (below).
 local shieldUp = false
 local guardKind = 1
+
+-- The guard key without a shield (the weapon parry is gone):
+-- - a two-hander: Guard Crush (".zcrush"), a 3-yard lunge ramming the two-hander, braced crosswise, into
+--   the enemy - into a heavy blow being wound up (the red glow) it breaks the blow and staggers the enemy
+--   2 s, otherwise it shoves; 15 rage, every 6 s (the server's GUARD_CRUSH_RAGE / _COOLDOWN_MS);
+-- - one-handers: Dash Step (".zdash f|l|r|b"), a quick 4-yard hop the way the hero moves (back with no
+--   movement key; left/right with A/D or Q/E), every 1.2 s; just before a heavy blow or a stomp lands it
+--   makes it miss and gives a Flurry Rush.
+-- The Zelda client plays them: ZeldaSwingAnim 12 (the braced lunge) and 13 (the dodge).
+local CRUSH_SECONDS, CRUSH_COOLDOWN, CRUSH_RAGE = 0.65, 6.0, 15
+local DASH_SECONDS, DASH_COOLDOWN = 0.3, 1.2
+local crushReadyAt, dashReadyAt = 0, 0
+
+function ZeldaControls_GuardMove()
+	if IsFalling and IsFalling() then
+		return
+	end
+	local now = GetTime()
+	if MainHandTwoHanded() then
+		-- not ready or short of rage: the server says so; only a real one animates
+		if now >= crushReadyAt and UnitMana("player") >= CRUSH_RAGE then
+			crushReadyAt = now + CRUSH_COOLDOWN
+			if ZeldaSwingAnim then
+				ZeldaSwingAnim(12, CRUSH_SECONDS)
+			end
+		end
+		ZeldaControls_Command(".zcrush")
+		return
+	end
+	if now < dashReadyAt then
+		return
+	end
+	dashReadyAt = now + DASH_COOLDOWN
+	local left = held.turnLeft or held.strafeLeft
+	local right = held.turnRight or held.strafeRight
+	local way = "b"
+	if held.back then
+		way = "b"
+	elseif left and not right then
+		way = "l"
+	elseif right and not left then
+		way = "r"
+	elseif held.forward then
+		way = "f"
+	end
+	if ZeldaSwingAnim then
+		ZeldaSwingAnim(13, DASH_SECONDS)
+	end
+	ZeldaControls_Command(".zdash " .. way)
+end
 
 local function HasShield()
 	local link = GetInventoryItemLink("player", 17)
@@ -415,9 +485,12 @@ function ZeldaControls_Shield(state)
 	if wanted and IsFalling and IsFalling() then
 		return
 	end
-	-- the weapon parry is gone: without a shield the key raises no guard (Arms and Fury get moves of
-	-- their own on it later: Guard Crush, Dash Step)
-	if wanted and not HasShield() then
+	-- without a shield the key is a move of its own: Guard Crush with a two-hander, Dash Step with
+	-- one-handers (ZeldaControls_GuardMove); letting go does nothing
+	if not HasShield() then
+		if wanted then
+			ZeldaControls_GuardMove()
+		end
 		return
 	end
 	if wanted ~= shieldUp then
@@ -495,7 +568,7 @@ local DEFAULT_KEYS = {
 -- keys older versions used; freed if they still hold a Zelda move
 local OLD_KEYS = { "F", "G", "R", "V", "H", "Z", "SHIFT-W", "SHIFT-A", "SHIFT-D" }
 local KEYS_VERSION = 9
-local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; Earthbreaker in Berserker Stance: 3 s charge, only with full rage; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
+local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; Earthbreaker in Berserker Stance: 3 s charge, only with full rage; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold; without a shield: Guard Crush with a two-hander, Dash Step with one-handers - just before a heavy blow lands for a Flurry Rush), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
 
 local frame = CreateFrame("Frame", "ZeldaControlsFrame", UIParent)
 frame:RegisterEvent("VARIABLES_LOADED")
@@ -590,5 +663,35 @@ plungeEvents:SetScript("OnEvent", function()
 	if arg1 and string.sub(arg1, 1, 8) == "ZPLUNGE:" then
 		attackDownAt = nil
 		spinBar:Hide()
+	end
+end)
+
+-- Flurry Rush's blue screen (the server's hidden "ZFLURRY:ms" line): it fades out over the last moments
+local FLURRY_TINT_ALPHA, FLURRY_FADE = 0.22, 0.5
+local flurryTint = CreateFrame("Frame", "ZeldaFlurryTint", UIParent)
+flurryTint:SetAllPoints(UIParent)
+flurryTint:SetFrameStrata("BACKGROUND")
+local flurryTex = flurryTint:CreateTexture(nil, "BACKGROUND")
+flurryTex:SetAllPoints(flurryTint)
+flurryTex:SetTexture(0.35, 0.6, 1.0)
+flurryTint:Hide()
+flurryTint:SetScript("OnUpdate", function()
+	local left = flurryUntil - GetTime()
+	if left <= 0 then
+		this:Hide()
+		return
+	end
+	this:SetAlpha(FLURRY_TINT_ALPHA * math.min(1, left / FLURRY_FADE))
+end)
+local flurryEvents = CreateFrame("Frame")
+flurryEvents:RegisterEvent("CHAT_MSG_SYSTEM")
+flurryEvents:SetScript("OnEvent", function()
+	if arg1 and string.sub(arg1, 1, 8) == "ZFLURRY:" then
+		local ms = tonumber(string.sub(arg1, 9)) or 3000
+		flurryUntil = GetTime() + ms / 1000
+		flurryHand = 0
+		swingReadyAt = 0
+		flurryTint:SetAlpha(FLURRY_TINT_ALPHA)
+		flurryTint:Show()
 	end
 end)

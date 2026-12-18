@@ -10,7 +10,9 @@
 //! 5. the dodge roll and 6. the backflip, on a model that has their clips (player::zelda_roll);
 //! 7. the double jump's front flip; 8. the rider's fist on the mount as key 5 spurs it;
 //! 9. the plunge, a sword swing in the air: the hero dives sword first and slams the ground;
-//! 11. Berserker Stance's charged attack, Earthbreaker: the Kneel Smash ([`KNEEL_SMASH_CLIP`]).
+//! 11. Berserker Stance's charged attack, Earthbreaker: the Kneel Smash ([`KNEEL_SMASH_CLIP`]);
+//! 12. the guard key with a two-hander, Guard Crush: a braced lunge ([`GUARD_CRUSH_CLIP`]);
+//! 13. the guard key with one-handers, Dash Step: the hero's dodge ([`DASH_STEP`]).
 //!
 //! Which variation crosses which way differs by model, so [`VARIATIONS`] names them per race and
 //! gender, measured from the 1.12 character models (the right hand's sideways travel over the
@@ -126,6 +128,11 @@ pub(crate) const FLIP_CLIP: u16 = 155;
 /// Earthbreaker's Kneel Smash (sequence 156, which patch-Z adds to the hero: solo-wow/tools/port_kneel.py):
 /// the weapon raised, down on one knee and smashed into the ground, held, then up.
 pub(crate) const KNEEL_SMASH_CLIP: u16 = 156;
+/// Guard Crush (sequence 157, which patch-Z adds to the hero: solo-wow/tools/port_crush.py): the two-hander
+/// braced crosswise over Shield Bash's lunging legs, held through the ram, then back to the ready stance.
+pub(crate) const GUARD_CRUSH_CLIP: u16 = 157;
+/// Dash Step: the stock Dodge (30), the quick sidestep, sped up to the dash's hop.
+pub(crate) const DASH_STEP: (u16, usize) = (30, 0);
 /// Earthbreaker's charge (guard kind 6): the Kneel Smash held at its raised frame (200 of its 1500 ms,
 /// the two-hander up before him) while the sword key is held; letting go plays the rest, the smash.
 pub(crate) const EARTHBREAKER_CHARGE_POSE: f32 = 0.2 / 1.5;
@@ -221,6 +228,8 @@ pub(super) fn combo_clip(step: u8, main: Option<(u8, u8)>, race: u8, gender: u8)
         9 => return PLUNGE_CLIP,
         10 => return PLUNGE_LANDING,
         11 => return (KNEEL_SMASH_CLIP, 0),
+        12 => return (GUARD_CRUSH_CLIP, 0),
+        13 => return DASH_STEP,
         s if s >= 4 => return (58, 0), // the leaping two-handed strike, even with a one-hander
         _ => {}
     }
@@ -261,6 +270,8 @@ mod tests {
         assert_eq!(combo_clip(1, sword, 2, 0), (17, 1)); // an orc's arcs are the other way round
         assert_eq!(combo_clip(4, sword, 1, 0), (58, 0)); // the leap, one-hander or not
         assert_eq!(combo_clip(11, sword, 1, 0), (KNEEL_SMASH_CLIP, 0)); // Earthbreaker's Kneel Smash
+        assert_eq!(combo_clip(12, sword, 1, 0), (GUARD_CRUSH_CLIP, 0)); // Guard Crush
+        assert_eq!(combo_clip(13, sword, 1, 0), DASH_STEP); // Dash Step
         assert_eq!(combo_clip(8, sword, 1, 0), MOUNT_PUNCH); // the rider's fist on the mount
     }
 }

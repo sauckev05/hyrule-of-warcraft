@@ -203,6 +203,25 @@ fn tint_probe() -> Option<[u8; 3]> {
     })
 }
 
+/// Zelda of Warcraft: the server's Flurry Rush hold (FLURRY_RUSH_HOLD, a dummy aura with no kit of its own)
+/// gets two body procs here - a cold blue tint and a slow clock - so the enemy caught in a Flurry Rush
+/// shows in slow motion. A deviation: no 1.12 kit ships a rate between 0 and 1 (see
+/// [`apply_aura_anim_rate`]).
+pub(crate) const ZELDA_FLURRY_HOLD: u32 = 40063;
+/// The Flurry Rush's slow motion: the enemy's clips run at this share of their speed.
+pub(crate) const ZELDA_FLURRY_RATE: f32 = 0.15;
+const ZELDA_FLURRY_TINT: [u8; 3] = [0x8c, 0xb4, 0xff];
+
+/// The body procs [`ZELDA_FLURRY_HOLD`] installs, `None` for any other spell.
+pub(crate) fn zelda_flurry_nodes(spell_id: u32) -> Option<Vec<AuraNode>> {
+    (spell_id == ZELDA_FLURRY_HOLD).then(|| {
+        vec![
+            AuraNode::Tint(ZELDA_FLURRY_TINT),
+            AuraNode::AnimRate(ZELDA_FLURRY_RATE),
+        ]
+    })
+}
+
 /// Marker: a proc-11 aura holds this rig's clocks. It saves no speeds, unlike the reference's
 /// per-bone save and restore (`0x6203e0`): here a rate belongs to a clip, and `transplant_up` arms
 /// clips under the freeze with speeds copied from frozen ones, so a saved speed restores as 0.
@@ -215,9 +234,11 @@ pub(crate) struct AnimRateFreeze;
 /// on the bone (`+0xb0`, read by the clock at `0x71458e`) and arming leaves it alone
 /// (`0x7121a0`), and after the animation driver, so a cast armed this frame freezes too.
 ///
-/// Deviation: a non-zero rate is ignored, because the only one shipped (`8947848.0` on kit 1744, a
+/// Deviation: a rate of 1 or more is ignored, because the only one shipped (`8947848.0` on kit 1744, a
 /// packed grey in the rate column) is noise on the reference's integer-ms clock and has no faithful
-/// form on our f32-second one.
+/// form on our f32-second one. Zelda of Warcraft: a rate between 0 and 1 (only the Flurry Rush hold's,
+/// [`zelda_flurry_nodes`]) is slow motion: the clips are held like a freeze and stepped on by hand at that
+/// share of their own speed.
 pub(crate) fn apply_aura_anim_rate(
     units: Query<(
         Entity,
@@ -227,9 +248,13 @@ pub(crate) fn apply_aura_anim_rate(
     mut rigs: Query<(&mut AnimationPlayer, Has<AnimRateFreeze>)>,
     mut recomputes: MessageWriter<crate::creature_anim::BaseAnimRecompute>,
     mut commands: Commands,
+    time: Option<Res<Time>>,
 ) {
+    let dt = time.map_or(0.0, |t| t.delta_secs());
     for (entity, nodes, mount) in &units {
-        let frozen = nodes.head_anim_rate() == Some(0.0);
+        let rate = nodes.head_anim_rate().filter(|r| (0.0..1.0).contains(r));
+        let frozen = rate.is_some();
+        let slow = rate.unwrap_or(0.0);
         for rig in [Some(entity), mount.map(|m| m.0)].into_iter().flatten() {
             let Ok((mut player, held)) = rigs.get_mut(rig) else {
                 continue;
@@ -238,6 +263,10 @@ pub(crate) fn apply_aura_anim_rate(
                 (true, _) => {
                     for (_, anim) in player.playing_animations_mut() {
                         anim.pause();
+                        if slow > 0.0 {
+                            let to = anim.seek_time() + dt * slow * anim.speed();
+                            anim.seek_to(to);
+                        }
                     }
                     if !held {
                         trace_clock_edge("freeze", rig, &player);

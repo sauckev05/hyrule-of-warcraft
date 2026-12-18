@@ -2093,10 +2093,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..cfab8aef7 100644
+index ffa25ba3d..ebf0a68b8 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,24 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,26 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2108,6 +2108,8 @@ index ffa25ba3d..cfab8aef7 100644
 +        { "zcrest",         SEC_PLAYER,         false, &ChatHandler::HandleZeldaCrestCommand,          "", nullptr },
 +        { "zroll",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaRollCommand,           "", nullptr },
 +        { "zflip",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaFlipCommand,           "", nullptr },
++        { "zcrush",         SEC_PLAYER,         false, &ChatHandler::HandleZeldaGuardCrushCommand,     "", nullptr },
++        { "zdash",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaDashCommand,           "", nullptr },
 +        { "znavisock",      SEC_PLAYER,         false, &ChatHandler::HandleZeldaNaviSocketCommand,     "", nullptr },
 +        { "znaviuse",       SEC_PLAYER,         false, &ChatHandler::HandleZeldaNaviUseCommand,        "", nullptr },
 +        { "zshield",        SEC_PLAYER,         false, &ChatHandler::HandleZeldaShieldCommand,         "", nullptr },
@@ -2122,10 +2124,10 @@ index ffa25ba3d..cfab8aef7 100644
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..30ac0c970 100644
+index 00fde0a85..2fe4be4aa 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,25 @@ class ChatHandler
+@@ -679,6 +679,27 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2138,6 +2140,8 @@ index 00fde0a85..30ac0c970 100644
 +        bool HandleZeldaCrestCommand(char* args);
 +        bool HandleZeldaRollCommand(char* args);
 +        bool HandleZeldaFlipCommand(char* args);
++        bool HandleZeldaGuardCrushCommand(char* args);
++        bool HandleZeldaDashCommand(char* args);
 +        bool HandleZeldaNaviSocketCommand(char* args);
 +        bool HandleZeldaNaviUseCommand(char* args);
 +        bool HandleZeldaShieldCommand(char* args);
@@ -2194,10 +2198,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..ddec8bb08
+index 000000000..aacbfa9ab
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7637 @@
+@@ -0,0 +1,7902 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2390,6 +2394,14 @@ index 000000000..ddec8bb08
 +        int32 ebDamage = 0;
 +        std::set<ObjectGuid> ebHit;
 +        bool jumpAttackAirUsed = false;                 // used in the air: once until the hero touches ground
++        // the guard key without a shield: Guard Crush (two-hander), Dash Step and Flurry Rush (one-handers)
++        uint32 crushReadyAt = 0;                        // Guard Crush's cooldown ends
++        uint32 crushAt = 0;                             // the lunge's ram lands (|1, 0 = none)
++        ObjectGuid crushTarget;                         // aimed at this enemy (empty: whoever is in front)
++        uint32 dashReadyAt = 0;                         // Dash Step's cooldown ends
++        uint32 dashAt = 0;                              // the last Dash Step started (|1, 0 = none)
++        uint32 flurryUntil = 0;                         // a Flurry Rush runs until
++        uint32 flurryStep = 0;                          // its presses so far: odd main hand, even off hand
 +        ObjectGuid jumpAttackTarget;                    // and strikes this enemy
 +        int8 dualWielding = -1;                         // the main hand's damage was last set for this
 +        // the dungeon clear progress last sent to the client ("killed;total;section")
@@ -3802,6 +3814,7 @@ index 000000000..ddec8bb08
 +
 +static void ZeldaEnemyMechanics(Player* player, ZeldaState& state);
 +static void ZeldaJumpAttackLand(Player* player, ZeldaState& state);
++static void ZeldaGuardCrushLand(Player* player, ZeldaState& state);
 +static void ZeldaEarthbreakerUpdate(Player* player, ZeldaState& state);
 +static void ZeldaEarthbreakerQuakes(Player* player, ZeldaState& state);
 +static void ZeldaGifts(Player* player);
@@ -3985,6 +3998,10 @@ index 000000000..ddec8bb08
 +        ZeldaEarthbreakerUpdate(player, state);
 +    if (!state.ebQuakes.empty())
 +        ZeldaEarthbreakerQuakes(player, state);
++
++    // Guard Crush's ram, as the lunge ends
++    if (state.crushAt)
++        ZeldaGuardCrushLand(player, state);
 +
 +    // the jump attack's landing strike
 +    if (state.jumpAttackAt)
@@ -7117,6 +7134,69 @@ index 000000000..ddec8bb08
 +}
 +
 +static void ZeldaStompLands(Unit* caster);
++static void ZeldaForceAura(Unit* target, Unit* caster, uint32 spellId, int32 durationMs);
++
++// ------------------------------------------------------------------ the guard key without a shield
++// Guard Crush (a two-hander) breaks a heavy blow being wound up; Dash Step (one-handers) started in the last
++// DASH_PERFECT_MS before a heavy blow or a stomp lands makes it miss and gives a Flurry Rush: the enemy held for
++// FLURRY_RUSH_MS - stunned, and shown in slow motion and blue by the Zelda client (FLURRY_RUSH_HOLD) - while
++// every sword press is an instant hit (HandleZeldaSlashCommand). Both stagger past any immunity (bosses too):
++// the stun is put on directly, as Shield Slam's silence is.
++static uint32 const GUARD_CRUSH_SPELL = 40062;         // build_mastery.py GUARD_CRUSH
++static uint32 const FLURRY_RUSH_HOLD = 40063;          // build_mastery.py FLURRY_RUSH_HOLD
++static uint32 const DASH_PERFECT_MS = 400;
++static uint32 const FLURRY_RUSH_MS = 3000;
++static uint32 const FLURRY_SWING_MS = 150;             // a press every this often at the fastest
++static uint32 const GUARD_BREAK_MS = 2000;
++
++// the enemy's wind-up (or cast) broken off, and the enemy stunned for `ms`, whatever its immunities
++static void ZeldaBreakGuard(Unit* hero, Unit* enemy, int32 ms)
++{
++    if (!enemy->IsAlive())
++        return;
++    enemy->InterruptNonMeleeSpells(false);
++    enemy->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
++    ZeldaForceAura(enemy, hero, HEAVY_STAGGER, ms);
++}
++
++// whether the enemy is winding up one of the told attacks right now
++static bool ZeldaWindingUp(Unit* enemy)
++{
++    Spell const* spell = enemy->GetCurrentSpell(CURRENT_GENERIC_SPELL);
++    if (!spell)
++        return false;
++    uint32 const id = spell->m_spellInfo->Id;
++    return id == HEAVY_BLOW || id == CHARGED_BOLT || id == FAIR_HEAVY_BLOW || id == FAIR_STOMP;
++}
++
++// a Dash Step just in time: the hero's last dash started at most DASH_PERFECT_MS ago (it is used up)
++static bool ZeldaPerfectDash(Player* hero)
++{
++    std::lock_guard<std::mutex> guard(s_statesLock);
++    auto itr = s_states.find(hero->GetGUIDLow());
++    if (itr == s_states.end() || !itr->second.dashAt)
++        return false;
++    uint32 const since = WorldTimer::getMSTime() - itr->second.dashAt;
++    if (since > DASH_PERFECT_MS)
++        return false;
++    itr->second.dashAt = 0;
++    return true;
++}
++
++static void ZeldaFlurryRush(Player* hero, Unit* enemy)
++{
++    {
++        std::lock_guard<std::mutex> guard(s_statesLock);
++        ZeldaState& state = s_states[hero->GetGUIDLow()];
++        state.flurryUntil = WorldTimer::getMSTime() + FLURRY_RUSH_MS;
++        state.flurryStep = 0;
++        state.slashReadyAt = 0;                         // the sword is free at once
++    }
++    ZeldaBreakGuard(hero, enemy, FLURRY_RUSH_MS);
++    ZeldaForceAura(enemy, hero, FLURRY_RUSH_HOLD, FLURRY_RUSH_MS);
++    ChatHandler(hero).PSendSysMessage("ZFLURRY:%u", FLURRY_RUSH_MS);  // hidden: ZeldaControls tints the screen
++    hero->GetSession()->SendAreaTriggerMessage("|cff66ccffFlurry Rush!|r");
++}
 +
 +bool ZeldaHeavyBlowLands(Unit* caster, Unit* target, uint32 spellId)
 +{
@@ -7149,6 +7229,13 @@ index 000000000..ddec8bb08
 +        caster->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
 +        for (WeaponAttackType att : { BASE_ATTACK, OFF_ATTACK })
 +            caster->setAttackTimer(att, std::max<uint32>(caster->getAttackTimer(att), 1200));
++    }
++    // a Dash Step just before the blow: it misses and the hero gets a Flurry Rush
++    if (melee && ZeldaPerfectDash(hero))
++    {
++        Unit::SendSpellMiss(caster, hero, spellId, SPELL_MISS_DODGE);
++        ZeldaFlurryRush(hero, caster);
++        return true;
 +    }
 +    if (WorldTimer::getMSTime() < snapshot.invulnerableUntil ||
 +        (melee && !caster->CanReachWithMeleeAttack(hero, 1.5f)))
@@ -7265,6 +7352,12 @@ index 000000000..ddec8bb08
 +                invulnerableUntil = itr->second.invulnerableUntil;
 +        }
 +        WorldSession* session = hero->GetSession();
++        if (ZeldaPerfectDash(hero))
++        {
++            Unit::SendSpellMiss(caster, hero, FAIR_STOMP, SPELL_MISS_DODGE);
++            ZeldaFlurryRush(hero, caster);
++            continue;
++        }
 +        bool const airborne = hero->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR));
 +        if (WorldTimer::getMSTime() < invulnerableUntil || airborne)
 +        {
@@ -7336,6 +7429,32 @@ index 000000000..ddec8bb08
 +        state.plungeZ = player->GetPositionZ();
 +        state.comboCount = 0;
 +        PSendSysMessage("ZPLUNGE:1");   // hidden (ZeldaHUD's chat): ZeldaControls drops the charge bar
++        return true;
++    }
++
++    // Flurry Rush: every press hits at once, the hands taking turns, with no swing lock
++    if (now < state.flurryUntil)
++    {
++        state.slashReadyAt = now + FLURRY_SWING_MS;
++        state.lastSlash = now;
++        ++state.flurryStep;
++        bool const offHand = style == Style::DualWield && state.flurryStep % 2 == 0;
++        std::list<Unit*> enemies;
++        CollectEnemies(player, stats.slashRange + 8.0f, enemies);
++        Unit* selected = ObjectAccessor::GetUnit(*player, player->GetSelectionGuid());
++        t_noSwingAnim = clientAnimates != 0;
++        for (Unit* unit : enemies)
++        {
++            if (!player->IsWithinDistInMap(unit, stats.slashRange + unit->GetCombatReach()))
++                continue;
++            if (!player->HasInArc(unit, stats.slashArc) && unit != selected)
++                continue;
++            if (offHand)
++                player->AttackerStateUpdate(unit, OFF_ATTACK, true);
++            else
++                ZeldaSwing(player, unit, 1);
++        }
++        t_noSwingAnim = false;
 +        return true;
 +    }
 +
@@ -8152,6 +8271,156 @@ index 000000000..ddec8bb08
 +    if (!CanAct(player) || player->IsInWater())
 +        return true;
 +    ZeldaDodge(player, M_PI_F, 12.0f, 7.0f, 726);    // about 9 yards back, 0.73 s in the air
++    return true;
++}
++
++// ".zcrush": Guard Crush, the guard key with a two-hander (no shield; the ZeldaControls addon picks it). The hero
++// lunges GUARD_CRUSH_LUNGE yards at the selected enemy (straight ahead with none near) - the Zelda client plays
++// the lunge, the two-hander braced crosswise - and the ram lands as the lunge ends (ZeldaGuardCrushLand).
++static float const GUARD_CRUSH_LUNGE = 3.0f;
++static float const GUARD_CRUSH_LIFT = 2.0f;             // about 0.21 s off the ground
++static uint32 const GUARD_CRUSH_RAGE = 150;             // 15 rage (the bar holds 1000)
++static uint32 const GUARD_CRUSH_COOLDOWN_MS = 6000;
++static float const GUARD_CRUSH_SHOVE = 2.0f;            // no wind-up to break: pushed back this far
++
++bool ChatHandler::HandleZeldaGuardCrushCommand(char* /*args*/)
++{
++    Player* player = m_session->GetPlayer();
++    if (!CanAct(player) || player->IsInWater() || StyleOf(player) != Style::TwoHanded)
++        return true;
++    if (player->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR)))
++        return true;
++    ZeldaState& state = StateFor(player);
++    uint32 const now = WorldTimer::getMSTime();
++    if (now < state.crushReadyAt)
++    {
++        player->GetSession()->SendNotification("Guard Crush is not ready (%u s)", (state.crushReadyAt - now + 999) / 1000);
++        return true;
++    }
++    bool const usesRage = player->GetPowerType() == POWER_RAGE;
++    if (usesRage && player->GetPower(POWER_RAGE) < GUARD_CRUSH_RAGE)
++    {
++        player->GetSession()->SendNotification("Guard Crush needs 15 rage");
++        return true;
++    }
++    if (usesRage)
++        player->ModifyPower(POWER_RAGE, -int32(GUARD_CRUSH_RAGE));
++    state.crushReadyAt = now + GUARD_CRUSH_COOLDOWN_MS;
++
++    float angle = player->GetOrientation();
++    float leap = GUARD_CRUSH_LUNGE;
++    state.crushTarget = ObjectGuid();
++    Unit* target = player->GetMap()->GetUnit(player->GetSelectionGuid());
++    if (target && target != player && target->IsAlive() && player->IsEnemy(target))
++    {
++        float const centre = player->GetDistance2d(target->GetPositionX(), target->GetPositionY());
++        float const stop = target->GetObjectBoundingRadius() + 1.5f;
++        if (centre <= GUARD_CRUSH_LUNGE + stop + 2.0f)
++        {
++            angle = player->GetAngle(target);
++            leap = std::min(GUARD_CRUSH_LUNGE, std::max(0.0f, centre - stop));
++            state.crushTarget = target->GetObjectGuid();
++        }
++    }
++    float const flight = 2.0f * GUARD_CRUSH_LIFT / JUMP_GRAVITY;
++    player->SetOrientation(angle);
++    if (leap > 0.2f)
++        player->KnockBackWithAngle(angle, leap / flight, GUARD_CRUSH_LIFT);
++    state.crushAt = (now + uint32(flight * 1000.0f)) | 1;
++    return true;
++}
++
++// the ram: one weapon swing; into a wind-up it breaks the blow and staggers the enemy, otherwise a shove
++static void ZeldaGuardCrushLand(Player* player, ZeldaState& state)
++{
++    uint32 const now = WorldTimer::getMSTime();
++    if (int32(now - state.crushAt) < 0)
++        return;
++    state.crushAt = 0;
++    if (!player->IsAlive())
++        return;
++    Unit* target = state.crushTarget.IsEmpty() ? nullptr : player->GetMap()->GetUnit(state.crushTarget);
++    state.crushTarget = ObjectGuid();
++    StyleStats const reach = StatsFor(Style::TwoHanded);
++    if (!target || !target->IsAlive() || !player->IsWithinDistInMap(target, reach.slashRange + target->GetCombatReach()))
++    {
++        // whoever is nearest in front, in reach
++        target = nullptr;
++        std::list<Unit*> enemies;
++        CollectEnemies(player, reach.slashRange + 8.0f, enemies);
++        float best = 1000.0f;
++        for (Unit* unit : enemies)
++        {
++            if (!player->HasInArc(unit, reach.slashArc) ||
++                !player->IsWithinDistInMap(unit, reach.slashRange + unit->GetCombatReach()))
++                continue;
++            float const d = player->GetDistance(unit);
++            if (d < best)
++            {
++                best = d;
++                target = unit;
++            }
++        }
++    }
++    if (!target)
++        return;                                          // rammed the air
++    bool const windingUp = ZeldaWindingUp(target);
++    int32 const damage = std::max<int32>(1, int32(player->CalculateDamage(BASE_ATTACK, false)));
++    player->CastCustomSpell(target, GUARD_CRUSH_SPELL, &damage, nullptr, nullptr,
++                            TriggerCastFlags(TRIGGERED_OLD_TRIGGERED | TRIGGERED_IGNORE_COSTS));
++    if (!target->IsAlive())
++        return;
++    if (windingUp)
++    {
++        ZeldaBreakGuard(player, target, GUARD_BREAK_MS);
++        player->GetSession()->SendAreaTriggerMessage("|cff66ccffGuard broken! %s is staggered - strike now!|r",
++                                                     target->GetName());
++    }
++    else if (target->GetTypeId() == TYPEID_UNIT)
++        target->GetMotionMaster()->MovePushedBack(*player, GUARD_CRUSH_SHOVE, 12.0f);
++}
++
++// ".zdash <f|l|r|b>": Dash Step, the guard key with one-handers (no shield): a quick hop of about 4 yards the
++// way the hero moves (back with no movement key), with no invulnerable moment of its own - out of reach is
++// what dodges a blow. Started just before a heavy blow or a stomp lands, it gives a Flurry Rush
++// (ZeldaPerfectDash). The Zelda client plays the hero's dodge.
++static uint32 const DASH_COOLDOWN_MS = 1200;
++
++bool ChatHandler::HandleZeldaDashCommand(char* args)
++{
++    Player* player = m_session->GetPlayer();
++    if (!CanAct(player) || player->IsInWater())
++        return true;
++    Style const style = StyleOf(player);
++    if (style == Style::TwoHanded)
++        return true;
++    if (Item* off = player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND))
++        if (off->GetProto()->InventoryType == INVTYPE_SHIELD)
++            return true;
++    if (player->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR)))
++        return true;
++    ZeldaState& state = StateFor(player);
++    uint32 const now = WorldTimer::getMSTime();
++    if (now < state.dashReadyAt)
++        return true;
++    state.dashReadyAt = now + DASH_COOLDOWN_MS;
++    float offset = M_PI_F;                              // back, with no movement key
++    if (args && *args)
++    {
++        switch (args[0])
++        {
++            case 'f': case 'F': offset = 0.0f; break;
++            case 'l': case 'L': offset = M_PI_F / 2.0f; break;
++            case 'r': case 'R': offset = -M_PI_F / 2.0f; break;
++            default: break;
++        }
++    }
++    {
++        std::lock_guard<std::mutex> guard(s_statesLock);
++        state.dashAt = now | 1;
++    }
++    // about 4 yards in 0.21 s, a low hop
++    player->KnockBackWithAngle(MapManager::NormalizeOrientation(player->GetOrientation() + offset), 19.5f, 2.0f);
 +    return true;
 +}
 +

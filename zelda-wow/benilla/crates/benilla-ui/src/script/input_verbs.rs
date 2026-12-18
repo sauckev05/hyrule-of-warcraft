@@ -360,9 +360,14 @@ pub(super) fn install(lua: &Lua) -> mlua::Result<()> {
                 Some(Value::Number(n)) => n,
                 _ => 0.0,
             };
-            // 1-4 the combo and the old charged strike; 11 Earthbreaker's Kneel Smash
+            // 1-4 the combo and the old charged strike; 11 Earthbreaker's Kneel Smash; 12 Guard Crush;
+            // 13 Dash Step
             let raw = num(step);
-            let step = if raw == 11.0 { 11 } else { raw.clamp(1.0, 4.0) as u8 };
+            let step = if (11.0..=13.0).contains(&raw) {
+                raw as u8
+            } else {
+                raw.clamp(1.0, 4.0) as u8
+            };
             let seconds = num(seconds).clamp(0.05, 5.0) as f32;
             push_call(lua, ScriptCall::ZeldaSwing { step, seconds });
             Ok(())

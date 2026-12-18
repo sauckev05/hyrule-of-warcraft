@@ -396,6 +396,26 @@ SPELLS += [
           ManaCost=0, PowerType=0, RangeIndex=1, tooltip='Winding up a heavy blow.')),
 ]
 
+# The guard key without a shield (ZeldaCommands.cpp, HandleZeldaGuardCrushCommand / HandleZeldaDashCommand):
+# with a two-hander, Guard Crush - a 3-yard lunge ramming the flat of the blade into the enemy, one weapon swing
+# (a melee-class strike like the jump attack's, its damage set by the server, so it crits like melee; the same
+# Concussion Blow spark and clang). Into a heavy-blow wind-up it breaks the blow and staggers the enemy 2 sec.
+# With one-handers, Dash Step; dashed just before a heavy blow lands it gives a Flurry Rush: FLURRY_RUSH_HOLD, a
+# dummy aura on the enemy for 3 sec that the Zelda client shows as slow motion in blue (no visual of its own)
+GUARD_CRUSH, FLURRY_RUSH_HOLD = 40062, 40063
+SPELLS += [
+    (GUARD_CRUSH, LEAPING_STRIKE_SOURCE, 'Guard Crush',
+     'Lunge 3 yards and ram your two-hander into the enemy for one weapon swing. Into a heavy blow being wound '
+     'up, it breaks the blow and staggers the enemy for 2 sec. Two-handed weapons, the guard key, 15 rage.',
+     dict(SpellVisual=JUMP_HIT_VISUAL)),
+    (FLURRY_RUSH_HOLD, STEALTH, 'Flurry Rush', 'Caught in a Flurry Rush.',
+     dict(Effect1=6, EffectApplyAuraName1=4, EffectBasePoints1=0, EffectDieSides1=1, EffectImplicitTargetA1=1,
+          Effect2=0, EffectApplyAuraName2=0, EffectBasePoints2=0, Effect3=0, EffectApplyAuraName3=0,
+          EffectBasePoints3=0, Attributes=CANT_CANCEL, AttributesEx=0, AuraInterruptFlags=0, Stances=0,
+          SpellFamilyName=0, SpellFamilyFlags=0, DurationIndex=27, SpellVisual=0,
+          ManaCost=0, PowerType=0, RangeIndex=1, tooltip='Caught in a Flurry Rush.')),
+]
+
 # stock items changed in place: {item entry: {item_template column: value}}
 ITEM_EDITS = {
     DIAMOND_FLASK: dict(spellid_1=DIAMOND_FLASK_WORN, spelltrigger_1=1, spellcharges_1=0, spellppmRate_1=0,

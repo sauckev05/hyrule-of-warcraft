@@ -1054,6 +1054,16 @@ pub(crate) fn arm_aura_state_fx(
                 next.push(spell_id); // still armed
                 continue;
             }
+            // Zelda of Warcraft: the Flurry Rush hold has no kit; its body procs are the slow motion in blue
+            if let Some(nodes) = crate::aura_visual::zelda_flurry_nodes(spell_id) {
+                procs.write(AuraProc::Begin {
+                    entity,
+                    spell_id,
+                    nodes,
+                });
+                next.push(spell_id);
+                continue;
+            }
             let Some(kit) = resolve_kit(spells, &visuals.0, spell_id, |s| s.state, || None) else {
                 continue; // no state kit
             };
