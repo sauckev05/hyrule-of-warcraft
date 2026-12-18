@@ -1335,3 +1335,8 @@ installed on the PC with models in `E:\.ollama` (unused).
   clip's speed each frame = (pose - seek) / (time left until release), clamped 0.02-4.0, so the body draws back slowly
   for the whole 1.6 s cast and reaches its pose as the blow lets go (zelda_windup.rs; commit 3c7d28ca). Installed
   benilla 73ddc1d0 (backup benilla.before-slowwind.exe bc6dcb66). .ztest still installed (remove after testing).
+- 2026-12-17: the user approved the slow-motion wind-up ("perfect") and asked: told heavy blows and chip swings for every
+  enemy except normal world enemies (already so: ZeldaFairFight = every non-normal rank), and heavy blows / charged
+  bolts ("shadow balls") used often by bosses only. HeavyInterval now: Boss 4.5-6.5 s (first 2.5-4 s), Elite 13-19 s
+  (first 6-9 s), rare 16-24 s (first 8-12 s); settings Zelda.HeavyIntervalBoss/Elite/Rare = "min-max" ms (commit
+  3379dbd4). Installed mangosd ce2a683c (backup mangosd.before-often.exe 31703a48). .ztest still installed.
