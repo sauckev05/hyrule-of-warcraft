@@ -1384,3 +1384,11 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Installed: mangosd 00792847 (mangosd.before-ebfix.exe b4bc313a), benilla da5e620f (benilla.before-ebfix.exe
     c88ca0c8), 031 73569d54 (031_earthbreaker.sql.before-ebfix 21e12c0a), ZeldaControls.lua 18e2857a
     (ZeldaControls.lua.before-ebfix 93fa945e). patch-Z unchanged (0c18b582).
+- 2026-12-18 the user approved the ground effect and the sound ("perfect"); a crit did about 11000, so Earthbreaker
+  became FULL RAGE ONLY (commit 7323b0ef): the server refuses below max rage ("Earthbreaker needs full rage"; no set
+  discount applies) and spends it all; always 16 yd, 3x attack power, Berserk Fury +50% crit damage 10 s (40061 base
+  points 49; the half tier is gone). Addon: EARTHBREAKER_HOLD 5.0 s charge (ChargeHold(); Spin Attack and Shield Slam
+  keep SPIN_HOLD 0.8), SpinRageShort = rage < max for Earthbreaker, bar says "needs full rage". Tooltips updated.
+  Installed: mangosd 37f5701a (mangosd.before-ebfull.exe 00792847), patch-Z 0367e558 (patch-Z.MPQ.before-ebfull
+  0c18b582; only Spell.dbc changed), 006 08e54b4d (006_mastery.sql.before-ebfull b6764019), ZeldaControls.lua de98ea83
+  (ZeldaControls.lua.before-ebfull 18e2857a). benilla unchanged (da5e620f).
