@@ -2093,10 +2093,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..16527153b 100644
+index ffa25ba3d..cfab8aef7 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,25 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,24 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2118,15 +2118,14 @@ index ffa25ba3d..16527153b 100644
 +        { "zboomerang",     SEC_PLAYER,         false, &ChatHandler::HandleZeldaBoomerangCommand,      "", nullptr },
 +        { "zlock",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaLockCommand,           "", nullptr },
 +        { "zjump",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaJumpAttackCommand,     "", nullptr },
-+        { "ztest",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaTestBodyCommand,       "", nullptr },
          { "guid",           SEC_GAMEMASTER,     false, &ChatHandler::HandleGUIDCommand,                "", nullptr },
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..367bec088 100644
+index 00fde0a85..30ac0c970 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,26 @@ class ChatHandler
+@@ -679,6 +679,25 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2149,7 +2148,6 @@ index 00fde0a85..367bec088 100644
 +        bool HandleZeldaBoomerangCommand(char* args);
 +        bool HandleZeldaLockCommand(char* args);
 +        bool HandleZeldaJumpAttackCommand(char* args);
-+        bool HandleZeldaTestBodyCommand(char* args);           // TEST: remove after the every-body heavy blow test
          bool HandleTaxiCheatCommand(char* args);
          bool HandleWhispersCommand(char* args);
          bool HandleWhisperRestrictionCommand(char* args);
@@ -2196,10 +2194,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..7b7027163
+index 000000000..28d77d575
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7703 @@
+@@ -0,0 +1,7633 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2387,6 +2385,8 @@ index 000000000..7b7027163
 +        float ebX = 0.0f, ebY = 0.0f, ebZ = 0.0f, ebO = 0.0f;
 +        float ebLength = 0.0f;                          // 10 yd (half) or 16 yd (full)
 +        float ebSpawned = 0.0f;                         // how far out the trail's mounds reach
++        bool ebSmashed = false;                         // the smash's dust and shake played
++        std::vector<std::pair<ObjectGuid, uint32>> ebQuakes;   // mounds whose Quake look is due, and when
 +        int32 ebDamage = 0;
 +        std::set<ObjectGuid> ebHit;
 +        bool jumpAttackAirUsed = false;                 // used in the air: once until the hero touches ground
@@ -3803,6 +3803,7 @@ index 000000000..7b7027163
 +static void ZeldaEnemyMechanics(Player* player, ZeldaState& state);
 +static void ZeldaJumpAttackLand(Player* player, ZeldaState& state);
 +static void ZeldaEarthbreakerUpdate(Player* player, ZeldaState& state);
++static void ZeldaEarthbreakerQuakes(Player* player, ZeldaState& state);
 +static void ZeldaGifts(Player* player);
 +static void ZeldaTakeBack(Player* player);
 +static void ZeldaResetOnce(Player* player);
@@ -3979,9 +3980,11 @@ index 000000000..7b7027163
 +        }
 +    }
 +
-+    // Earthbreaker's mound on its run
++    // Earthbreaker's mound on its run, and the Quake looks still due after it
 +    if (state.ebStartAt)
 +        ZeldaEarthbreakerUpdate(player, state);
++    if (!state.ebQuakes.empty())
++        ZeldaEarthbreakerQuakes(player, state);
 +
 +    // the jump attack's landing strike
 +    if (state.jumpAttackAt)
@@ -6764,35 +6767,6 @@ index 000000000..7b7027163
 +static uint32 const STOMP_LANDING_VISUAL = 40056;      // the jump attack's landing: dust and a ground shake
 +static uint32 const WEAPON_DRAW_SOUND = 700;           // SoundEntries UnsheathMetal
 +
-+// TEST, to be removed after the every-body heavy blow test (.ztest): the test enemies, by raw guid - whether
-+// each fights as a boss, and the creature type it fights as (a dragon or giant boss stomps)
-+static std::mutex s_testBodiesLock;
-+static std::map<uint64, std::pair<bool, uint32>> s_testBodies;
-+
-+static bool ZeldaTestBody(Unit const* unit, bool* boss = nullptr, uint32* type = nullptr)
-+{
-+    if (!unit || unit->GetTypeId() != TYPEID_UNIT)
-+        return false;
-+    std::lock_guard<std::mutex> guard(s_testBodiesLock);
-+    auto itr = s_testBodies.find(unit->GetObjectGuid().GetRawValue());
-+    if (itr == s_testBodies.end())
-+        return false;
-+    if (boss)
-+        *boss = itr->second.first;
-+    if (type)
-+        *type = itr->second.second;
-+    return true;
-+}
-+
-+// the creature type an enemy fights as (a test body's own, else its template's)
-+static uint32 ZeldaTypeOf(Creature const* creature)
-+{
-+    uint32 type = 0;
-+    if (ZeldaTestBody(creature, nullptr, &type))
-+        return type;
-+    return creature->GetCreatureInfo()->CreatureType;
-+}
-+
 +bool ZeldaFairFight(Unit const* unit)
 +{
 +    static std::set<uint32> const entries = []
@@ -6810,8 +6784,6 @@ index 000000000..7b7027163
 +    }();
 +    if (!unit || unit->GetTypeId() != TYPEID_UNIT || unit->IsPlayerControlled())
 +        return false;
-+    if (ZeldaTestBody(unit))
-+        return true;
 +    Creature const* creature = static_cast<Creature const*>(unit);
 +    if (entries.count(creature->GetEntry()) != 0)
 +        return true;
@@ -6854,9 +6826,6 @@ index 000000000..7b7027163
 +        CreatureInfo const* info = creature->GetCreatureInfo();
 +        if (creature->GetEntry() == 639)                // Edwin VanCleef: a boss wherever he stands
 +            return Threat::Boss;
-+        bool testBoss = false;
-+        if (ZeldaTestBody(creature, &testBoss))          // TEST (.ztest)
-+            return testBoss ? Threat::Boss : Threat::Elite;
 +        if (creature->IsWorldBoss() || info->Rank == CREATURE_ELITE_WORLDBOSS)
 +            return Threat::Boss;
 +        if (info->Rank == CREATURE_ELITE_ELITE || info->Rank == CREATURE_ELITE_RAREELITE)
@@ -7015,7 +6984,7 @@ index 000000000..7b7027163
 +        // the biggest bosses (boss-rank dragons and giants) stomp instead, half the time
 +        static bool const stomps = sConfig.GetBoolDefault("Zelda.BossStomp", true);
 +        if (spellId == FAIR_HEAVY_BLOW && stomps && threat == Threat::Boss &&
-+            (ZeldaTypeOf(c) == CREATURE_TYPE_DRAGONKIN || ZeldaTypeOf(c) == CREATURE_TYPE_GIANT) && urand(0, 1))
++            (info->CreatureType == CREATURE_TYPE_DRAGONKIN || info->CreatureType == CREATURE_TYPE_GIANT) && urand(0, 1))
 +            spellId = FAIR_STOMP;
 +        c->SetFacingToObject(player);
 +        if (melee && fair)
@@ -7318,88 +7287,6 @@ index 000000000..7b7027163
 +    }
 +}
 +
-+// TEST, to be removed after the every-body heavy blow test: ".ztest <body> [boss]" summons a test enemy 8 yards in
-+// front of the hero, at the hero's level, drawn with that body and fighting fair as an elite (or with "boss" as a
-+// boss: a dragon or giant boss stomps half the time). The bodies are the approved render's: bear, wolf, raptor,
-+// giant, golem, dragon, scorpion, spider, and "basic" (a kobold: the attack frozen at the pull-back). It is a Kobold
-+// Vermin underneath (name and AI), with three (boss eight) times its health; it despawns 5 minutes out of combat
-+// or when it dies. ".ztest off" sends every test enemy away; ".ztest" lists the bodies.
-+bool ChatHandler::HandleZeldaTestBodyCommand(char* args)
-+{
-+    struct TestBodyKind { char const* name; uint32 display; uint32 type; float scale; };
-+    static TestBodyKind const kinds[] = {
-+        { "bear",     706,   CREATURE_TYPE_BEAST,     1.0f },   // Creature\bear\Bear.m2
-+        { "wolf",     165,   CREATURE_TYPE_BEAST,     1.0f },   // Creature\Wolf\Wolf.m2
-+        { "raptor",   322,   CREATURE_TYPE_BEAST,     1.0f },   // Creature\Raptor\Raptor.m2
-+        { "giant",    1918,  CREATURE_TYPE_GIANT,     1.0f },   // Creature\MountainGiant\MountainGiant.m2
-+        { "golem",    473,   CREATURE_TYPE_ELEMENTAL, 1.0f },   // Creature\GolemStone\GolemStone.m2
-+        { "dragon",   17251, CREATURE_TYPE_DRAGONKIN, 1.0f },   // Creature\Dragon\DragonOnyxia.m2, the small Onyxia
-+        { "scorpion", 2414,  CREATURE_TYPE_BEAST,     1.0f },   // Creature\Scorpion\Scorpion.m2
-+        { "spider",   336,   CREATURE_TYPE_BEAST,     1.0f },   // Creature\Tarantula\Tarantula.m2
-+        { "basic",    0,     CREATURE_TYPE_HUMANOID,  1.0f },   // the kobold's own body
-+    };
-+    uint32 const KOBOLD_VERMIN = 6;
-+    Player* player = m_session->GetPlayer();
-+    std::string const text = args ? args : "";
-+    std::istringstream in(text);
-+    std::string body, mode;
-+    in >> body >> mode;
-+    std::transform(body.begin(), body.end(), body.begin(), ::tolower);
-+    std::transform(mode.begin(), mode.end(), mode.begin(), ::tolower);
-+    if (body == "off")
-+    {
-+        std::vector<uint64> guids;
-+        {
-+            std::lock_guard<std::mutex> guard(s_testBodiesLock);
-+            for (auto const& it : s_testBodies)
-+                guids.push_back(it.first);
-+            s_testBodies.clear();
-+        }
-+        for (uint64 raw : guids)
-+            if (Creature* c = player->GetMap()->GetAnyTypeCreature(ObjectGuid(raw)))
-+                c->ForcedDespawn();
-+        SendSysMessage("Test enemies sent away.");
-+        return true;
-+    }
-+    TestBodyKind const* kind = nullptr;
-+    for (TestBodyKind const& k : kinds)
-+        if (body == k.name)
-+            kind = &k;
-+    if (!kind)
-+    {
-+        SendSysMessage("Usage: .ztest <bear|wolf|raptor|giant|golem|dragon|scorpion|spider|basic> [boss]  -  .ztest off");
-+        SendSysMessage("A dragon or giant with \"boss\" also stomps (the red ring).");
-+        return true;
-+    }
-+    bool const boss = mode == "boss";
-+    float x, y, z;
-+    player->GetClosePoint(x, y, z, 0.0f, kind->type == CREATURE_TYPE_DRAGONKIN || kind->type == CREATURE_TYPE_GIANT ? 14.0f : 8.0f, 0.0f);
-+    Creature* c = player->SummonCreature(KOBOLD_VERMIN, x, y, z, MapManager::NormalizeOrientation(player->GetOrientation() + M_PI_F),
-+                                         TEMPSPAWN_TIMED_OOC_OR_DEAD_DESPAWN, 5 * MINUTE * IN_MILLISECONDS);
-+    if (!c)
-+    {
-+        SendSysMessage("The test enemy could not be summoned here.");
-+        return true;
-+    }
-+    {
-+        std::lock_guard<std::mutex> guard(s_testBodiesLock);
-+        s_testBodies[c->GetObjectGuid().GetRawValue()] = { boss, kind->type };
-+    }
-+    if (kind->display)
-+    {
-+        c->SetNativeDisplayId(kind->display);
-+        c->SetDisplayId(kind->display);
-+    }
-+    for (uint8 slot = 0; slot < 3; ++slot)
-+        c->SetVirtualItem(VirtualItemSlot(slot), 0);       // no candle or pick in a bear's paw
-+    c->SelectLevel(player->GetLevel());
-+    c->SetMaxHealth(c->GetMaxHealth() * (boss ? 8 : 3));
-+    c->SetHealth(c->GetMaxHealth());
-+    PSendSysMessage("Test %s%s summoned (level %u). .ztest off sends test enemies away.", kind->name, boss ? " boss" : "",
-+                    player->GetLevel());
-+    return true;
-+}
-+
 +// A sword swing from the saddle: the hero jumps down and swings.
 +static void DismountToFight(Player* player)
 +{
@@ -7582,10 +7469,44 @@ index 000000000..7b7027163
 +static const float EB_LENGTH_FULL = 16.0f;
 +static const float EB_HALF_WIDTH = 1.5f;               // the strip is 3 yards wide
 +static const float EB_SPEED = 16.0f / 1.4f;            // yards a second: the full strip in 1.4 s
-+static const uint32 EB_SMASH_DELAY = 350;              // the kneel drop: the smash lands this long after the press
-+static const float EB_MOUND_STEP = 1.2f;               // a mound every this many yards
-+static const uint32 EB_MOUND_LIFE = 700;               // each lives this long: the trail fades from the back
++static const uint32 EB_SMASH_DELAY = 250;              // from the held charge pose, the smash lands this long after the release
++static const float EB_MOUND_STEP = 1.5f;               // a mound every this many yards
++static const uint32 EB_MOUND_LIFE = 900;               // each lives this long: the trail fades from the back
 +static const uint32 EB_SLAM_VISUAL = 40056;            // the jump attack's landing: dust and a ground shake
++// Ouro's Dirt Mound is an invisible body whose Dirt Mound Passive casts Quake every second: Quake's own
++// effect (SpellVisual 7430) is the dirt bursting out of the ground and its rumble. Each Earthbreaker mound
++// (invisible, 031_earthbreaker.sql) plays it once, visual only - no Quake damage.
++static const uint32 EB_QUAKE_VISUAL = 26093;
++static const uint32 EB_QUAKE_AFTER = 200;              // ms after the mound appears
++static const uint32 EB_RUMBLE_SOUND = 1485;            // SoundEntries EarthquakeCameraShake: the rumbling ground
++
++// the due Quake looks (Ouro's dirt and rumble), each from its own mound
++static void ZeldaEarthbreakerQuakes(Player* player, ZeldaState& state)
++{
++    uint32 const now = WorldTimer::getMSTime();
++    for (auto it = state.ebQuakes.begin(); it != state.ebQuakes.end();)
++    {
++        if (int32(now - it->second) < 0)
++        {
++            ++it;
++            continue;
++        }
++        if (player->IsInWorld())
++            if (Creature* mound = player->GetMap()->GetAnyTypeCreature(it->first))
++            {
++                WorldPacket data(SMSG_SPELL_GO, 32);
++                data << mound->GetPackGUID();
++                data << mound->GetPackGUID();
++                data << uint32(EB_QUAKE_VISUAL);
++                data << uint16(0x0100 | 0x0001);       // CAST_FLAG_UNKNOWN9 | CAST_FLAG_HIDDEN_COMBATLOG
++                data << uint8(0);                      // hit targets
++                data << uint8(0);                      // missed targets
++                data << uint16(0);                     // TARGET_FLAG_SELF
++                mound->SendMessageToSet(data, false);
++            }
++        it = state.ebQuakes.erase(it);
++    }
++}
 +
 +static void ZeldaEarthbreaker(Player* player, ZeldaState& state, bool full, bool clientAnimates)
 +{
@@ -7599,6 +7520,7 @@ index 000000000..7b7027163
 +    state.ebO = player->GetOrientation();
 +    state.ebLength = full ? EB_LENGTH_FULL : EB_LENGTH_HALF;
 +    state.ebSpawned = 0.0f;
++    state.ebSmashed = false;
 +    state.ebDamage = full ? ap * 3 : ap * 2;
 +    state.ebHit.clear();
 +    // Berserk Fury: the new one replaces the old
@@ -7619,8 +7541,12 @@ index 000000000..7b7027163
 +        return;
 +    }
 +    float const cosO = std::cos(state.ebO), sinO = std::sin(state.ebO);
-+    if (state.ebSpawned == 0.0f)
++    if (!state.ebSmashed)
++    {
++        state.ebSmashed = true;
 +        PlaySpellVisual(player, EB_SLAM_VISUAL, { player->GetObjectGuid() });     // the smash
++        player->PlayDistanceSound(EB_RUMBLE_SOUND);     // the ground rumbling away under the mound
++    }
 +    float const reached = std::min(state.ebLength, 0.8f + EB_SPEED * (now - state.ebStartAt) / 1000.0f);
 +    // the trail: a mound every EB_MOUND_STEP yards up to the front; each one goes after EB_MOUND_LIFE
 +    while (state.ebSpawned + EB_MOUND_STEP <= reached + 0.01f)
@@ -7636,6 +7562,8 @@ index 000000000..7b7027163
 +            {
 +                mound->SetFactionTemporary(35, TEMPFACTION_NONE);
 +                mound->GetMotionMaster()->MoveIdle();
++                // its Quake look once the client knows the mound (it learns of it on the next update)
++                state.ebQuakes.push_back({ mound->GetObjectGuid(), now + EB_QUAKE_AFTER });
 +            }
 +    }
 +    // every enemy in the strip that the mound has reached

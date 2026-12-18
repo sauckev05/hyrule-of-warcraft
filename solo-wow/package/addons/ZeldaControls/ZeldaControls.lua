@@ -140,6 +140,9 @@ spinText:SetPoint("TOP", spinBar, "TOP", 0, 5)
 -- +25% / +50% critical strike damage), otherwise the Spin Attack.
 local EARTHBREAKER_SECONDS = 1.5  -- the Kneel Smash's animation length
 local EARTHBREAKER_STEP = 11      -- Benilla's ZeldaSwingAnim step for the Kneel Smash (clip 156)
+local EARTHBREAKER_GUARD = 6      -- Benilla's ZeldaGuardAnim kind: the Kneel Smash held raised while charging
+local EARTHBREAKER_RAISE = 0.2    -- seconds the two-hander takes to come up into the charge pose
+local ebCharging = false          -- the charge pose is held (ZeldaGuardAnim kind 6)
 local function ChargedAttackName()
 	for i = 1, (GetNumShapeshiftForms and GetNumShapeshiftForms() or 0) do
 		local _, name, active = GetShapeshiftFormInfo(i)
@@ -203,6 +206,12 @@ spinWatch:SetScript("OnUpdate", function()
 	local downAt = attackDownAt or bowDownAt
 	if downAt and not spinBar:IsVisible() and GetTime() - downAt >= SPIN_BAR_DELAY then
 		spinBar:Show()
+	end
+	-- Earthbreaker's charge: the two-hander comes up before the hero and stays there until the key is let go
+	if attackDownAt and not ebCharging and ZeldaGuardAnim and GetTime() - attackDownAt >= SPIN_BAR_DELAY
+			and ChargedAttackName() == "Earthbreaker" and not SpinRageShort() then
+		ebCharging = true
+		ZeldaGuardAnim(EARTHBREAKER_GUARD, true, EARTHBREAKER_RAISE)
 	end
 	if bowDownAt and not bowDrawing and not attackDownAt and GetTime() - bowDownAt >= BOW_DRAW_DELAY then
 		bowDrawing = true
@@ -301,13 +310,23 @@ function ZeldaControls_Attack(state)
 		ZeldaControls_Slash()
 	else
 		if attackDownAt and GetTime() - attackDownAt >= SPIN_HOLD then
-			-- the Zelda client plays Earthbreaker's Kneel Smash itself
-			if ChargedAttackName() == "Earthbreaker" and ZeldaSwingAnim and not SpinRageShort() then
+			-- the Zelda client plays Earthbreaker's Kneel Smash itself: from the held charge pose (letting
+			-- go plays the rest, the smash), or whole when the pose never came up
+			if ebCharging and not SpinRageShort() then
+				ebCharging = false
+				ZeldaGuardAnim(EARTHBREAKER_GUARD, false)
+				ZeldaControls_Command(".zspin 1")
+			elseif ChargedAttackName() == "Earthbreaker" and ZeldaSwingAnim and not SpinRageShort() then
 				ZeldaSwingAnim(EARTHBREAKER_STEP, EARTHBREAKER_SECONDS)
 				ZeldaControls_Command(".zspin 1")
 			else
 				ZeldaControls_Command(".zspin")
 			end
+		end
+		-- let go before the bar filled (or without the rage): the charge pose goes, no smash
+		if ebCharging then
+			ebCharging = false
+			ZeldaGuardAnim(EARTHBREAKER_GUARD, false, -1)
 		end
 		attackDownAt = nil
 		spinBar:Hide()

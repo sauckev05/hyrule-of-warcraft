@@ -106,7 +106,11 @@ pub(crate) fn apply_script_calls(
                     if held {
                         guard.kind = kind;
                         guard.start = true;
-                        guard.draw_secs = secs;
+                        guard.draw_secs = secs.max(0.0);
+                        guard.cancel = false;
+                    } else {
+                        // a negative time on the let-go: no blow, back to the stance
+                        guard.cancel = secs < 0.0;
                     }
                     guard.held = held;
                 }

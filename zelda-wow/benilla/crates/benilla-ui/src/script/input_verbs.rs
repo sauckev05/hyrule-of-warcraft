@@ -386,15 +386,16 @@ pub(super) fn install(lua: &Lua) -> mlua::Result<()> {
                 Some(Value::Integer(n)) => n as i64,
                 Some(Value::Number(n)) => n as i64,
                 _ => 1,
-            }
-            .clamp(1, 3) as u8;
-            // kind 3, the bow drawn while the shot charges: how long the full draw takes
+            };
+            // 1 shield, 2 parry, 3 the bow's draw, 6 Earthbreaker's charge (4 and 5 are the client's own)
+            let kind = if kind == 6 { 6 } else { kind.clamp(1, 3) as u8 };
+            // kind 3/6, drawn while the attack charges: how long reaching the pose takes; on a let-go, a
+            // negative time is a cancel (no blow)
             let secs = match secs {
                 Some(Value::Integer(n)) => n as f32,
                 Some(Value::Number(n)) => n as f32,
                 _ => 0.0,
-            }
-            .max(0.0);
+            };
             let held = match held {
                 Some(Value::Boolean(b)) => b,
                 Some(Value::Integer(n)) => n != 0,

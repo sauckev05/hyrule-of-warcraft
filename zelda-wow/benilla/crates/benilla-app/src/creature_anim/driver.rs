@@ -1064,7 +1064,7 @@ pub(super) fn drive_animations(
                             }
                             // the bow's draw in slow motion, reaching full draw as the charge
                             // bar fills
-                            if matches!(guard.kind, 3..=5)
+                            if matches!(guard.kind, 3..=6)
                                 && guard.draw_secs > 0.0
                                 && active.seek_time() < pose
                             {
@@ -1077,7 +1077,13 @@ pub(super) fn drive_animations(
                                 active.set_speed(0.0);
                             }
                         }
-                        (Some(active), _) => {
+                        (Some(active), duration) => {
+                            if std::mem::take(&mut guard.cancel) {
+                                // let go without the blow: straight to the clip's end, the ready stance
+                                if let Some(duration) = duration {
+                                    active.seek_to((duration - 0.03).max(0.0));
+                                }
+                            }
                             if active.speed() == 0.0 {
                                 active.set_speed(1.0);
                             }

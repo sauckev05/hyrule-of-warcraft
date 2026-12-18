@@ -111,6 +111,9 @@ pub(crate) struct ZeldaGuard {
     /// Kind 3, the bow drawn while a Charged Shot charges: the seconds the draw takes to reach
     /// full draw, so the slowed Load clip keeps time with the charge bar (0: its own rate).
     pub(crate) draw_secs: f32,
+    /// Let go without the blow (Earthbreaker's charge released before the bar filled): the clip skips
+    /// to its end, the ready stance, instead of playing the rest.
+    pub(crate) cancel: bool,
 }
 
 /// The dodge roll's and the backflip's own clips, where a model has them (the human male, from
@@ -123,6 +126,9 @@ pub(crate) const FLIP_CLIP: u16 = 155;
 /// Earthbreaker's Kneel Smash (sequence 156, which patch-Z adds to the hero: solo-wow/tools/port_kneel.py):
 /// the weapon raised, down on one knee and smashed into the ground, held, then up.
 pub(crate) const KNEEL_SMASH_CLIP: u16 = 156;
+/// Earthbreaker's charge (guard kind 6): the Kneel Smash held at its raised frame (200 of its 1500 ms,
+/// the two-hander up before him) while the sword key is held; letting go plays the rest, the smash.
+pub(crate) const EARTHBREAKER_CHARGE_POSE: f32 = 0.2 / 1.5;
 /// The dodge roll's clip is one whole turn of the tumble (333 ms); it plays this many times over
 /// the roll, each one complete, sped up to fit (two in the forward roll's 0.65 s: about its own pace).
 pub(crate) const ROLL_SPINS: u32 = 2;
@@ -153,6 +159,7 @@ pub(super) fn hold_pose(kind: u8) -> f32 {
         3 => DRAW_POSE,
         4 => PLUNGE_POSE,
         5 => JUMP_ATTACK_POSE,
+        6 => EARTHBREAKER_CHARGE_POSE,
         _ => GUARD_POSE,
     }
 }
@@ -172,6 +179,9 @@ pub(super) fn guard_clip(kind: u8, main: Option<(u8, u8)>, ranged: Option<(u8, u
     }
     if kind == 4 || kind == 5 {
         return PLUNGE_CLIP.0;
+    }
+    if kind == 6 {
+        return KNEEL_SMASH_CLIP;
     }
     super::select::defense_anim(3, main).unwrap_or(21)
 }
