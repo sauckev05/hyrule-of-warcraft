@@ -1399,7 +1399,7 @@ installed on the PC with models in `E:\.ollama` (unused).
   Installed: patch-Z 57a73cdb (patch-Z.MPQ.before-eb3s 0367e558; only Spell.dbc 40008's text changed), ZeldaControls.lua
   c6212ee5 (ZeldaControls.lua.before-eb3s de98ea83). mangosd, 006 (08e54b4d) and benilla unchanged.
 
-## Guard-key moves without a shield: concept renders (sent 2026-12-18, NOT installed, waiting for approval)
+## Guard-key moves without a shield (renders approved 2026-12-18 "perfect"; installed, see below)
 - The user calls it "key 2" (the guard key; the addon's HELP lists it as "3 shield"). The move is picked by what the
   hero holds, in any stance: shield -> block (unchanged); two-hander -> Guard Crush; two one-handers (or one with
   nothing in the off hand) -> Dash Step + Flurry Rush.
@@ -1412,3 +1412,29 @@ installed on the PC with models in `E:\.ollama` (unused).
   left/right circle), Dodge clip 30. Started in the last 0.4 s before a heavy blow / stomp lands -> Flurry Rush:
   3 s, enemy stunned + slow-motion look, blue screen tint, every sword press an instant hit (no swing lock, ~8 hits),
   once per heavy blow.
+- INSTALLED 2026-12-18 (commit 685a683c, user: "perfect now let test it in game"):
+  - Server (.zcrush, .zdash; Chat.cpp/.h): ZeldaState crushReadyAt/crushAt/crushTarget, dashReadyAt/dashAt,
+    flurryUntil/flurryStep. Guard Crush: Style::TwoHanded only, 15 rage (150), 6 s cooldown, KnockBackWithAngle lunge
+    (3 yd max, to sword reach of the selected enemy within 3+stop+2 yd, lift 2.0 = 0.21 s); ZeldaGuardCrushLand in
+    ZeldaPlayerUpdate: 40062 Guard Crush (weapon damage, CastCustomSpell, JUMP_HIT_VISUAL); target winding up
+    (ZeldaWindingUp: 40011/40012/40057/40059 current) -> ZeldaBreakGuard (interrupt, glow off, 7922 forced 2 s
+    past immunity) + "Guard broken!"; else MovePushedBack 2 yd. Dash Step: not two-hander, no shield, 1.2 s cooldown,
+    KnockBackWithAngle 19.5/2.0 (about 4 yd), dashAt stamped, no invulnerability. ZeldaPerfectDash (dash <= 400 ms
+    before the blow, used up) checked first in ZeldaHeavyBlowLands (melee) and per hero in ZeldaStompLands ->
+    miss + ZeldaFlurryRush: flurryUntil +3 s, slashReadyAt 0, ZeldaBreakGuard 3 s, 40063 forced 3 s, hidden
+    "ZFLURRY:3000", "Flurry Rush!". HandleZeldaSlashCommand in a Flurry: 150 ms lock, one hand per press (off hand
+    on even presses when dual wielding).
+  - Spells (build_mastery): 40062 Guard Crush (2816 clone, visual 7898), 40063 Flurry Rush hold (dummy aura, 3 s,
+    no visual). patch-Z = installed 57a73cdb + Spell.dbc (40062/40063) + HumanMaleHero.m2 with clip 157
+    (tools/port_crush.py: lower Ready2H -> ShieldBash 0.10-0.21, upper Ready2H -> Parry2H 0.40; 0-150 brace,
+    -300 lunge, -450 hold, -650 recover; also run by build_hero after port_kneel).
+  - Benilla: ZeldaSwingAnim 12 -> GUARD_CRUSH_CLIP 157, 13 -> DASH_STEP (Dodge 30) (input_verbs lets 11-13 through);
+    aura_visual zelda_flurry_nodes(40063) = Tint #8cb4ff + AnimRate 0.15, armed by spell_visual's aura watcher
+    without a kit; apply_aura_anim_rate: a rate in (0,1) pauses and steps the clips by dt*rate*speed (slow motion).
+  - Addon: ZeldaControls_GuardMove on the guard key without a shield (two-hander -> ZeldaSwingAnim(12, 0.65) +
+    ".zcrush", local 6 s / 15 rage mirror; else dash way b/l/r/f from the held movement keys, ZeldaSwingAnim(13, 0.3),
+    ".zdash x"); ZFLURRY -> flurryUntil, blue full-screen tint (alpha 0.22, fades over the last 0.5 s), sword presses
+    alternate ZeldaSwingAnim 1/2 at 0.18 s with ".zslash n 1 0". HELP text updated.
+  - Installed: mangosd 574b09da (mangosd.before-key2.exe 37f5701a), benilla ce67a5a7 (benilla.before-key2.exe
+    da5e620f), patch-Z 46a27cf8 (patch-Z.MPQ.before-key2 57a73cdb), 006 df98dae8 (006_mastery.sql.before-key2
+    08e54b4d), ZeldaControls.lua 02fcf50b (ZeldaControls.lua.before-key2 c6212ee5).
