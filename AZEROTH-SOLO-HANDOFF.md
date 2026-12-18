@@ -1340,3 +1340,29 @@ installed on the PC with models in `E:\.ollama` (unused).
   bolts ("shadow balls") used often by bosses only. HeavyInterval now: Boss 4.5-6.5 s (first 2.5-4 s), Elite 13-19 s
   (first 6-9 s), rare 16-24 s (first 8-12 s); settings Zelda.HeavyIntervalBoss/Elite/Rare = "min-max" ms (commit
   3379dbd4). Installed mangosd ce2a683c (backup mangosd.before-often.exe 31703a48). .ztest still installed.
+
+## Earthbreaker replaces Leaping Strike (installed 2026-12-17, commit 484b6fd3)
+- Approved renders: earthbreaker_kneel_smash.png (solo-wow/tools/earthbreaker_render/render_kneel.py + kneel.py).
+  The user chose the Kneel Smash (not the leap: Special2H is the jump attack's) and damage that follows the mound.
+- Berserker Stance charged attack (hold sword key; ".zspin 1"): rage >= max (100) -> FULL (spends all rage), else
+  50 -> HALF. ZeldaEarthbreaker: Berserk Fury 40061 at once (dummy aura, bp 25/50, 10 s; Unit::GetCritMultiplier
+  adds ZeldaBerserkFuryCrit: a 200% crit does 225%/250%). After EB_SMASH_DELAY 350 ms, ZeldaEarthbreakerUpdate (in
+  ZeldaPlayerUpdate) runs the mound from the hero's front along his facing at 16/1.4 yd/s to 10 (half) / 16 (full)
+  yd: plays 40056 (dust + shake) at the smash, summons creature 190990 (031_earthbreaker.sql: "Earthbreaker
+  Mound", Dirt Mound 15712's DisplayId1, faction 35, unselectable/immune, scale 0.7) every 1.2 yd for 0.7 s (trail
+  fades from the back), and hits each enemy in the 3 yd strip once when the front reaches it: spell 40008 (now
+  named Earthbreaker, melee class, armor-exempt as before) for 2x AP (half) / 3x AP (full).
+- Old: Leaping Strike + Berserker's Fury stacks, recorded in solo-wow/content/removed/leaping_strike.md.
+- Hero clip 156 Kneel Smash (solo-wow/tools/port_kneel.py, also run by build_hero.build_files after port_flip):
+  lower body Ready2H -> SpellKneelLoop (keys read by track range: 141's keys lie outside its window), upper body
+  (key bone 4 and under) Attack2H 0.31 -> 0.62 with a 25 deg forward lean on the spine; 0-200 raise, 200-450 drop
+  and smash, hold to 1100, rise to Ready2H by 1500 ms. Check frames: earthbreaker_render/check_clip.py.
+  patch-Z = installed patch-Z with Spell.dbc (40008 renamed, 40061 added) and HumanMaleHero.m2 replaced (only those).
+- Benilla: ZeldaSwingAnim step 11 -> (KNEEL_SMASH_CLIP 156, 0) (input_verbs lets 11 through the 1-4 clamp).
+  Addon: ChargedAttackName "Earthbreaker", bar shows "(full)"/"(half)", ZeldaSwingAnim(11, 1.5).
+- Installed: mangosd b4bc313a (backup mangosd.before-earthbreaker.exe ce2a683c), benilla c88ca0c8
+  (benilla.before-earthbreaker.exe 73ddc1d0), patch-Z 0c18b582 (patch-Z.MPQ.before-earthbreaker ffc22910),
+  006 b6764019 (006_mastery.sql.before-earthbreaker edca75fb), new zelda-sql\031_earthbreaker.sql 21e12c0a,
+  ZeldaControls.lua 93fa945e (ZeldaControls.lua.before-earthbreaker 9daceeb3). .ztest still in this server build:
+  remove it with the next server change. Untested live; if the mound shows nothing, 15712's display may be an
+  invisible trigger model - then pick another dirt model.
