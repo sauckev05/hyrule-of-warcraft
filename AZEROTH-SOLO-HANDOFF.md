@@ -1331,3 +1331,7 @@ installed on the PC with models in `E:\.ollama` (unused).
   boss stomps (ZeldaTypeOf). `.ztest off` despawns all. Installed mangosd 31703a48 (backup mangosd.before-ztest.exe
   052346f7). To remove: drop HandleZeldaTestBodyCommand, its Chat.cpp/.h lines, s_testBodies/ZeldaTestBody/ZeldaTypeOf
   (stomp check back to info->CreatureType) and the ThreatOf test lines.
+- 2026-12-17: the heavy blow wind-up now moves in slow motion instead of freezing (user, after testing .ztest): the hold
+  clip's speed each frame = (pose - seek) / (time left until release), clamped 0.02-4.0, so the body draws back slowly
+  for the whole 1.6 s cast and reaches its pose as the blow lets go (zelda_windup.rs; commit 3c7d28ca). Installed
+  benilla 73ddc1d0 (backup benilla.before-slowwind.exe bc6dcb66). .ztest still installed (remove after testing).
