@@ -1555,3 +1555,15 @@ installed on the PC with models in `E:\.ollama` (unused).
   3 (and NUMPAD3) = ZELDA_BOW; accounts on 5-9 get the swap on next load (SetBinding + SaveBindings), new ones
   get it from DEFAULT_KEYS; HELP text and setup.ps1's message updated. From now on "key 2" really is the guard key.
   Installed ZeldaControls.lua 8d45a9de (ZeldaControls.lua.before-keyswap 8b7c0a9b).
+
+## Step 5 stagger: concept render (sent 2026-12-19, NOT installed, waiting for approval)
+- User: "let continue with 5". Render stagger_concept.png (Claude outputs; solo-wow/tools/stagger_render/
+  render_stagger.py, creature bodies from the /tmp/crx dumps). .ztest and the zelda log lines are kept for
+  testing step 5, to be removed after it.
+- Proposal: a hidden stagger meter per enemy (normal 100, elite 200, boss 400). Fill: one-hander swing 8, each
+  dual-wield hand 5, two-hander 15, combo 3rd slash x1.5, Spin 20/strike, Earthbreaker 60, Shield Slam charge 50,
+  Guard Crush 40, jump attack 30, plunge 40, shield block of a heavy blow 50, Flurry press 6, arrow 5, Charged
+  Shot 25, boomerang 5; drains 5 s after the last hit over ~5 s. Past half: hits play CombatCritical (10) instead
+  of the flinch. Full: down 3 s (bosses 2 s) - humanoids kneel (141 SpellKneelLoop), other bodies Death (1) held
+  at 0.3 (golem 0.45) - stars, "Staggered!", wind-up broken, +50% damage taken; then 5 s immune. Today's short
+  staggers (guard broken, shield block, Flurry hold) to use the reel pose (CombatCritical held at 0.3).
