@@ -2202,7 +2202,7 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..112b9dec8
+index 000000000..f84484856
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
 @@ -0,0 +1,8539 @@
@@ -9058,7 +9058,7 @@ index 000000000..112b9dec8
 +    for (uint8 slot = 0; slot < 3; ++slot)
 +        c->SetVirtualItem(VirtualItemSlot(slot), slot == 0 ? kind->weapon : 0);   // no candle or pick in a bear's paw
 +    c->SelectLevel(player->GetLevel());
-+    c->SetMaxHealth(c->GetMaxHealth() * (rank == ZeldaTestRank::Boss ? 8 : 3));
++    c->SetMaxHealth(c->GetMaxHealth() * (rank == ZeldaTestRank::Boss ? 40 : 15));   // x5 the first test bodies (user: they died too fast)
 +    c->SetHealth(c->GetMaxHealth());
 +    sLog.outString("zelda test: %s %s summoned (guid %u, display %u)", kind->name, rankName, c->GetGUIDLow(), c->GetDisplayId());
 +    PSendSysMessage("Test %s (%s) summoned, level %u. .ztest off sends test enemies away.", kind->name, rankName, player->GetLevel());
