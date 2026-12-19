@@ -1439,7 +1439,7 @@ installed on the PC with models in `E:\.ollama` (unused).
     da5e620f), patch-Z 46a27cf8 (patch-Z.MPQ.before-key2 57a73cdb), 006 df98dae8 (006_mastery.sql.before-key2
     08e54b4d), ZeldaControls.lua 02fcf50b (ZeldaControls.lua.before-key2 c6212ee5).
 
-## Key-2 v2 + enemy guard: concept renders (sent 2026-12-18 evening, NOT installed, waiting for approval)
+## Key-2 v2 + enemy guard (renders sent 2026-12-18 evening; user's answers below; INSTALLED, see the end)
 - User's test notes on the installed key-2 moves: Guard Crush -> a straight 20 yd Intercept-style charge (Intercept's
   animation and sound, keep the hit effect), no target needed, the body is the hit box, every enemy in the way hit.
   Dash Step -> Intercept animation + sound with a BLUE trail, goes around to the enemy's back and starts the Flurry
@@ -1460,3 +1460,48 @@ installed on the PC with models in `E:\.ollama` (unused).
   confirm the elite counter guard does NOT open it. Normal guard at 30% health, pale bubble. Counter guard triggers
   on any charge bar (Spin, Earthbreaker, Shield Slam, Charged Shot) within 10 yd; counter = 2 s stun + their heavy
   blow's damage (casters: shadow ball); other hits into it just Blocked.
+- User's answers on the sheets: 30% health is fine; the counter stun lasts 2 s; NOTHING breaks the elite/boss
+  counter guard, but a hit from behind gets through as a direct hit (not a break) - so Dash Step (from behind)
+  works on it and its Flurry lands, the guard staying.
+- INSTALLED 2026-12-18 ~18:20 (commit 27431476):
+  - Server: Guard Crush ".zcrush [l]" = MoveCharge 20 yd (GetFirstCollisionPosition; "l" aims at the locked
+    enemy) at BASE_CHARGE_SPEED 27, PlaySpellVisual Intercept 20252 (visual 29: ChargeTrail, dust, red weapon
+    streak, sound 3330); ZeldaGuardCrushUpdate hits every enemy within 1 yd + bounding of the path once
+    (40062, weapon damage), breaking wind-ups and normal guards (2 s stagger), passing through counter guards.
+    15 rage / 6 s. Dash Step ".zdash": only while ZeldaDashCandidate finds an enemy within 10 yd winding up
+    (heavy blow, shadow ball, stomp) or wearing 40066/40067 (locked target first, else nearest); "ZDASH:1/0"
+    tells the addon (scan every 200 ms); MotionMaster::MoveChargePath (new) arcs round the shorter side
+    (2 control points at reach+2.5 yd) to 1.5 yd behind, ~0.4 s, facing its back; PlaySpellVisual 40064
+    (visual 29); on arrival ZeldaFlurryRush. Flurry presses also PlaySpellVisual 40065 (visual 7902 = Sweeping
+    Strikes 211 impact kit 353 only) on the hero. Old perfect-dash/0.4 s window, the lunge and the shove removed.
+  - Enemy guard: ENEMY_GUARD 40066 (stun aura, visual 7903 = PW:Shield state kit 847 bubble), normal enemies
+    (Threat::Normal and not rare) at <= 30% health, once a fight (reset when back above 60%): MovePushedBack 2 yd,
+    then the aura 450 ms later for 4 s. COUNTER_GUARD 40067 (stun aura, visual 7904 = Recklessness state kit 825):
+    ".zcharge" (addon, once per press when a charge bar starts: sword or bow) -> every elite/rare/boss attacker
+    within 10 yd not casting/stunned, 2 s, again 2 s after it ends. Hooks: Unit::CalculateMeleeDamage
+    (ZeldaGuardBlocksMelee -> full MELEE_HIT_BLOCK), Unit::SpellHitResult (ZeldaGuardBlocksSpell ->
+    SPELL_MISS_BLOCK), ZeldaForceAura (ZeldaGuardStopsAura). ZeldaGuardStops: normal guard - behind or a pierce
+    (40062, 40008 Earthbreaker, 40038 plunge, 23922 Shield Slam, t_guardPierce = Flurry presses) gets through and
+    removes the guard; counter guard - behind gets through (guard stays), front blocked, a charged attack (Spin
+    = t_meleeMultiplier > 1, Earthbreaker, Shield Slam, a pending Charged Shot) queues state.counterFrom ->
+    ZeldaCounterattack next update: hero max health * HeavyShare(threat) (shadow ball for casters, FAIR_HEAVY_BLOW
+    log otherwise), the 40062 spark on the hero, HEAVY_STAGGER 2 s, "Countered!". DoTs keep ticking (ticks are
+    not hits).
+  - Spells: 40062 text, 40064 Dash Step (visual 29), 40065 Flurry Rush swirl (7902), 40066 Guard (7903), 40067
+    Counter Guard (7904). patch-Z = installed 46a27cf8 + Spell.dbc + SpellVisual.dbc (7902-7904) + NEW
+    Spells\ZeldaDashTrail.m2 (solo-wow/tools/blue_charge_trail.py on the player's model.MPQ Spells\ChargeTrail.m2:
+    particle colours and ribbon colour -> #3c9cff).
+  - Benilla: creature_anim/zelda_guard.rs (CastHold of the guard pose while 40066/40067 is on the unit:
+    character bodies Parry1H 21 at 0.35, others CombatWound 9 at the brace - bear/wolf .25, raptor .20,
+    giant/golem .30, dragon .30, scorpion/spider .35, else .25 - reached in 0.2 s, then frozen); spell_visual
+    play_kit: spell 40064 -> weapon streak blue (#3c9cff) and Spells\ChargeTrail.mdx swapped for
+    Spells\ZeldaDashTrail.mdx.
+  - Addon: guard key without shield -> two-hander ".zcrush" (" l" when locked on); one-handers ".zdash" only while
+    the DASH STEP [2] prompt (ZDASH:1) shows; ".zcharge" when a charge bar starts. ZeldaSwingAnim 12/13 no longer
+    used (clip 157 stays in the model).
+  - NOTE: before this install the PC's benilla.exe was NOT the one installed at key2 (ce67a5a7) but an unrecorded
+    253 MB build (8f18b753, mtime 2026-12-18 ~02:01, has capture code: a dev/debug build); kept as
+    benilla.before-key2v2.exe.
+  - Installed: mangosd de54515f (mangosd.before-key2v2.exe 574b09da), benilla 39cb8eef (benilla.before-key2v2.exe
+    8f18b753), patch-Z f157e5b5 (patch-Z.MPQ.before-key2v2 46a27cf8), 006 c6431dce (006_mastery.sql.before-key2v2
+    df98dae8), ZeldaControls.lua d3268e64 (ZeldaControls.lua.before-key2v2 02fcf50b).
