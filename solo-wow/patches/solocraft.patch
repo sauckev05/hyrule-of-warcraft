@@ -2202,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..544e8aa41
+index 000000000..112b9dec8
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,8396 @@
+@@ -0,0 +1,8539 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2474,6 +2474,8 @@ index 000000000..544e8aa41
 +    thread_local bool t_noSwingAnim = false;
 +    // Zelda of Warcraft: the Flurry Rush's presses, which get through an enemy's guard (ZeldaGuardStops)
 +    thread_local bool t_guardPierce = false;
++    // Zelda of Warcraft: the stagger a swing adds is scaled by this (the combo's third slash: 1.5)
++    thread_local float t_staggerScale = 1.0f;
 +    thread_local bool t_mountedShot = false;      // the bow fired from the saddle (ZeldaMountedShot)
 +
 +    // The sword combo: right slash, left slash, then a special strike. Each swing locks the sword
@@ -7188,6 +7190,7 @@ index 000000000..544e8aa41
 +
 +static void ZeldaStompLands(Unit* caster);
 +static void ZeldaForceAura(Unit* target, Unit* caster, uint32 spellId, int32 durationMs);
++static void ZeldaStaggerAdd(Unit* hero, Unit* enemy, float points);
 +
 +// ------------------------------------------------------------------ the guard key without a shield
 +// Guard Crush (a two-hander) breaks a heavy blow being wound up, and a normal enemy's guard; Dash Step
@@ -7293,6 +7296,7 @@ index 000000000..544e8aa41
 +        if (melee)
 +        {
 +            Stagger(hero, caster, 2000);
++            ZeldaStaggerAdd(hero, caster, 50.0f);      // a blocked heavy blow fills a big share of the stagger
 +            session->SendAreaTriggerMessage("|cff66ccffBlocked! %s is staggered - strike now!|r", caster->GetName());
 +        }
 +        else
@@ -7524,6 +7528,7 @@ index 000000000..544e8aa41
 +    Unit* selected = ObjectAccessor::GetUnit(*player, player->GetSelectionGuid());
 +    uint32 hit = 0;
 +    t_noSwingAnim = clientAnimates != 0;
++    t_staggerScale = finisher ? 1.5f : 1.0f;
 +    for (Unit* unit : enemies)
 +    {
 +        bool inReach = player->IsWithinDistInMap(unit, stats.slashRange + unit->GetCombatReach());
@@ -7535,6 +7540,7 @@ index 000000000..544e8aa41
 +            player->AttackerStateUpdate(unit, OFF_ATTACK, true);
 +        ++hit;
 +    }
++    t_staggerScale = 1.0f;
 +    t_noSwingAnim = false;
 +
 +    if (hit == 0 && !clientAnimates)
@@ -8554,6 +8560,143 @@ index 000000000..544e8aa41
 +    if (!c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL))
 +        c->GetMotionMaster()->MovePushedBack(*dealer, ENEMY_GUARD_STEP, 7.0f);
 +    return health - floor;
++}
++
++
++// ------------------------------------------------------------------ stagger (step 5)
++// Every hit the hero lands fills a hidden stagger on the enemy (ZeldaStaggerPoints; normal 100, elite or rare
++// 200, boss 400). Past half the enemy wears STAGGER_REELING and the Zelda client makes each hit a big flinch
++// (CombatCritical). Full, it breaks: STAGGER_DOWN for STAGGER_DOWN_MS (bosses STAGGER_DOWN_BOSS_MS) - a stun
++// put on directly, the Charge Stun stars, the Zelda client holding it down on a knee (or its death fall
++// part-way) - its wind-up or cast broken, +50% damage taken; then STAGGER_IMMUNE_MS before it can fill again.
++// STAGGER_HOLD_MS after the last hit it drains away over STAGGER_DRAIN_MS. A counter guard holds it off (the
++// break waits for the guard to end); a guard-blocked hit (no damage) adds nothing.
++static uint32 const STAGGER_DOWN = 40069;                // build_mastery.py STAGGER_DOWN
++static uint32 const STAGGER_REELING = 40070;             // build_mastery.py STAGGER_REELING
++static uint32 const STAGGER_DOWN_MS = 3000;
++static uint32 const STAGGER_DOWN_BOSS_MS = 2000;
++static uint32 const STAGGER_IMMUNE_MS = 5000;
++static uint32 const STAGGER_HOLD_MS = 5000;
++static uint32 const STAGGER_DRAIN_MS = 5000;
++static float const STAGGER_DOWN_DAMAGE = 1.5f;
++
++namespace
++{
++    struct ZeldaStaggerState
++    {
++        float meter = 0.0f;
++        uint32 lastHit = 0;
++        uint32 immuneUntil = 0;
++    };
++    std::mutex s_staggersLock;
++    std::unordered_map<uint64, ZeldaStaggerState> s_staggers;
++}
++
++static float ZeldaStaggerCap(Creature const* c)
++{
++    Threat const threat = ThreatOf(c);
++    if (threat == Threat::Boss)
++        return 400.0f;
++    return threat != Threat::Normal || c->GetCreatureInfo()->Rank == CREATURE_ELITE_RARE ? 200.0f : 100.0f;
++}
++
++// how much a hit of the hero's fills: by the move, else by the sword (one-hander 8, a dual-wield hand 5,
++// two-hander 15), the combo's third slash x1.5
++static float ZeldaStaggerPoints(Player* hero, SpellEntry const* spellInfo, WeaponAttackType attackType)
++{
++    if (spellInfo)
++    {
++        uint32 const id = spellInfo->Id;
++        if (id == EARTHBREAKER_SPELL)
++            return 60.0f;
++        if (id == SHIELD_SLAM_STRIKE)
++            return 50.0f;
++        if (id == GUARD_CRUSH_SPELL || id == PLUNGE_SPELL)
++            return 40.0f;
++        if (id == JUMP_ATTACK_SPELL)
++            return 30.0f;
++        {
++            ZeldaState& state = StateFor(hero);
++            if (state.chargedShotSpell == id && WorldTimer::getMSTime() < state.chargedShotUntil)
++                return 25.0f;                           // a Charged Shot's arrow
++        }
++        if (id == BOOMERANG_SPELL || spellInfo->DmgClass != SPELL_DAMAGE_CLASS_MELEE)
++            return 5.0f;                                // arrows, the boomerang, spells
++    }
++    else if (attackType == RANGED_ATTACK)
++        return 5.0f;
++    if (t_meleeMultiplier > 1.0f)
++        return 20.0f;                                   // a Spin Attack strike
++    if (t_guardPierce)
++        return 6.0f;                                    // a Flurry Rush press
++    Style const style = StyleOf(hero);
++    float const swing = style == Style::TwoHanded ? 15.0f : style == Style::DualWield ? 5.0f : 8.0f;
++    return swing * t_staggerScale;
++}
++
++// fills the enemy's stagger by `points`; `damage` is the hit's (a killing hit does not knock it down)
++static void ZeldaStaggerFill(Player* hero, Creature* c, float points, uint32 damage)
++{
++    uint32 const now = WorldTimer::getMSTime();
++    float const cap = ZeldaStaggerCap(c);
++    bool breaks = false, reel = false;
++    float meter = 0.0f;
++    {
++        std::lock_guard<std::mutex> lock(s_staggersLock);
++        ZeldaStaggerState& st = s_staggers[c->GetObjectGuid().GetRawValue()];
++        if (st.lastHit && now - st.lastHit > STAGGER_HOLD_MS)
++            st.meter = std::max(0.0f, st.meter - float(now - st.lastHit - STAGGER_HOLD_MS) / STAGGER_DRAIN_MS * cap);
++        st.lastHit = now;
++        if (int32(now - st.immuneUntil) < 0)
++            return;                                     // down, or just back up
++        st.meter = std::min(cap, st.meter + points);
++        uint32 const downMs = ThreatOf(c) == Threat::Boss ? STAGGER_DOWN_BOSS_MS : STAGGER_DOWN_MS;
++        if (st.meter >= cap && !c->HasAura(COUNTER_GUARD) && damage < c->GetHealth())
++        {
++            breaks = true;
++            st.meter = 0.0f;
++            st.immuneUntil = now + downMs + STAGGER_IMMUNE_MS;
++        }
++        reel = !breaks && st.meter >= cap / 2.0f;
++        meter = st.meter;
++    }
++    if (breaks)
++    {
++        uint32 const downMs = ThreatOf(c) == Threat::Boss ? STAGGER_DOWN_BOSS_MS : STAGGER_DOWN_MS;
++        c->InterruptNonMeleeSpells(false);
++        c->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
++        c->RemoveAurasDueToSpell(ENEMY_GUARD);
++        c->RemoveAurasDueToSpell(STAGGER_REELING);
++        c->RemoveAurasDueToSpell(HEAVY_STAGGER);
++        ZeldaForceAura(c, hero, STAGGER_DOWN, int32(downMs));
++        hero->GetSession()->SendAreaTriggerMessage("|cffffaa33%s is staggered!|r", c->GetName());
++        sLog.outString("zelda stagger: %s (%u) staggered for %u ms (aura %s)", c->GetName(), c->GetGUIDLow(), downMs,
++                       c->HasAura(STAGGER_DOWN) ? "on" : "MISSING");
++        return;
++    }
++    if (reel)
++        ZeldaForceAura(c, c, STAGGER_REELING, int32(STAGGER_HOLD_MS + STAGGER_DRAIN_MS / 2));
++    sLog.outString("zelda stagger: %s (%u) +%.0f -> %.0f / %.0f%s", c->GetName(), c->GetGUIDLow(), points, meter, cap,
++                   reel ? " reeling" : "");
++}
++
++static void ZeldaStaggerAdd(Unit* hero, Unit* enemy, float points)
++{
++    if (!hero || hero->GetTypeId() != TYPEID_PLAYER || !ZeldaGuardEnemy(enemy))
++        return;
++    ZeldaStaggerFill(static_cast<Player*>(hero), static_cast<Creature*>(enemy), points, 0);
++}
++
++uint32 ZeldaStaggerHit(Unit* dealer, Unit* victim, uint32 damage, SpellEntry const* spellInfo, WeaponAttackType attackType)
++{
++    if (!damage || !dealer || dealer->GetTypeId() != TYPEID_PLAYER || !ZeldaGuardEnemy(victim))
++        return damage;
++    Creature* c = static_cast<Creature*>(victim);
++    if (c->HasAura(STAGGER_DOWN))
++        return uint32(damage * STAGGER_DOWN_DAMAGE);   // down: it takes more, and fills nothing
++    Player* hero = static_cast<Player*>(dealer);
++    ZeldaStaggerFill(hero, c, ZeldaStaggerPoints(hero, spellInfo, attackType), damage);
++    return damage;
 +}
 +
 +// ".zcharge": the hero started charging a charged attack - every elite, rare or boss fighting him within
@@ -10604,10 +10747,10 @@ index 000000000..544e8aa41
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..5ae2f4f08
+index 000000000..631209e9d
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,366 @@
+@@ -0,0 +1,368 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -10651,6 +10794,8 @@ index 000000000..5ae2f4f08
 +// a hit from the hero that would take a normal enemy, its guard unused, below its guard health stops there and
 +// the enemy steps back and guards: the damage to deal
 +uint32 ZeldaEnemyGuardHold(Unit* dealer, Unit* victim, uint32 damage);
++// stagger (step 5): the hero's hit fills the enemy's stagger, or - the enemy down - lands harder: the damage
++uint32 ZeldaStaggerHit(Unit* dealer, Unit* victim, uint32 damage, SpellEntry const* spellInfo, WeaponAttackType attackType);
 +
 +// Zelda of Warcraft: the class whose stat formulas weapons scale with. Every hero fights like a
 +// warrior (Zelda.WarriorScaling = 1, the default), whatever class the character is.
@@ -11985,7 +12130,7 @@ index 70b4e7d00..540b7db72 100644
      crit += GetTotalAuraModifier(SPELL_AURA_MOD_SPELL_CRIT_CHANCE);
      // Increase crit by school from SPELL_AURA_MOD_SPELL_CRIT_CHANCE_SCHOOL
 diff --git a/src/game/Entities/Unit.cpp b/src/game/Entities/Unit.cpp
-index 00986af9e..573167ad9 100644
+index 00986af9e..42ccb9c3d 100644
 --- a/src/game/Entities/Unit.cpp
 +++ b/src/game/Entities/Unit.cpp
 @@ -17,6 +17,7 @@
@@ -11996,7 +12141,7 @@ index 00986af9e..573167ad9 100644
  #include "Log/Log.h"
  #include "Server/Opcodes.h"
  #include "Server/WorldPacket.h"
-@@ -901,6 +902,19 @@ void Unit::FallSuicide()
+@@ -901,6 +902,23 @@ void Unit::FallSuicide()
  
  uint32 Unit::DealDamage(Unit* dealer, Unit* victim, uint32 damage, CleanDamage const* cleanDamage, DamageEffectType damagetype, SpellSchoolMask damageSchoolMask, SpellEntry const* spellInfo, bool durabilityLoss, Spell* spell)
  {
@@ -12011,12 +12156,16 @@ index 00986af9e..573167ad9 100644
 +
 +    // Zelda of Warcraft: a normal enemy that has not guarded yet holds on at its guard health, and guards
 +    if (victim && dealer && victim->GetTypeId() == TYPEID_UNIT && damagetype != INSTAKILL && damagetype != DOT)
++    {
++        // stagger: the hit fills it, or lands harder on an enemy already down
++        damage = ZeldaStaggerHit(dealer, victim, damage, spellInfo, cleanDamage ? cleanDamage->attackType : BASE_ATTACK);
 +        damage = ZeldaEnemyGuardHold(dealer, victim, damage);
++    }
 +
      // remove affects from attacker at any non-DoT damage (including 0 damage)
      if (damagetype != DOT && damagetype != INSTAKILL)
      {
-@@ -1376,6 +1390,10 @@ void Unit::JustKilledCreature(Unit* killer, Creature* victim, Player* responsibl
+@@ -1376,6 +1394,10 @@ void Unit::JustKilledCreature(Unit* killer, Creature* victim, Player* responsibl
      if (InstanceData* mapInstance = victim->GetInstanceData())
          mapInstance->OnCreatureDeath(victim);
  
@@ -12027,7 +12176,7 @@ index 00986af9e..573167ad9 100644
      if (responsiblePlayer)                                  // killedby Player, inform BG
          if (BattleGround* bg = responsiblePlayer->GetBattleGround())
              bg->HandleKillUnit(victim, responsiblePlayer);
-@@ -1833,8 +1851,9 @@ void Unit::CalculateSpellDamage(SpellNonMeleeDamage* spellDamageInfo, int32 dama
+@@ -1833,8 +1855,9 @@ void Unit::CalculateSpellDamage(SpellNonMeleeDamage* spellDamageInfo, int32 dama
      // damage mitigation
      if (damage > 0)
      {
@@ -12039,7 +12188,7 @@ index 00986af9e..573167ad9 100644
              damage = CalcArmorReducedDamage(this, pVictim, damage);
      }
      else
-@@ -1863,7 +1882,15 @@ void Unit::DealSpellDamage(Unit* affectiveCaster, SpellNonMeleeDamage* spellDama
+@@ -1863,7 +1886,15 @@ void Unit::DealSpellDamage(Unit* affectiveCaster, SpellNonMeleeDamage* spellDama
  
      // Call default DealDamage (send critical in hit info for threat calculation)
      CleanDamage cleanDamage(spellDamageInfo->damage, BASE_ATTACK, spellDamageInfo->HitInfo & SPELL_HIT_TYPE_CRIT ? MELEE_HIT_CRIT : MELEE_HIT_NORMAL, (spellDamageInfo->damage > 0 || spellDamageInfo->absorb > 0));
@@ -12055,7 +12204,7 @@ index 00986af9e..573167ad9 100644
  }
  
  // TODO for melee need create structure as in
-@@ -1933,6 +1960,12 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, CalcDamageInfo* calcDamageInfo, W
+@@ -1933,6 +1964,12 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, CalcDamageInfo* calcDamageInfo, W
          // Add melee damage bonus
          subDamage->damage = MeleeDamageBonusDone(calcDamageInfo->target, subDamage->damage, calcDamageInfo->attackType, subDamage->damageSchoolMask, nullptr, EFFECT_INDEX_0, DIRECT_DAMAGE, 1, i == 0);
          subDamage->damage = calcDamageInfo->target->MeleeDamageBonusTaken(this, subDamage->damage, calcDamageInfo->attackType, subDamage->damageSchoolMask, nullptr, EFFECT_INDEX_0, DIRECT_DAMAGE, 1, i == 0);
@@ -12068,7 +12217,7 @@ index 00986af9e..573167ad9 100644
  
          // Calculate armor reduction
          if (subDamage->damageSchoolMask == SPELL_SCHOOL_MASK_NORMAL)
-@@ -1971,6 +2004,11 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, CalcDamageInfo* calcDamageInfo, W
+@@ -1971,6 +2008,11 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, CalcDamageInfo* calcDamageInfo, W
          if (calcDamageInfo->hitOutCome == MELEE_HIT_DODGE) calcDamageInfo->hitOutCome = MELEE_HIT_MISS;
      }
  
@@ -12080,7 +12229,7 @@ index 00986af9e..573167ad9 100644
      switch (calcDamageInfo->hitOutCome)
      {
          case MELEE_HIT_EVADE:
-@@ -2045,6 +2083,9 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, CalcDamageInfo* calcDamageInfo, W
+@@ -2045,6 +2087,9 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, CalcDamageInfo* calcDamageInfo, W
              calcDamageInfo->TargetState = VICTIMSTATE_NORMAL;
              calcDamageInfo->procEx |= PROC_EX_BLOCK;
              calcDamageInfo->blocked_amount = calcDamageInfo->target->GetShieldBlockValue();
@@ -12090,7 +12239,7 @@ index 00986af9e..573167ad9 100644
  
              if (calcDamageInfo->blocked_amount >= calcDamageInfo->totalDamage)
              {
-@@ -2096,7 +2137,25 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, CalcDamageInfo* calcDamageInfo, W
+@@ -2096,7 +2141,25 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, CalcDamageInfo* calcDamageInfo, W
              calcDamageInfo->TargetState = VICTIMSTATE_NORMAL;
              calcDamageInfo->procEx |= PROC_EX_NORMAL_HIT;
  
@@ -12117,7 +12266,7 @@ index 00986af9e..573167ad9 100644
              calcDamageInfo->totalDamage += calcDamageInfo->totalDamage / 2;
  
              for (uint8 i = 0; i < m_weaponDamageInfo.weapon[calcDamageInfo->attackType].lines; i++)
-@@ -2656,10 +2715,35 @@ void Unit::AttackerStateUpdate(Unit* pVictim, WeaponAttackType attType, bool ext
+@@ -2656,10 +2719,35 @@ void Unit::AttackerStateUpdate(Unit* pVictim, WeaponAttackType attType, bool ext
          meleeDamageInfo.absorb += meleeDamageInfo.subDamage[i].absorb;
      }
  
@@ -12153,7 +12302,7 @@ index 00986af9e..573167ad9 100644
      uint32 totalAbsorb = 0;
      uint32 totalResist = 0;
  
-@@ -2711,6 +2795,19 @@ MeleeHitOutcome Unit::RollMeleeOutcomeAgainst(const Unit* pVictim, WeaponAttackT
+@@ -2711,6 +2799,19 @@ MeleeHitOutcome Unit::RollMeleeOutcomeAgainst(const Unit* pVictim, WeaponAttackT
      if (pVictim->GetCombatManager().IsInEvadeMode())
          return MELEE_HIT_EVADE;
  
@@ -12173,7 +12322,7 @@ index 00986af9e..573167ad9 100644
      Die<UnitCombatDieSide, UNIT_COMBAT_DIE_HIT, NUM_UNIT_COMBAT_DIE_SIDES> die;
      die.set(UNIT_COMBAT_DIE_MISS, CalculateEffectiveMissChance(pVictim, attType));
      if (pVictim->GetTypeId() == TYPEID_PLAYER && !pVictim->IsStandState() && CanCrit(attType))
-@@ -2829,6 +2926,13 @@ void Unit::SendMeleeAttackStop(const Unit& victim) const
+@@ -2829,6 +2930,13 @@ void Unit::SendMeleeAttackStop(const Unit& victim) const
  
  SpellMissInfo Unit::MeleeSpellHitResult(Unit* pVictim, SpellEntry const* spellInfo, uint32* heartbeatResistChance/* = nullptr*/)
  {
@@ -12187,7 +12336,7 @@ index 00986af9e..573167ad9 100644
      Die<UnitCombatDieSide, UNIT_COMBAT_DIE_HIT, NUM_UNIT_COMBAT_DIE_SIDES> die;
      die.set(UNIT_COMBAT_DIE_MISS, CalculateSpellMissChance(pVictim, SPELL_SCHOOL_MASK_NORMAL, spellInfo));
      die.set(UNIT_COMBAT_DIE_RESIST, CalculateSpellResistChance(pVictim, SPELL_SCHOOL_MASK_NORMAL, spellInfo));
-@@ -2924,6 +3028,25 @@ SpellMissInfo Unit::SpellHitResult(WorldObject* caster, Unit* pVictim, SpellEntr
+@@ -2924,6 +3032,25 @@ SpellMissInfo Unit::SpellHitResult(WorldObject* caster, Unit* pVictim, SpellEntr
  
          return SPELL_MISS_NONE;
      }
@@ -12213,7 +12362,7 @@ index 00986af9e..573167ad9 100644
      // !!!UNHACKME: Self-resists suppression hack for channeled spells until spellInfo execution is modernized with effectmasks: Drain Soul, Blizzard, RoF
      if (pVictim == caster && IsChanneledSpell(spellInfo))
      {
-@@ -2942,7 +3065,8 @@ SpellMissInfo Unit::SpellHitResult(WorldObject* caster, Unit* pVictim, SpellEntr
+@@ -2942,7 +3069,8 @@ SpellMissInfo Unit::SpellHitResult(WorldObject* caster, Unit* pVictim, SpellEntr
      // Reflect (when available)
      if (reflectable)
      {
@@ -12223,7 +12372,7 @@ index 00986af9e..573167ad9 100644
          if (roll_chance_combat(chance))
              return SPELL_MISS_REFLECT;
      }
-@@ -3574,6 +3698,8 @@ float Unit::GetCritMultiplier(SpellSchoolMask dmgSchoolMask, uint32 creatureType
+@@ -3574,6 +3702,8 @@ float Unit::GetCritMultiplier(SpellSchoolMask dmgSchoolMask, uint32 creatureType
          if (creatureTypeMask)
              bonus += GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_CRIT_PERCENT_VERSUS, creatureTypeMask); // Creature slaying
          multiplier *= (1.0f + (bonus * pct));
@@ -12232,7 +12381,7 @@ index 00986af9e..573167ad9 100644
      }
      // Apply spellInfo mods
      if (spell)
-@@ -3603,7 +3729,16 @@ uint32 Unit::CalculateCritAmount(const Unit *victim, uint32 amount, const SpellE
+@@ -3603,7 +3733,16 @@ uint32 Unit::CalculateCritAmount(const Unit *victim, uint32 amount, const SpellE
          return 0;
      const SpellSchoolMask schoolMask = GetSpellSchoolMask(entry);
      const uint32 creatureTypeMask = (victim ? victim->GetCreatureTypeMask() : 0);
@@ -12250,7 +12399,7 @@ index 00986af9e..573167ad9 100644
      const SpellDmgClass dmgClass = SpellDmgClass(entry->DmgClass);
      const float ignoreReduction = 0.0f;
      const float taken = (victim ? victim->GetCritTakenMultiplier(schoolMask, dmgClass, ignoreReduction, heal) : 1.0f);
-@@ -3628,7 +3763,12 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
+@@ -3628,7 +3767,12 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
          SubDamageInfo& subDamage = meleeInfo->subDamage[i];
          const uint32 amount = subDamage.damage;
          const SpellSchoolMask schoolMask = subDamage.damageSchoolMask;
@@ -12264,7 +12413,7 @@ index 00986af9e..573167ad9 100644
          const float taken = (victim ? victim->GetCritTakenMultiplier(schoolMask, dmgClass, ignoreReduction) : 1.0f);
          const uint32 outgoing = uint32(amount * multiplier);
          // Crit amount can't be less than normal hit
-@@ -3643,7 +3783,7 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
+@@ -3643,7 +3787,7 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
  
  float Unit::GetHitChance(WeaponAttackType attackType) const
  {
@@ -12273,7 +12422,7 @@ index 00986af9e..573167ad9 100644
  }
  
  float Unit::GetHitChance(SpellSchoolMask schoolMask) const
-@@ -3923,6 +4063,9 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
+@@ -3923,6 +4067,9 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
          {
              int32 amount = GetResistance(SpellSchools(school));
              int32 penetration = attacker ? attacker->GetResistancePenetration(SpellSchools(school)) : 0;
@@ -12283,7 +12432,7 @@ index 00986af9e..573167ad9 100644
  
              // Modify by penetration, but can't go negative with it
              int32 result = (amount - penetration);
-@@ -3945,6 +4088,21 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
+@@ -3945,6 +4092,21 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
          percent += (float(resistance) / skill) * 100;
          // Pre-3.0: multiplied by 0.75
          percent *= 0.75f;
@@ -12305,7 +12454,7 @@ index 00986af9e..573167ad9 100644
          // Bonus resistance percent by positive level difference when calculating damage hit for NPCs only
          if (!binary && GetTypeId() == TYPEID_UNIT && !HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_PLAYER_CONTROLLED))
              percent += (0.4f * std::max(int32(GetSkillMaxForLevel(attacker) - skill), 0));
-@@ -4976,6 +5134,11 @@ bool Unit::RemoveNoStackAurasDueToAuraHolder(SpellAuraHolder* holder)
+@@ -4976,6 +5138,11 @@ bool Unit::RemoveNoStackAurasDueToAuraHolder(SpellAuraHolder* holder)
                  || (holder->GetTriggeredBy() && holder->GetTriggeredBy()->Id == existingSpellId))
              continue;
  
@@ -12317,7 +12466,7 @@ index 00986af9e..573167ad9 100644
          bool unique = false;
          bool personal = false;
          if (spellId == existingSpellId)
-@@ -6097,7 +6260,7 @@ void Unit::SendAttackStateUpdate(CalcDamageInfo* calcDamageInfo) const
+@@ -6097,7 +6264,7 @@ void Unit::SendAttackStateUpdate(CalcDamageInfo* calcDamageInfo) const
  
      WorldPacket data(SMSG_ATTACKERSTATEUPDATE, (4 + 8 + 8 + 4) + 1 + (lines * (4 + 4 + 4 + 4 + 4)) + (4 + 4 + 4 + 4));
  
@@ -12326,7 +12475,7 @@ index 00986af9e..573167ad9 100644
      data << calcDamageInfo->attacker->GetPackGUID();
      data << calcDamageInfo->target->GetPackGUID();
      data << uint32(calcDamageInfo->totalDamage);                // Total damage
-@@ -7002,6 +7165,15 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, SpellEffectIndex
+@@ -7002,6 +7169,15 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, SpellEffectIndex
              total += int32(ap_bonus * (GetTotalAttackPowerValue(IsSpellRequiresRangedAP(spellProto) ? RANGED_ATTACK : BASE_ATTACK) + ap_benefit));
          }
      }
@@ -12342,7 +12491,7 @@ index 00986af9e..573167ad9 100644
  
      if (benefit)
      {
-@@ -7050,7 +7222,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
+@@ -7050,7 +7226,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
  
      // Creature damage
      if (GetTypeId() == TYPEID_UNIT && !((Creature*)this)->IsPet())
@@ -12353,7 +12502,7 @@ index 00986af9e..573167ad9 100644
  
      AuraList const& mModDamagePercentDone = GetAurasByType(SPELL_AURA_MOD_DAMAGE_PERCENT_DONE);
      for (auto i : mModDamagePercentDone)
-@@ -7167,6 +7341,13 @@ int32 Unit::SpellBaseDamageBonusDone(SpellSchoolMask schoolMask)
+@@ -7167,6 +7345,13 @@ int32 Unit::SpellBaseDamageBonusDone(SpellSchoolMask schoolMask)
                  DoneAdvertisedBenefit += int32(GetStat(usedStat) * i->GetModifier()->m_amount / 100.0f);
              }
          }
@@ -12367,7 +12516,7 @@ index 00986af9e..573167ad9 100644
      }
      return DoneAdvertisedBenefit;
  }
-@@ -7309,6 +7490,13 @@ int32 Unit::SpellBaseHealingBonusDone(SpellSchoolMask schoolMask)
+@@ -7309,6 +7494,13 @@ int32 Unit::SpellBaseHealingBonusDone(SpellSchoolMask schoolMask)
              AdvertisedBenefit += int32(GetStat(usedStat) * i->GetModifier()->m_amount / 100.0f);
          }
      }
@@ -12381,7 +12530,7 @@ index 00986af9e..573167ad9 100644
      return AdvertisedBenefit;
  }
  
-@@ -7598,6 +7786,9 @@ uint32 Unit::MeleeDamageBonusDone(Unit* victim, uint32 pdamage, WeaponAttackType
+@@ -7598,6 +7790,9 @@ uint32 Unit::MeleeDamageBonusDone(Unit* victim, uint32 pdamage, WeaponAttackType
      {
          if (Player* modOwner = GetSpellModOwner())
              modOwner->ApplySpellMod(spellInfo->Id, damagetype == DOT ? SPELLMOD_DOT : SPELLMOD_DAMAGE, tmpDamage);
@@ -12391,7 +12540,7 @@ index 00986af9e..573167ad9 100644
      }
  
      // bonus result can be negative
-@@ -8095,6 +8286,13 @@ int32 Unit::ModifyPower(Powers power, int32 dVal)
+@@ -8095,6 +8290,13 @@ int32 Unit::ModifyPower(Powers power, int32 dVal)
      if (dVal == 0)
          return 0;
  
@@ -12405,7 +12554,7 @@ index 00986af9e..573167ad9 100644
      int32 curPower = (int32)GetPower(power);
  
      int32 val = dVal + curPower;
-@@ -8404,6 +8602,9 @@ void Unit::UpdateSpeed(UnitMoveType mtype, bool forced, float ratio)
+@@ -8404,6 +8606,9 @@ void Unit::UpdateSpeed(UnitMoveType mtype, bool forced, float ratio)
      // for player case, we look for some custom rates
      if (GetTypeId() == TYPEID_PLAYER)
      {

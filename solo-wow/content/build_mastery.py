@@ -428,6 +428,11 @@ SPELLS += [
 # faced), in the Zelda client a guard pose; their looks are GUARD_VISUAL and COUNTER_GUARD_VISUAL
 GUARD_CRUSH, FLURRY_RUSH_HOLD, DASH_STEP, FLURRY_SWEEP, ENEMY_GUARD, COUNTER_GUARD = 40062, 40063, 40064, 40065, 40066, 40067
 FLURRY_SWIRL = 40068
+# Stagger (step 5, ZeldaCommands.cpp ZeldaStaggerFill): STAGGER_DOWN, the stagger broken - a stun the server
+# puts on directly for 2-3 sec, with Charge Stun's stars (visual 2816); the Zelda client holds the enemy down on
+# a knee or part-way through its death fall. STAGGER_REELING, past half: a dummy aura the Zelda client reads to
+# make every hit a big flinch
+STAGGER_DOWN, STAGGER_REELING, CHARGE_STUN_VISUAL = 40069, 40070, 2816
 INTERCEPT_VISUAL = 29
 # visual-only spells (an SMSG_SPELL_GO from the server shows them; no effects), set up as the plunge's are
 _VISUAL_ONLY = dict(Stances=0, PowerType=1, ManaCost=0, RangeIndex=3, SpellFamilyName=0, SpellFamilyFlags=0,
@@ -464,6 +469,10 @@ SPELLS += [
           EffectBasePoints3=0, Attributes=CANT_CANCEL, AttributesEx=0, AuraInterruptFlags=0, Stances=0,
           SpellFamilyName=0, SpellFamilyFlags=0, DurationIndex=27, SpellVisual=FLURRY_SWIRL_VISUAL,
           ManaCost=0, PowerType=0, RangeIndex=1, tooltip='In a Flurry Rush: every sword press strikes at once.')),
+    (STAGGER_DOWN, STEALTH, 'Staggered', 'Staggered: down, and taking 50% more damage.',
+     dict(_GUARD_AURA, SpellVisual=CHARGE_STUN_VISUAL, tooltip='Staggered: down, and taking 50% more damage.')),
+    (STAGGER_REELING, STEALTH, 'Reeling', 'Reeling: close to being staggered.',
+     dict(_GUARD_AURA, EffectApplyAuraName1=4, SpellVisual=0, tooltip='Reeling: close to being staggered.')),
     (COUNTER_GUARD, STEALTH, 'Counter Guard', 'On guard: a charged attack from the front is countered.',
      dict(_GUARD_AURA, SpellVisual=COUNTER_GUARD_VISUAL,
           tooltip='On guard: a charged attack from the front is countered.')),
