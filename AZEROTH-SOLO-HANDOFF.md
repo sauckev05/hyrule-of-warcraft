@@ -1505,3 +1505,15 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Installed: mangosd de54515f (mangosd.before-key2v2.exe 574b09da), benilla 39cb8eef (benilla.before-key2v2.exe
     8f18b753), patch-Z f157e5b5 (patch-Z.MPQ.before-key2v2 46a27cf8), 006 c6431dce (006_mastery.sql.before-key2v2
     df98dae8), ZeldaControls.lua d3268e64 (ZeldaControls.lua.before-key2v2 02fcf50b).
+- 2026-12-18 ~19:00 TEST build for the guard test (commit 73e43a25; user: "can we tested in debug also add the
+  command to spawn each enemy type"): ".ztest <human|bear|wolf|raptor|giant|golem|dragon|scorpion|spider|basic>
+  [normal|elite|boss]" summons a test enemy (Kobold Vermin underneath, the body's display; human = display 1276
+  with a Worn Shortsword) 8 yd ahead (14 for dragon/giant), at the hero's level, x3 health (boss x8); "normal" =
+  Threat::Normal (guards once at 30%), "elite" (default) = counter guard + heavy blows, "boss" = heavy blows often,
+  dragon/giant boss stomps; ".ztest off" despawns them. Hooks: ZeldaTestBody in ZeldaFairFight, ThreatOf and the
+  stomp's ZeldaTypeOf. Server.log lines: "zelda test:", "zelda guard:" (step back, guards, counter guard, every hit
+  on a guard: front/behind, pierce, charged; counters), "zelda crush:" (charge length, hits), "zelda dash:" (round
+  whom, length/speed, landed). Benilla logs "zelda guard: display ... -> (clip, pose)" once per body.
+  REMOVE .ztest (and the log lines if noisy) after the test.
+  Installed: mangosd 5507ab20 (mangosd.before-ztest2.exe de54515f; mangosd.before-ztest.exe is the OLD one from
+  the heavy-blow test), benilla a66002c9 (benilla.before-ztest.exe 39cb8eef). Patch-Z, 006, addon unchanged.
