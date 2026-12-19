@@ -214,10 +214,16 @@ end)
 -- shows the bar once the key has been held a moment; a bow held past BOW_DRAW_DELAY starts the draw
 -- (the hero stops and the bow comes up in slow motion, full draw as the bar fills)
 local spinWatch = CreateFrame("Frame", "ZeldaSpinWatch", UIParent)
+-- the press whose charge the server was told of (".zcharge": elites and bosses raise their counter guard)
+local chargeTold = nil
 spinWatch:SetScript("OnUpdate", function()
 	local downAt = attackDownAt or bowDownAt
 	if downAt and not spinBar:IsVisible() and GetTime() - downAt >= SPIN_BAR_DELAY then
 		spinBar:Show()
+	end
+	if downAt and chargeTold ~= downAt and GetTime() - downAt >= SPIN_BAR_DELAY then
+		chargeTold = downAt
+		SendChatMessage(".zcharge", "SAY")
 	end
 	-- Earthbreaker's charge: the two-hander comes up before the hero and stays there until the key is let go
 	if attackDownAt and not ebCharging and ZeldaGuardAnim and GetTime() - attackDownAt >= SPIN_BAR_DELAY
@@ -420,53 +426,46 @@ local shieldUp = false
 local guardKind = 1
 
 -- The guard key without a shield (the weapon parry is gone):
--- - a two-hander: Guard Crush (".zcrush"), a 3-yard lunge ramming the two-hander, braced crosswise, into
---   the enemy - into a heavy blow being wound up (the red glow) it breaks the blow and staggers the enemy
---   2 s, otherwise it shoves; 15 rage, every 6 s (the server's GUARD_CRUSH_RAGE / _COOLDOWN_MS);
--- - one-handers: Dash Step (".zdash f|l|r|b"), a quick 4-yard hop the way the hero moves (back with no
---   movement key; left/right with A/D or Q/E), every 1.2 s; just before a heavy blow or a stomp lands it
---   makes it miss and gives a Flurry Rush.
--- The Zelda client plays them: ZeldaSwingAnim 12 (the braced lunge) and 13 (the dodge).
-local CRUSH_SECONDS, CRUSH_COOLDOWN, CRUSH_RAGE = 0.65, 6.0, 15
-local DASH_SECONDS, DASH_COOLDOWN = 0.3, 1.2
-local crushReadyAt, dashReadyAt = 0, 0
+-- - a two-hander: Guard Crush (".zcrush", locked on ".zcrush l"), a 20-yard charge straight ahead with
+--   Intercept's look, striking every enemy in the way - a heavy blow being wound up (the red glow) or an
+--   enemy's guard is broken, the enemy staggered 2 s; 15 rage, every 6 s (the server says when not);
+-- - one-handers: Dash Step (".zdash"), only while an enemy near is winding up or on guard - the server says
+--   so ("ZDASH:1" / "ZDASH:0") and the DASH STEP prompt shows - a dash round to its back into a Flurry Rush.
+local dashOpen = false
+local dashPrompt = CreateFrame("Frame", "ZeldaDashPrompt", UIParent)
+dashPrompt:SetWidth(170)
+dashPrompt:SetHeight(30)
+dashPrompt:SetPoint("CENTER", UIParent, "CENTER", 0, -120)
+dashPrompt:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 12,
+	insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+dashPrompt:SetBackdropColor(0.1, 0.35, 0.75, 0.85)
+local dashPromptText = dashPrompt:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+dashPromptText:SetPoint("CENTER", dashPrompt, "CENTER", 0, 0)
+dashPromptText:SetText("|cffffffffDASH STEP  [2]|r")
+dashPrompt:Hide()
+local dashEvents = CreateFrame("Frame")
+dashEvents:RegisterEvent("CHAT_MSG_SYSTEM")
+dashEvents:SetScript("OnEvent", function()
+	if arg1 and string.sub(arg1, 1, 6) == "ZDASH:" then
+		dashOpen = string.sub(arg1, 7, 7) == "1"
+		if dashOpen then dashPrompt:Show() else dashPrompt:Hide() end
+	end
+end)
 
 function ZeldaControls_GuardMove()
 	if IsFalling and IsFalling() then
 		return
 	end
-	local now = GetTime()
 	if MainHandTwoHanded() then
-		-- not ready or short of rage: the server says so; only a real one animates
-		if now >= crushReadyAt and UnitMana("player") >= CRUSH_RAGE then
-			crushReadyAt = now + CRUSH_COOLDOWN
-			if ZeldaSwingAnim then
-				ZeldaSwingAnim(12, CRUSH_SECONDS)
-			end
-		end
-		ZeldaControls_Command(".zcrush")
+		ZeldaControls_Command(ZeldaLockOn and ".zcrush l" or ".zcrush")
 		return
 	end
-	if now < dashReadyAt then
-		return
+	if dashOpen then
+		dashOpen = false
+		dashPrompt:Hide()
+		ZeldaControls_Command(".zdash")
 	end
-	dashReadyAt = now + DASH_COOLDOWN
-	local left = held.turnLeft or held.strafeLeft
-	local right = held.turnRight or held.strafeRight
-	local way = "b"
-	if held.back then
-		way = "b"
-	elseif left and not right then
-		way = "l"
-	elseif right and not left then
-		way = "r"
-	elseif held.forward then
-		way = "f"
-	end
-	if ZeldaSwingAnim then
-		ZeldaSwingAnim(13, DASH_SECONDS)
-	end
-	ZeldaControls_Command(".zdash " .. way)
 end
 
 local function HasShield()
@@ -568,7 +567,7 @@ local DEFAULT_KEYS = {
 -- keys older versions used; freed if they still hold a Zelda move
 local OLD_KEYS = { "F", "G", "R", "V", "H", "Z", "SHIFT-W", "SHIFT-A", "SHIFT-D" }
 local KEYS_VERSION = 9
-local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; Earthbreaker in Berserker Stance: 3 s charge, only with full rage; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold; without a shield: Guard Crush with a two-hander, Dash Step with one-handers - just before a heavy blow lands for a Flurry Rush), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
+local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; Earthbreaker in Berserker Stance: 3 s charge, only with full rage; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold; without a shield: Guard Crush with a two-hander, a 20-yard charge; Dash Step with one-handers when DASH STEP shows - round the enemy's back into a Flurry Rush), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
 
 local frame = CreateFrame("Frame", "ZeldaControlsFrame", UIParent)
 frame:RegisterEvent("VARIABLES_LOADED")

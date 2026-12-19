@@ -2093,10 +2093,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..ebf0a68b8 100644
+index ffa25ba3d..e53e6cd6e 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,26 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,27 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2110,6 +2110,7 @@ index ffa25ba3d..ebf0a68b8 100644
 +        { "zflip",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaFlipCommand,           "", nullptr },
 +        { "zcrush",         SEC_PLAYER,         false, &ChatHandler::HandleZeldaGuardCrushCommand,     "", nullptr },
 +        { "zdash",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaDashCommand,           "", nullptr },
++        { "zcharge",        SEC_PLAYER,         false, &ChatHandler::HandleZeldaChargeStartCommand,    "", nullptr },
 +        { "znavisock",      SEC_PLAYER,         false, &ChatHandler::HandleZeldaNaviSocketCommand,     "", nullptr },
 +        { "znaviuse",       SEC_PLAYER,         false, &ChatHandler::HandleZeldaNaviUseCommand,        "", nullptr },
 +        { "zshield",        SEC_PLAYER,         false, &ChatHandler::HandleZeldaShieldCommand,         "", nullptr },
@@ -2124,10 +2125,10 @@ index ffa25ba3d..ebf0a68b8 100644
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..2fe4be4aa 100644
+index 00fde0a85..282090910 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,27 @@ class ChatHandler
+@@ -679,6 +679,28 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2142,6 +2143,7 @@ index 00fde0a85..2fe4be4aa 100644
 +        bool HandleZeldaFlipCommand(char* args);
 +        bool HandleZeldaGuardCrushCommand(char* args);
 +        bool HandleZeldaDashCommand(char* args);
++        bool HandleZeldaChargeStartCommand(char* args);
 +        bool HandleZeldaNaviSocketCommand(char* args);
 +        bool HandleZeldaNaviUseCommand(char* args);
 +        bool HandleZeldaShieldCommand(char* args);
@@ -2198,10 +2200,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..aacbfa9ab
+index 000000000..a99dc93e2
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,7902 @@
+@@ -0,0 +1,8217 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2272,6 +2274,7 @@ index 000000000..aacbfa9ab
 +#include <vector>
 +#include <mutex>
 +#include <unordered_map>
++#include <G3D/Vector3.h>
 +#include <cstring>
 +#include <unordered_set>
 +
@@ -2396,12 +2399,17 @@ index 000000000..aacbfa9ab
 +        bool jumpAttackAirUsed = false;                 // used in the air: once until the hero touches ground
 +        // the guard key without a shield: Guard Crush (two-hander), Dash Step and Flurry Rush (one-handers)
 +        uint32 crushReadyAt = 0;                        // Guard Crush's cooldown ends
-+        uint32 crushAt = 0;                             // the lunge's ram lands (|1, 0 = none)
-+        ObjectGuid crushTarget;                         // aimed at this enemy (empty: whoever is in front)
-+        uint32 dashReadyAt = 0;                         // Dash Step's cooldown ends
-+        uint32 dashAt = 0;                              // the last Dash Step started (|1, 0 = none)
++        uint32 crushStart = 0;                          // Guard Crush's charge started (|1, 0 = none)
++        float crushX = 0.0f, crushY = 0.0f, crushZ = 0.0f, crushO = 0.0f, crushLength = 0.0f;
++        std::vector<ObjectGuid> crushHit;               // struck by this charge already
++        ObjectGuid dashTarget;                          // Dash Step's enemy, while the dash runs
++        uint32 dashArriveAt = 0;                        // the dash lands behind it (|1, 0 = none)
++        uint32 dashScanAt = 0;                          // the next look for a Dash Step opening
++        bool dashOpen = false;                          // the last "ZDASH:" told the addon an opening
 +        uint32 flurryUntil = 0;                         // a Flurry Rush runs until
 +        uint32 flurryStep = 0;                          // its presses so far: odd main hand, even off hand
++        uint32 guardScanAt = 0;                         // the next look for an enemy at low health to guard
++        ObjectGuid counterFrom;                         // an enemy's counter guard caught a charged attack
 +        ObjectGuid jumpAttackTarget;                    // and strikes this enemy
 +        int8 dualWielding = -1;                         // the main hand's damage was last set for this
 +        // the dungeon clear progress last sent to the client ("killed;total;section")
@@ -2463,6 +2471,8 @@ index 000000000..aacbfa9ab
 +    // Zelda of Warcraft client): the hits go out with HITINFO_NOACTION, so the server's own swing
 +    // animation does not cut the combo's.
 +    thread_local bool t_noSwingAnim = false;
++    // Zelda of Warcraft: the Flurry Rush's presses, which get through an enemy's guard (ZeldaGuardStops)
++    thread_local bool t_guardPierce = false;
 +    thread_local bool t_mountedShot = false;      // the bow fired from the saddle (ZeldaMountedShot)
 +
 +    // The sword combo: right slash, left slash, then a special strike. Each swing locks the sword
@@ -3814,7 +3824,9 @@ index 000000000..aacbfa9ab
 +
 +static void ZeldaEnemyMechanics(Player* player, ZeldaState& state);
 +static void ZeldaJumpAttackLand(Player* player, ZeldaState& state);
-+static void ZeldaGuardCrushLand(Player* player, ZeldaState& state);
++static void ZeldaGuardCrushUpdate(Player* player, ZeldaState& state);
++static void ZeldaDashUpdate(Player* player, ZeldaState& state);
++static void ZeldaEnemyGuardUpdate(Player* player, ZeldaState& state);
 +static void ZeldaEarthbreakerUpdate(Player* player, ZeldaState& state);
 +static void ZeldaEarthbreakerQuakes(Player* player, ZeldaState& state);
 +static void ZeldaGifts(Player* player);
@@ -3999,9 +4011,12 @@ index 000000000..aacbfa9ab
 +    if (!state.ebQuakes.empty())
 +        ZeldaEarthbreakerQuakes(player, state);
 +
-+    // Guard Crush's ram, as the lunge ends
-+    if (state.crushAt)
-+        ZeldaGuardCrushLand(player, state);
++    // Guard Crush's charge striking what it runs through; Dash Step's opening, and its landing; the
++    // enemies' guards
++    if (state.crushStart)
++        ZeldaGuardCrushUpdate(player, state);
++    ZeldaDashUpdate(player, state);
++    ZeldaEnemyGuardUpdate(player, state);
 +
 +    // the jump attack's landing strike
 +    if (state.jumpAttackAt)
@@ -7137,25 +7152,30 @@ index 000000000..aacbfa9ab
 +static void ZeldaForceAura(Unit* target, Unit* caster, uint32 spellId, int32 durationMs);
 +
 +// ------------------------------------------------------------------ the guard key without a shield
-+// Guard Crush (a two-hander) breaks a heavy blow being wound up; Dash Step (one-handers) started in the last
-+// DASH_PERFECT_MS before a heavy blow or a stomp lands makes it miss and gives a Flurry Rush: the enemy held for
-+// FLURRY_RUSH_MS - stunned, and shown in slow motion and blue by the Zelda client (FLURRY_RUSH_HOLD) - while
-+// every sword press is an instant hit (HandleZeldaSlashCommand). Both stagger past any immunity (bosses too):
-+// the stun is put on directly, as Shield Slam's silence is.
++// Guard Crush (a two-hander) breaks a heavy blow being wound up, and a normal enemy's guard; Dash Step
++// (one-handers), only while an enemy near is winding up or on guard, takes the hero round to its back for a
++// Flurry Rush: the enemy held for FLURRY_RUSH_MS - stunned, and shown in slow motion and blue by the Zelda client
++// (FLURRY_RUSH_HOLD) - while every sword press is an instant hit (HandleZeldaSlashCommand). Both stagger past any
++// immunity (bosses too): the stun is put on directly, as Shield Slam's silence is.
 +static uint32 const GUARD_CRUSH_SPELL = 40062;         // build_mastery.py GUARD_CRUSH
 +static uint32 const FLURRY_RUSH_HOLD = 40063;          // build_mastery.py FLURRY_RUSH_HOLD
-+static uint32 const DASH_PERFECT_MS = 400;
++static uint32 const DASH_STEP_SPELL = 40064;           // only its look: Intercept's, with a blue trail
++static uint32 const FLURRY_SWEEP_SPELL = 40065;        // only its look: Sweeping Strikes' swirl
++static uint32 const ENEMY_GUARD = 40066;               // a normal enemy's guard (4 s)
++static uint32 const COUNTER_GUARD = 40067;             // an elite's or boss's counter guard (2 s)
 +static uint32 const FLURRY_RUSH_MS = 3000;
 +static uint32 const FLURRY_SWING_MS = 150;             // a press every this often at the fastest
 +static uint32 const GUARD_BREAK_MS = 2000;
 +
-+// the enemy's wind-up (or cast) broken off, and the enemy stunned for `ms`, whatever its immunities
++// the enemy's wind-up (or cast) broken off, and the enemy stunned for `ms`, whatever its immunities; a normal
++// enemy's guard goes with it (an elite's counter guard cannot be broken: it stays)
 +static void ZeldaBreakGuard(Unit* hero, Unit* enemy, int32 ms)
 +{
 +    if (!enemy->IsAlive())
 +        return;
 +    enemy->InterruptNonMeleeSpells(false);
 +    enemy->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
++    enemy->RemoveAurasDueToSpell(ENEMY_GUARD);
 +    ZeldaForceAura(enemy, hero, HEAVY_STAGGER, ms);
 +}
 +
@@ -7167,20 +7187,6 @@ index 000000000..aacbfa9ab
 +        return false;
 +    uint32 const id = spell->m_spellInfo->Id;
 +    return id == HEAVY_BLOW || id == CHARGED_BOLT || id == FAIR_HEAVY_BLOW || id == FAIR_STOMP;
-+}
-+
-+// a Dash Step just in time: the hero's last dash started at most DASH_PERFECT_MS ago (it is used up)
-+static bool ZeldaPerfectDash(Player* hero)
-+{
-+    std::lock_guard<std::mutex> guard(s_statesLock);
-+    auto itr = s_states.find(hero->GetGUIDLow());
-+    if (itr == s_states.end() || !itr->second.dashAt)
-+        return false;
-+    uint32 const since = WorldTimer::getMSTime() - itr->second.dashAt;
-+    if (since > DASH_PERFECT_MS)
-+        return false;
-+    itr->second.dashAt = 0;
-+    return true;
 +}
 +
 +static void ZeldaFlurryRush(Player* hero, Unit* enemy)
@@ -7229,13 +7235,6 @@ index 000000000..aacbfa9ab
 +        caster->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
 +        for (WeaponAttackType att : { BASE_ATTACK, OFF_ATTACK })
 +            caster->setAttackTimer(att, std::max<uint32>(caster->getAttackTimer(att), 1200));
-+    }
-+    // a Dash Step just before the blow: it misses and the hero gets a Flurry Rush
-+    if (melee && ZeldaPerfectDash(hero))
-+    {
-+        Unit::SendSpellMiss(caster, hero, spellId, SPELL_MISS_DODGE);
-+        ZeldaFlurryRush(hero, caster);
-+        return true;
 +    }
 +    if (WorldTimer::getMSTime() < snapshot.invulnerableUntil ||
 +        (melee && !caster->CanReachWithMeleeAttack(hero, 1.5f)))
@@ -7352,12 +7351,6 @@ index 000000000..aacbfa9ab
 +                invulnerableUntil = itr->second.invulnerableUntil;
 +        }
 +        WorldSession* session = hero->GetSession();
-+        if (ZeldaPerfectDash(hero))
-+        {
-+            Unit::SendSpellMiss(caster, hero, FAIR_STOMP, SPELL_MISS_DODGE);
-+            ZeldaFlurryRush(hero, caster);
-+            continue;
-+        }
 +        bool const airborne = hero->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR));
 +        if (WorldTimer::getMSTime() < invulnerableUntil || airborne)
 +        {
@@ -7442,7 +7435,13 @@ index 000000000..aacbfa9ab
 +        std::list<Unit*> enemies;
 +        CollectEnemies(player, stats.slashRange + 8.0f, enemies);
 +        Unit* selected = ObjectAccessor::GetUnit(*player, player->GetSelectionGuid());
++        {
++            std::vector<ObjectGuid> self;
++            self.push_back(player->GetObjectGuid());
++            PlaySpellVisual(player, FLURRY_SWEEP_SPELL, self);  // Sweeping Strikes' swirl at every press
++        }
 +        t_noSwingAnim = clientAnimates != 0;
++        t_guardPierce = true;
 +        for (Unit* unit : enemies)
 +        {
 +            if (!player->IsWithinDistInMap(unit, stats.slashRange + unit->GetCombatReach()))
@@ -7454,6 +7453,7 @@ index 000000000..aacbfa9ab
 +            else
 +                ZeldaSwing(player, unit, 1);
 +        }
++        t_guardPierce = false;
 +        t_noSwingAnim = false;
 +        return true;
 +    }
@@ -7501,11 +7501,15 @@ index 000000000..aacbfa9ab
 +
 +// Puts a spell's auras on the target directly, as the GM's .aura does: no hit roll, no resist, no
 +// immunity (a boss's to silence, say), held for `durationMs`.
++static bool ZeldaGuardStopsAura(Unit* target, Unit* caster, uint32 spellId);
++
 +static void ZeldaForceAura(Unit* target, Unit* caster, uint32 spellId, int32 durationMs)
 +{
 +    SpellEntry const* spellInfo = sSpellTemplate.LookupEntry<SpellEntry>(spellId);
 +    if (!spellInfo || !target || !target->IsAlive())
 +        return;
++    if (ZeldaGuardStopsAura(target, caster, spellId))
++        return;                                         // an enemy on guard, its front to the hero
 +    target->RemoveAurasDueToSpell(spellId);
 +    SpellAuraHolder* holder = CreateSpellAuraHolder(spellInfo, target, caster);
 +    for (uint32 i = 0; i < MAX_EFFECT_INDEX; ++i)
@@ -8274,16 +8278,268 @@ index 000000000..aacbfa9ab
 +    return true;
 +}
 +
-+// ".zcrush": Guard Crush, the guard key with a two-hander (no shield; the ZeldaControls addon picks it). The hero
-+// lunges GUARD_CRUSH_LUNGE yards at the selected enemy (straight ahead with none near) - the Zelda client plays
-+// the lunge, the two-hander braced crosswise - and the ram lands as the lunge ends (ZeldaGuardCrushLand).
-+static float const GUARD_CRUSH_LUNGE = 3.0f;
-+static float const GUARD_CRUSH_LIFT = 2.0f;             // about 0.21 s off the ground
++// ------------------------------------------------------------------ the enemy guard
++// A normal enemy guards once a fight, at ENEMY_GUARD_HEALTH: it steps back from the hero, then holds ENEMY_GUARD
++// for ENEMY_GUARD_MS - stunned in place (it does not move, turn or attack), the Zelda client showing a guard
++// pose. Every hit and effect of the hero's from its front is blocked; one from behind, or Guard Crush, Dash
++// Step's Flurry Rush, Earthbreaker, the Shield Slam charge attack or the plunge (ZeldaGuardPierce) gets through
++// and breaks it. Damage over time already on it keeps ticking (a tick is not a hit).
++// An elite, rare or boss answers the hero starting a charge (".zcharge", sent by ZeldaControls when a charge
++// bar starts) within COUNTER_GUARD_RANGE with COUNTER_GUARD for COUNTER_GUARD_MS (no step back), at most every
++// COUNTER_GUARD_MS after the last one ended. Nothing breaks it: from the front every hit and effect is blocked,
++// and a charged attack landing in it is countered (ZeldaCounterattack: a COUNTER_STUN_MS stun on the hero and
++// the damage of the enemy's own heavy blow, or its shadow ball); from behind hits land and it stays.
++static float const ENEMY_GUARD_HEALTH = 30.0f;
++static uint32 const ENEMY_GUARD_MS = 4000;
++static uint32 const ENEMY_GUARD_STEP_MS = 450;          // the step back before the guard goes up
++static float const ENEMY_GUARD_STEP = 2.0f;
++static uint32 const COUNTER_GUARD_MS = 2000;
++static float const COUNTER_GUARD_RANGE = 10.0f;
++static int32 const COUNTER_STUN_MS = 2000;
++static uint32 const SHIELD_SLAM_STRIKE = 23922;          // ZeldaShieldSlam's strike (Shield Slam rank 1)
++
++namespace
++{
++    struct ZeldaEnemyGuardState
++    {
++        bool used = false;                              // a normal enemy's one guard is spent
++        uint32 raiseAt = 0;                             // the stepped-back guard goes up (|1, 0 = none)
++        uint32 counterReadyAt = 0;                      // an elite's next counter guard may come
++        bool countered = false;                         // this counter guard has struck back already
++    };
++    std::mutex s_enemyGuardsLock;
++    std::unordered_map<uint64, ZeldaEnemyGuardState> s_enemyGuards;
++
++}
++
++static bool ZeldaEliteGuarder(Creature const* c)
++{
++    return ThreatOf(c) != Threat::Normal || c->GetCreatureInfo()->Rank == CREATURE_ELITE_RARE;
++}
++
++static bool ZeldaGuardEnemy(Unit const* unit)
++{
++    if (!unit || unit->GetTypeId() != TYPEID_UNIT || unit->IsPlayerControlled() || !unit->IsAlive())
++        return false;
++    Creature const* c = static_cast<Creature const*>(unit);
++    uint32 const entry = c->GetEntry();
++    if (entry >= 190000 && entry < 190960)              // companions, story characters, Beedle
++        return false;
++    return c->GetCreatureInfo()->CreatureType != CREATURE_TYPE_CRITTER;
++}
++
++// what an enemy's guard does with one of the hero's hits: true when it stops it. `pierce`: an attack that gets
++// through a normal enemy's guard (and breaks it); `charged`: a charged attack, which a counter guard answers.
++static bool ZeldaGuardStops(Player* hero, Unit* victim, bool pierce, bool charged)
++{
++    bool const guard = victim->HasAura(ENEMY_GUARD);
++    bool const counter = victim->HasAura(COUNTER_GUARD);
++    if (!guard && !counter)
++        return false;
++    bool const behind = !victim->HasInArc(hero, M_PI_F);
++    if (guard)
++    {
++        if (!behind && !pierce)
++            return true;
++        victim->RemoveAurasDueToSpell(ENEMY_GUARD);     // broken
++        return false;
++    }
++    if (behind)
++        return false;                                   // gets through; the counter guard stays
++    if (charged)
++    {
++        // struck back once per guard, after this hit has been worked out (ZeldaEnemyGuardUpdate)
++        std::lock_guard<std::mutex> lock(s_enemyGuardsLock);
++        ZeldaEnemyGuardState& g = s_enemyGuards[victim->GetObjectGuid().GetRawValue()];
++        if (!g.countered)
++        {
++            g.countered = true;
++            ZeldaState& state = StateFor(hero);
++            state.counterFrom = victim->GetObjectGuid();
++        }
++    }
++    return true;
++}
++
++bool ZeldaGuardBlocksMelee(Unit* attacker, Unit* victim)
++{
++    if (!attacker || !victim || attacker->GetTypeId() != TYPEID_PLAYER || victim->GetTypeId() != TYPEID_UNIT)
++        return false;
++    // the Spin Attack's strikes are the charged melee
++    return ZeldaGuardStops(static_cast<Player*>(attacker), victim, t_guardPierce, t_meleeMultiplier > 1.0f);
++}
++
++bool ZeldaGuardBlocksSpell(WorldObject* caster, Unit* victim, SpellEntry const* spellInfo)
++{
++    if (!caster || !victim || !spellInfo || caster->GetTypeId() != TYPEID_PLAYER || victim->GetTypeId() != TYPEID_UNIT)
++        return false;
++    uint32 const id = spellInfo->Id;
++    if (id == ENEMY_GUARD || id == COUNTER_GUARD || id == FLURRY_RUSH_HOLD)
++        return false;
++    Player* hero = static_cast<Player*>(caster);
++    bool const pierce = t_guardPierce || id == GUARD_CRUSH_SPELL || id == EARTHBREAKER_SPELL || id == PLUNGE_SPELL ||
++                        id == SHIELD_SLAM_STRIKE;
++    bool charged = id == EARTHBREAKER_SPELL || id == SHIELD_SLAM_STRIKE;
++    {
++        ZeldaState& state = StateFor(hero);
++        if (state.chargedShotSpell == id && WorldTimer::getMSTime() < state.chargedShotUntil)
++            charged = true;                             // a Charged Shot's arrow
++    }
++    return ZeldaGuardStops(hero, victim, pierce, charged);
++}
++
++// an effect put on directly (ZeldaForceAura) from the hero onto an enemy guarding with its front to him: stopped
++static bool ZeldaGuardStopsAura(Unit* target, Unit* caster, uint32 spellId)
++{
++    if (!caster || caster->GetTypeId() != TYPEID_PLAYER || target->GetTypeId() != TYPEID_UNIT ||
++        spellId == ENEMY_GUARD || spellId == COUNTER_GUARD)
++        return false;
++    if (!target->HasAura(ENEMY_GUARD) && !target->HasAura(COUNTER_GUARD))
++        return false;
++    return target->HasInArc(caster, M_PI_F);
++}
++
++// the counter: the enemy's best attack - its heavy blow, or a caster's shadow ball - and a stun on the hero
++static void ZeldaCounterattack(Unit* enemy, Player* hero)
++{
++    if (!enemy->IsAlive() || !hero->IsAlive() || !hero->IsInWorld())
++        return;
++    Creature* c = enemy->GetTypeId() == TYPEID_UNIT ? static_cast<Creature*>(enemy) : nullptr;
++    Threat const threat = c ? ThreatOf(c) : Threat::Elite;
++    bool const bolt = c && IsCasterCreature(c);
++    uint32 const spellId = bolt ? CHARGED_BOLT : FAIR_HEAVY_BLOW;
++    uint32 const damage = std::max<uint32>(1, uint32(hero->GetMaxHealth() * HeavyShare(threat)));
++    SpellSchoolMask const mask = bolt ? SPELL_SCHOOL_MASK_ARCANE : SPELL_SCHOOL_MASK_NORMAL;
++    SpellNonMeleeDamage info(enemy, hero, spellId, bolt ? SPELL_SCHOOL_ARCANE : SPELL_SCHOOL_NORMAL);
++    uint32 absorb = 0;
++    int32 resist = 0;
++    hero->CalculateDamageAbsorbAndResist(enemy, mask, SPELL_DIRECT_DAMAGE, damage, &absorb, &resist, false, false);
++    info.absorb = absorb;
++    info.damage = damage > absorb ? damage - absorb : 0;
++    {
++        std::vector<ObjectGuid> self;
++        self.push_back(hero->GetObjectGuid());
++        PlaySpellVisual(hero, GUARD_CRUSH_SPELL, self);  // the spark and clang on the hero
++    }
++    Unit::SendSpellNonMeleeDamageLog(&info);
++    Unit::DealSpellDamage(enemy, &info, true, false);
++    if (hero->IsAlive())
++        ZeldaForceAura(hero, enemy, HEAVY_STAGGER, COUNTER_STUN_MS);
++    hero->GetSession()->SendAreaTriggerMessage("|cffff5533Countered! %s strikes back!|r", enemy->GetName());
++}
++
++static void ZeldaEnemyGuardUpdate(Player* player, ZeldaState& state)
++{
++    uint32 const now = WorldTimer::getMSTime();
++    if (!state.counterFrom.IsEmpty())
++    {
++        Unit* enemy = player->GetMap()->GetUnit(state.counterFrom);
++        state.counterFrom = ObjectGuid();
++        if (enemy)
++            ZeldaCounterattack(enemy, player);
++    }
++    if (int32(now - state.guardScanAt) < 0 || !player->IsAlive())
++        return;
++    state.guardScanAt = now + 200;
++    for (Unit* attacker : player->getAttackers())
++    {
++        if (!ZeldaGuardEnemy(attacker))
++            continue;
++        Creature* c = static_cast<Creature*>(attacker);
++        if (ZeldaEliteGuarder(c))
++            continue;                                   // elites and bosses use the counter guard only
++        uint64 const key = c->GetObjectGuid().GetRawValue();
++        bool raise = false, step = false;
++        {
++            std::lock_guard<std::mutex> lock(s_enemyGuardsLock);
++            ZeldaEnemyGuardState& g = s_enemyGuards[key];
++            if (g.used && !g.raiseAt && c->GetHealthPercent() > 60.0f)
++                g = ZeldaEnemyGuardState();             // healed up (it left the fight): a new fight
++            if (g.raiseAt)
++            {
++                if (int32(now - g.raiseAt) >= 0)
++                {
++                    g.raiseAt = 0;
++                    raise = true;
++                }
++            }
++            else if (!g.used && c->GetHealthPercent() <= ENEMY_GUARD_HEALTH && !c->IsNonMeleeSpellCasted(false) &&
++                     !c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL))
++            {
++                g.used = true;
++                g.raiseAt = (now + ENEMY_GUARD_STEP_MS) | 1;
++                step = true;
++            }
++        }
++        if (step)
++            c->GetMotionMaster()->MovePushedBack(*player, ENEMY_GUARD_STEP, 7.0f);
++        if (raise && c->IsAlive() && !c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL))
++            ZeldaForceAura(c, c, ENEMY_GUARD, ENEMY_GUARD_MS);
++    }
++}
++
++// ".zcharge": the hero started charging a charged attack - every elite, rare or boss fighting him within
++// COUNTER_GUARD_RANGE that is free to raises its counter guard
++bool ChatHandler::HandleZeldaChargeStartCommand(char* /*args*/)
++{
++    Player* player = m_session->GetPlayer();
++    if (!player->IsAlive())
++        return true;
++    uint32 const now = WorldTimer::getMSTime();
++    for (Unit* attacker : player->getAttackers())
++    {
++        if (!ZeldaGuardEnemy(attacker))
++            continue;
++        Creature* c = static_cast<Creature*>(attacker);
++        if (!ZeldaEliteGuarder(c) || !player->IsWithinDistInMap(c, COUNTER_GUARD_RANGE + c->GetCombatReach()))
++            continue;
++        if (c->IsNonMeleeSpellCasted(false) || c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL))
++            continue;                                   // winding up, staggered, already guarding
++        {
++            std::lock_guard<std::mutex> lock(s_enemyGuardsLock);
++            ZeldaEnemyGuardState& g = s_enemyGuards[c->GetObjectGuid().GetRawValue()];
++            if (int32(now - g.counterReadyAt) < 0)
++                continue;
++            g.counterReadyAt = now + COUNTER_GUARD_MS * 2;
++            g.countered = false;
++        }
++        ZeldaForceAura(c, c, COUNTER_GUARD, COUNTER_GUARD_MS);
++    }
++    return true;
++}
++
++// ------------------------------------------------------------------ Guard Crush
++// ".zcrush [l]": the guard key with a two-hander (no shield; the ZeldaControls addon picks it). The hero charges
++// GUARD_CRUSH_LENGTH yards straight ahead ("l", locked on: at the locked enemy and on past it) at Intercept's
++// speed, stopping early at a wall or a drop (GetFirstCollisionPosition), with Intercept's look and sound (played
++// from Intercept itself). His body is the hit box: every enemy within GUARD_CRUSH_HALF_WIDTH of the path is
++// struck once as he passes (ZeldaGuardCrushUpdate).
++static float const GUARD_CRUSH_LENGTH = 20.0f;
++static float const GUARD_CRUSH_SPEED = BASE_CHARGE_SPEED;   // 27 yards a second, Charge's and Intercept's
++static float const GUARD_CRUSH_HALF_WIDTH = 1.0f;
 +static uint32 const GUARD_CRUSH_RAGE = 150;             // 15 rage (the bar holds 1000)
 +static uint32 const GUARD_CRUSH_COOLDOWN_MS = 6000;
-+static float const GUARD_CRUSH_SHOVE = 2.0f;            // no wind-up to break: pushed back this far
++static uint32 const INTERCEPT_LOOK = 20252;             // Intercept (rank 1): visual 29, ChargeTrail and the rest
 +
-+bool ChatHandler::HandleZeldaGuardCrushCommand(char* /*args*/)
++static void ZeldaCrushHit(Player* player, Unit* unit)
++{
++    bool const windingUp = ZeldaWindingUp(unit);
++    bool const guarded = unit->HasAura(ENEMY_GUARD);
++    bool const counter = unit->HasAura(COUNTER_GUARD);
++    int32 const damage = std::max<int32>(1, int32(player->CalculateDamage(BASE_ATTACK, false)));
++    player->CastCustomSpell(unit, GUARD_CRUSH_SPELL, &damage, nullptr, nullptr,
++                            TriggerCastFlags(TRIGGERED_OLD_TRIGGERED | TRIGGERED_IGNORE_COSTS));
++    if (!unit->IsAlive() || counter)
++        return;                                         // a counter guard cannot be broken
++    if (windingUp || guarded)
++    {
++        ZeldaBreakGuard(player, unit, GUARD_BREAK_MS);
++        player->GetSession()->SendAreaTriggerMessage("|cff66ccffGuard broken! %s is staggered - strike now!|r",
++                                                     unit->GetName());
++    }
++}
++
++bool ChatHandler::HandleZeldaGuardCrushCommand(char* args)
 +{
 +    Player* player = m_session->GetPlayer();
 +    if (!CanAct(player) || player->IsInWater() || StyleOf(player) != Style::TwoHanded)
@@ -8292,6 +8548,8 @@ index 000000000..aacbfa9ab
 +        return true;
 +    ZeldaState& state = StateFor(player);
 +    uint32 const now = WorldTimer::getMSTime();
++    if (state.crushStart)
++        return true;
 +    if (now < state.crushReadyAt)
 +    {
 +        player->GetSession()->SendNotification("Guard Crush is not ready (%u s)", (state.crushReadyAt - now + 999) / 1000);
@@ -8308,120 +8566,179 @@ index 000000000..aacbfa9ab
 +    state.crushReadyAt = now + GUARD_CRUSH_COOLDOWN_MS;
 +
 +    float angle = player->GetOrientation();
-+    float leap = GUARD_CRUSH_LUNGE;
-+    state.crushTarget = ObjectGuid();
-+    Unit* target = player->GetMap()->GetUnit(player->GetSelectionGuid());
-+    if (target && target != player && target->IsAlive() && player->IsEnemy(target))
++    if (args && (*args == 'l' || *args == 'L'))
 +    {
-+        float const centre = player->GetDistance2d(target->GetPositionX(), target->GetPositionY());
-+        float const stop = target->GetObjectBoundingRadius() + 1.5f;
-+        if (centre <= GUARD_CRUSH_LUNGE + stop + 2.0f)
-+        {
++        Unit* target = player->GetMap()->GetUnit(player->GetSelectionGuid());
++        if (target && target != player && target->IsAlive() && player->IsEnemy(target))
 +            angle = player->GetAngle(target);
-+            leap = std::min(GUARD_CRUSH_LUNGE, std::max(0.0f, centre - stop));
-+            state.crushTarget = target->GetObjectGuid();
-+        }
 +    }
-+    float const flight = 2.0f * GUARD_CRUSH_LIFT / JUMP_GRAVITY;
++    Position end;
++    player->GetFirstCollisionPosition(end, GUARD_CRUSH_LENGTH, angle);
++    state.crushX = player->GetPositionX();
++    state.crushY = player->GetPositionY();
++    state.crushZ = player->GetPositionZ();
++    state.crushO = angle;
++    state.crushLength = std::max(0.5f, player->GetDistance2d(end.x, end.y));
++    state.crushHit.clear();
++    state.crushStart = now | 1;
 +    player->SetOrientation(angle);
-+    if (leap > 0.2f)
-+        player->KnockBackWithAngle(angle, leap / flight, GUARD_CRUSH_LIFT);
-+    state.crushAt = (now + uint32(flight * 1000.0f)) | 1;
++    PlaySpellVisual(player, INTERCEPT_LOOK, {});
++    player->GetMotionMaster()->MoveCharge(end.x, end.y, end.z, GUARD_CRUSH_SPEED, EVENT_CHARGE);
 +    return true;
 +}
 +
-+// the ram: one weapon swing; into a wind-up it breaks the blow and staggers the enemy, otherwise a shove
-+static void ZeldaGuardCrushLand(Player* player, ZeldaState& state)
++static void ZeldaGuardCrushUpdate(Player* player, ZeldaState& state)
 +{
 +    uint32 const now = WorldTimer::getMSTime();
-+    if (int32(now - state.crushAt) < 0)
-+        return;
-+    state.crushAt = 0;
-+    if (!player->IsAlive())
-+        return;
-+    Unit* target = state.crushTarget.IsEmpty() ? nullptr : player->GetMap()->GetUnit(state.crushTarget);
-+    state.crushTarget = ObjectGuid();
-+    StyleStats const reach = StatsFor(Style::TwoHanded);
-+    if (!target || !target->IsAlive() || !player->IsWithinDistInMap(target, reach.slashRange + target->GetCombatReach()))
++    float const t = float(now - state.crushStart) / 1000.0f;
++    if (!player->IsAlive() || t > state.crushLength / GUARD_CRUSH_SPEED + 0.3f)
 +    {
-+        // whoever is nearest in front, in reach
-+        target = nullptr;
-+        std::list<Unit*> enemies;
-+        CollectEnemies(player, reach.slashRange + 8.0f, enemies);
-+        float best = 1000.0f;
-+        for (Unit* unit : enemies)
-+        {
-+            if (!player->HasInArc(unit, reach.slashArc) ||
-+                !player->IsWithinDistInMap(unit, reach.slashRange + unit->GetCombatReach()))
-+                continue;
-+            float const d = player->GetDistance(unit);
-+            if (d < best)
-+            {
-+                best = d;
-+                target = unit;
-+            }
-+        }
-+    }
-+    if (!target)
-+        return;                                          // rammed the air
-+    bool const windingUp = ZeldaWindingUp(target);
-+    int32 const damage = std::max<int32>(1, int32(player->CalculateDamage(BASE_ATTACK, false)));
-+    player->CastCustomSpell(target, GUARD_CRUSH_SPELL, &damage, nullptr, nullptr,
-+                            TriggerCastFlags(TRIGGERED_OLD_TRIGGERED | TRIGGERED_IGNORE_COSTS));
-+    if (!target->IsAlive())
++        state.crushStart = 0;
++        state.crushHit.clear();
 +        return;
-+    if (windingUp)
-+    {
-+        ZeldaBreakGuard(player, target, GUARD_BREAK_MS);
-+        player->GetSession()->SendAreaTriggerMessage("|cff66ccffGuard broken! %s is staggered - strike now!|r",
-+                                                     target->GetName());
 +    }
-+    else if (target->GetTypeId() == TYPEID_UNIT)
-+        target->GetMotionMaster()->MovePushedBack(*player, GUARD_CRUSH_SHOVE, 12.0f);
++    float const traveled = std::min(state.crushLength, t * GUARD_CRUSH_SPEED);
++    float const c = std::cos(state.crushO), s = std::sin(state.crushO);
++    std::list<Unit*> enemies;
++    CollectEnemies(player, 10.0f, enemies);
++    for (Unit* unit : enemies)
++    {
++        if (!unit->IsAlive() ||
++            std::find(state.crushHit.begin(), state.crushHit.end(), unit->GetObjectGuid()) != state.crushHit.end())
++            continue;
++        float const dx = unit->GetPositionX() - state.crushX, dy = unit->GetPositionY() - state.crushY;
++        float const along = dx * c + dy * s;
++        float const across = std::fabs(-dx * s + dy * c);
++        float const r = unit->GetObjectBoundingRadius();
++        if (along < -r || along > traveled + r + 0.5f || across > GUARD_CRUSH_HALF_WIDTH + r ||
++            std::fabs(unit->GetPositionZ() - player->GetPositionZ()) > 4.0f)
++            continue;
++        state.crushHit.push_back(unit->GetObjectGuid());
++        ZeldaCrushHit(player, unit);
++    }
 +}
 +
-+// ".zdash <f|l|r|b>": Dash Step, the guard key with one-handers (no shield): a quick hop of about 4 yards the
-+// way the hero moves (back with no movement key), with no invulnerable moment of its own - out of reach is
-+// what dodges a blow. Started just before a heavy blow or a stomp lands, it gives a Flurry Rush
-+// (ZeldaPerfectDash). The Zelda client plays the hero's dodge.
-+static uint32 const DASH_COOLDOWN_MS = 1200;
++// ------------------------------------------------------------------ Dash Step
++// ".zdash": the guard key with one-handers (no shield). Only while an enemy within DASH_RANGE is winding up a
++// heavy blow, a shadow ball or a stomp, or is on guard (the opening; ZeldaControls shows a prompt while the
++// server says "ZDASH:1"): the hero dashes in an arc round to DASH_BEHIND yards behind it (the locked enemy if it
++// is one, else the nearest), in about DASH_SECONDS, with Intercept's look and sound - the Zelda client draws
++// the trail blue for DASH_STEP_SPELL - and lands facing its back in a Flurry Rush.
++static float const DASH_RANGE = 10.0f;
++static float const DASH_BEHIND = 1.5f;
++static float const DASH_SECONDS = 0.4f;
 +
-+bool ChatHandler::HandleZeldaDashCommand(char* args)
++static bool ZeldaDashOpening(Unit* unit)
++{
++    return unit && unit->IsAlive() && !unit->HasAura(FLURRY_RUSH_HOLD) &&
++           (ZeldaWindingUp(unit) || unit->HasAura(ENEMY_GUARD) || unit->HasAura(COUNTER_GUARD));
++}
++
++static bool ZeldaDashStyle(Player* player)
++{
++    if (StyleOf(player) == Style::TwoHanded)
++        return false;
++    Item* off = player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND);
++    return !off || off->GetProto()->InventoryType != INVTYPE_SHIELD;
++}
++
++static Unit* ZeldaDashCandidate(Player* player)
++{
++    Unit* selected = player->GetMap()->GetUnit(player->GetSelectionGuid());
++    if (selected && selected != player && player->IsEnemy(selected) && ZeldaDashOpening(selected) &&
++        player->IsWithinDistInMap(selected, DASH_RANGE + selected->GetCombatReach()))
++        return selected;
++    std::list<Unit*> enemies;
++    CollectEnemies(player, DASH_RANGE + 8.0f, enemies);
++    Unit* best = nullptr;
++    float bestDist = 1000.0f;
++    for (Unit* unit : enemies)
++    {
++        if (!ZeldaDashOpening(unit) || !player->IsWithinDistInMap(unit, DASH_RANGE + unit->GetCombatReach()))
++            continue;
++        float const d = player->GetDistance(unit);
++        if (d < bestDist)
++        {
++            bestDist = d;
++            best = unit;
++        }
++    }
++    return best;
++}
++
++bool ChatHandler::HandleZeldaDashCommand(char* /*args*/)
 +{
 +    Player* player = m_session->GetPlayer();
-+    if (!CanAct(player) || player->IsInWater())
++    if (!CanAct(player) || player->IsInWater() || !ZeldaDashStyle(player))
 +        return true;
-+    Style const style = StyleOf(player);
-+    if (style == Style::TwoHanded)
-+        return true;
-+    if (Item* off = player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND))
-+        if (off->GetProto()->InventoryType == INVTYPE_SHIELD)
-+            return true;
 +    if (player->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR)))
 +        return true;
 +    ZeldaState& state = StateFor(player);
 +    uint32 const now = WorldTimer::getMSTime();
-+    if (now < state.dashReadyAt)
++    if (state.dashArriveAt || now < state.flurryUntil)
 +        return true;
-+    state.dashReadyAt = now + DASH_COOLDOWN_MS;
-+    float offset = M_PI_F;                              // back, with no movement key
-+    if (args && *args)
++    Unit* target = ZeldaDashCandidate(player);
++    if (!target)
++        return true;
++
++    // the arc: from the hero's side of the enemy round the shorter way to its back
++    float const tx = target->GetPositionX(), ty = target->GetPositionY(), tz = target->GetPositionZ();
++    float const back = MapManager::NormalizeOrientation(target->GetOrientation() + M_PI_F);
++    float const from = target->GetAngle(player);
++    float turn = back - from;
++    while (turn > M_PI_F)
++        turn -= 2.0f * M_PI_F;
++    while (turn < -M_PI_F)
++        turn += 2.0f * M_PI_F;
++    float const reach = target->GetObjectBoundingRadius();
++    float const round = reach + 2.5f;
++    Position end;
++    target->GetFirstCollisionPosition(end, reach + DASH_BEHIND, back);
++    std::vector<G3D::Vector3> path;
++    path.push_back(G3D::Vector3(player->GetPositionX(), player->GetPositionY(), player->GetPositionZ()));
++    for (float share : { 0.35f, 0.7f })
 +    {
-+        switch (args[0])
++        float const a = from + turn * share;
++        path.push_back(G3D::Vector3(tx + round * std::cos(a), ty + round * std::sin(a), tz));
++    }
++    path.push_back(G3D::Vector3(end.x, end.y, end.z));
++    float length = 0.0f;
++    for (size_t i = 1; i < path.size(); ++i)
++        length += (path[i] - path[i - 1]).length();
++    float const speed = std::max(15.0f, std::min(40.0f, length / DASH_SECONDS));
++
++    state.dashTarget = target->GetObjectGuid();
++    state.dashArriveAt = (now + uint32(length / speed * 1000.0f) + 50) | 1;
++    PlaySpellVisual(player, DASH_STEP_SPELL, {});
++    // facing its back: the way it faces
++    player->GetMotionMaster()->MoveChargePath(path, speed, target->GetOrientation(), EVENT_CHARGE);
++    return true;
++}
++
++static void ZeldaDashUpdate(Player* player, ZeldaState& state)
++{
++    uint32 const now = WorldTimer::getMSTime();
++    if (state.dashArriveAt && int32(now - state.dashArriveAt) >= 0)
++    {
++        state.dashArriveAt = 0;
++        Unit* target = state.dashTarget.IsEmpty() ? nullptr : player->GetMap()->GetUnit(state.dashTarget);
++        state.dashTarget = ObjectGuid();
++        if (target && target->IsAlive() && player->IsAlive() && player->IsWithinDistInMap(target, 6.0f))
 +        {
-+            case 'f': case 'F': offset = 0.0f; break;
-+            case 'l': case 'L': offset = M_PI_F / 2.0f; break;
-+            case 'r': case 'R': offset = -M_PI_F / 2.0f; break;
-+            default: break;
++            player->SetOrientation(player->GetAngle(target));
++            ZeldaFlurryRush(player, target);
 +        }
 +    }
++    if (int32(now - state.dashScanAt) < 0)
++        return;
++    state.dashScanAt = now + 200;
++    bool const open = player->IsAlive() && ZeldaDashStyle(player) && now >= state.flurryUntil &&
++                      !state.dashArriveAt && ZeldaDashCandidate(player);
++    if (open != state.dashOpen)
 +    {
-+        std::lock_guard<std::mutex> guard(s_statesLock);
-+        state.dashAt = now | 1;
++        state.dashOpen = open;
++        ChatHandler(player).PSendSysMessage("ZDASH:%u", open ? 1u : 0u);  // hidden: ZeldaControls' prompt
 +    }
-+    // about 4 yards in 0.21 s, a low hop
-+    player->KnockBackWithAngle(MapManager::NormalizeOrientation(player->GetOrientation() + offset), 19.5f, 2.0f);
-+    return true;
 +}
 +
 +// ".zmount <item>": the mount slot (ZeldaControls potion.lua, key 7). Mounted, it gets off;
@@ -10106,10 +10423,10 @@ index 000000000..aacbfa9ab
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..05b7435d1
+index 000000000..e973685c7
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,359 @@
+@@ -0,0 +1,363 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -10146,6 +10463,10 @@ index 000000000..05b7435d1
 +// the share of spell power a spell cast by an item takes (0 for any other spell)
 +float ZeldaItemSpellCoefficient(SpellEntry const* spellProto, uint32 effectIndex);
 +uint32 ZeldaModifyIncomingDamage(Player* victim, Unit* attacker, uint32 damage);
++// the enemy guard (ZeldaCommands.cpp): whether an enemy on guard stops the hero's swing, or his spell, from the
++// front (a counter guard answers a charged attack with a counterattack)
++bool ZeldaGuardBlocksMelee(Unit* attacker, Unit* victim);
++bool ZeldaGuardBlocksSpell(WorldObject* caster, Unit* victim, SpellEntry const* spellInfo);
 +
 +// Zelda of Warcraft: the class whose stat formulas weapons scale with. Every hero fights like a
 +// warrior (Zelda.WarriorScaling = 1, the default), whatever class the character is.
@@ -11480,7 +11801,7 @@ index 70b4e7d00..540b7db72 100644
      crit += GetTotalAuraModifier(SPELL_AURA_MOD_SPELL_CRIT_CHANCE);
      // Increase crit by school from SPELL_AURA_MOD_SPELL_CRIT_CHANCE_SCHOOL
 diff --git a/src/game/Entities/Unit.cpp b/src/game/Entities/Unit.cpp
-index 00986af9e..64c02dd8e 100644
+index 00986af9e..38dafd6a2 100644
 --- a/src/game/Entities/Unit.cpp
 +++ b/src/game/Entities/Unit.cpp
 @@ -17,6 +17,7 @@
@@ -11559,17 +11880,29 @@ index 00986af9e..64c02dd8e 100644
  
          // Calculate armor reduction
          if (subDamage->damageSchoolMask == SPELL_SCHOOL_MASK_NORMAL)
-@@ -2045,6 +2074,9 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, CalcDamageInfo* calcDamageInfo, W
+@@ -1971,6 +2000,11 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, CalcDamageInfo* calcDamageInfo, W
+         if (calcDamageInfo->hitOutCome == MELEE_HIT_DODGE) calcDamageInfo->hitOutCome = MELEE_HIT_MISS;
+     }
+ 
++    // Zelda of Warcraft: an enemy on guard blocks the hero's whole blow from the front
++    bool const zeldaGuarded = ZeldaGuardBlocksMelee(this, calcDamageInfo->target);
++    if (zeldaGuarded)
++        calcDamageInfo->hitOutCome = MELEE_HIT_BLOCK;
++
+     switch (calcDamageInfo->hitOutCome)
+     {
+         case MELEE_HIT_EVADE:
+@@ -2045,6 +2079,9 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, CalcDamageInfo* calcDamageInfo, W
              calcDamageInfo->TargetState = VICTIMSTATE_NORMAL;
              calcDamageInfo->procEx |= PROC_EX_BLOCK;
              calcDamageInfo->blocked_amount = calcDamageInfo->target->GetShieldBlockValue();
-+            // Zelda of Warcraft: the raised shield stops the whole blow
-+            if (ZeldaShieldHolds(calcDamageInfo->target, this))
++            // Zelda of Warcraft: the raised shield stops the whole blow, and so does an enemy's guard
++            if (zeldaGuarded || ZeldaShieldHolds(calcDamageInfo->target, this))
 +                calcDamageInfo->blocked_amount = calcDamageInfo->totalDamage;
  
              if (calcDamageInfo->blocked_amount >= calcDamageInfo->totalDamage)
              {
-@@ -2096,7 +2128,25 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, CalcDamageInfo* calcDamageInfo, W
+@@ -2096,7 +2133,25 @@ void Unit::CalculateMeleeDamage(Unit* pVictim, CalcDamageInfo* calcDamageInfo, W
              calcDamageInfo->TargetState = VICTIMSTATE_NORMAL;
              calcDamageInfo->procEx |= PROC_EX_NORMAL_HIT;
  
@@ -11596,7 +11929,7 @@ index 00986af9e..64c02dd8e 100644
              calcDamageInfo->totalDamage += calcDamageInfo->totalDamage / 2;
  
              for (uint8 i = 0; i < m_weaponDamageInfo.weapon[calcDamageInfo->attackType].lines; i++)
-@@ -2656,10 +2706,35 @@ void Unit::AttackerStateUpdate(Unit* pVictim, WeaponAttackType attType, bool ext
+@@ -2656,10 +2711,35 @@ void Unit::AttackerStateUpdate(Unit* pVictim, WeaponAttackType attType, bool ext
          meleeDamageInfo.absorb += meleeDamageInfo.subDamage[i].absorb;
      }
  
@@ -11632,7 +11965,7 @@ index 00986af9e..64c02dd8e 100644
      uint32 totalAbsorb = 0;
      uint32 totalResist = 0;
  
-@@ -2711,6 +2786,19 @@ MeleeHitOutcome Unit::RollMeleeOutcomeAgainst(const Unit* pVictim, WeaponAttackT
+@@ -2711,6 +2791,19 @@ MeleeHitOutcome Unit::RollMeleeOutcomeAgainst(const Unit* pVictim, WeaponAttackT
      if (pVictim->GetCombatManager().IsInEvadeMode())
          return MELEE_HIT_EVADE;
  
@@ -11652,7 +11985,7 @@ index 00986af9e..64c02dd8e 100644
      Die<UnitCombatDieSide, UNIT_COMBAT_DIE_HIT, NUM_UNIT_COMBAT_DIE_SIDES> die;
      die.set(UNIT_COMBAT_DIE_MISS, CalculateEffectiveMissChance(pVictim, attType));
      if (pVictim->GetTypeId() == TYPEID_PLAYER && !pVictim->IsStandState() && CanCrit(attType))
-@@ -2829,6 +2917,13 @@ void Unit::SendMeleeAttackStop(const Unit& victim) const
+@@ -2829,6 +2922,13 @@ void Unit::SendMeleeAttackStop(const Unit& victim) const
  
  SpellMissInfo Unit::MeleeSpellHitResult(Unit* pVictim, SpellEntry const* spellInfo, uint32* heartbeatResistChance/* = nullptr*/)
  {
@@ -11666,10 +11999,14 @@ index 00986af9e..64c02dd8e 100644
      Die<UnitCombatDieSide, UNIT_COMBAT_DIE_HIT, NUM_UNIT_COMBAT_DIE_SIDES> die;
      die.set(UNIT_COMBAT_DIE_MISS, CalculateSpellMissChance(pVictim, SPELL_SCHOOL_MASK_NORMAL, spellInfo));
      die.set(UNIT_COMBAT_DIE_RESIST, CalculateSpellResistChance(pVictim, SPELL_SCHOOL_MASK_NORMAL, spellInfo));
-@@ -2924,6 +3019,21 @@ SpellMissInfo Unit::SpellHitResult(WorldObject* caster, Unit* pVictim, SpellEntr
+@@ -2924,6 +3024,25 @@ SpellMissInfo Unit::SpellHitResult(WorldObject* caster, Unit* pVictim, SpellEntr
  
          return SPELL_MISS_NONE;
      }
++
++    // Zelda of Warcraft: an enemy on guard blocks the hero's spell from the front
++    if (ZeldaGuardBlocksSpell(caster, pVictim, spellInfo))
++        return SPELL_MISS_BLOCK;
 +    // Zelda of Warcraft: a hero mid-roll dodges every harmful spell aimed at her
 +    if (caster != pVictim && ZeldaRolling(pVictim))
 +        return SPELL_MISS_DODGE;
@@ -11688,7 +12025,7 @@ index 00986af9e..64c02dd8e 100644
      // !!!UNHACKME: Self-resists suppression hack for channeled spells until spellInfo execution is modernized with effectmasks: Drain Soul, Blizzard, RoF
      if (pVictim == caster && IsChanneledSpell(spellInfo))
      {
-@@ -2942,7 +3052,8 @@ SpellMissInfo Unit::SpellHitResult(WorldObject* caster, Unit* pVictim, SpellEntr
+@@ -2942,7 +3061,8 @@ SpellMissInfo Unit::SpellHitResult(WorldObject* caster, Unit* pVictim, SpellEntr
      // Reflect (when available)
      if (reflectable)
      {
@@ -11698,7 +12035,7 @@ index 00986af9e..64c02dd8e 100644
          if (roll_chance_combat(chance))
              return SPELL_MISS_REFLECT;
      }
-@@ -3574,6 +3685,8 @@ float Unit::GetCritMultiplier(SpellSchoolMask dmgSchoolMask, uint32 creatureType
+@@ -3574,6 +3694,8 @@ float Unit::GetCritMultiplier(SpellSchoolMask dmgSchoolMask, uint32 creatureType
          if (creatureTypeMask)
              bonus += GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_CRIT_PERCENT_VERSUS, creatureTypeMask); // Creature slaying
          multiplier *= (1.0f + (bonus * pct));
@@ -11707,7 +12044,7 @@ index 00986af9e..64c02dd8e 100644
      }
      // Apply spellInfo mods
      if (spell)
-@@ -3603,7 +3716,16 @@ uint32 Unit::CalculateCritAmount(const Unit *victim, uint32 amount, const SpellE
+@@ -3603,7 +3725,16 @@ uint32 Unit::CalculateCritAmount(const Unit *victim, uint32 amount, const SpellE
          return 0;
      const SpellSchoolMask schoolMask = GetSpellSchoolMask(entry);
      const uint32 creatureTypeMask = (victim ? victim->GetCreatureTypeMask() : 0);
@@ -11725,7 +12062,7 @@ index 00986af9e..64c02dd8e 100644
      const SpellDmgClass dmgClass = SpellDmgClass(entry->DmgClass);
      const float ignoreReduction = 0.0f;
      const float taken = (victim ? victim->GetCritTakenMultiplier(schoolMask, dmgClass, ignoreReduction, heal) : 1.0f);
-@@ -3628,7 +3750,12 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
+@@ -3628,7 +3759,12 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
          SubDamageInfo& subDamage = meleeInfo->subDamage[i];
          const uint32 amount = subDamage.damage;
          const SpellSchoolMask schoolMask = subDamage.damageSchoolMask;
@@ -11739,7 +12076,7 @@ index 00986af9e..64c02dd8e 100644
          const float taken = (victim ? victim->GetCritTakenMultiplier(schoolMask, dmgClass, ignoreReduction) : 1.0f);
          const uint32 outgoing = uint32(amount * multiplier);
          // Crit amount can't be less than normal hit
-@@ -3643,7 +3770,7 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
+@@ -3643,7 +3779,7 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
  
  float Unit::GetHitChance(WeaponAttackType attackType) const
  {
@@ -11748,7 +12085,7 @@ index 00986af9e..64c02dd8e 100644
  }
  
  float Unit::GetHitChance(SpellSchoolMask schoolMask) const
-@@ -3923,6 +4050,9 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
+@@ -3923,6 +4059,9 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
          {
              int32 amount = GetResistance(SpellSchools(school));
              int32 penetration = attacker ? attacker->GetResistancePenetration(SpellSchools(school)) : 0;
@@ -11758,7 +12095,7 @@ index 00986af9e..64c02dd8e 100644
  
              // Modify by penetration, but can't go negative with it
              int32 result = (amount - penetration);
-@@ -3945,6 +4075,21 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
+@@ -3945,6 +4084,21 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
          percent += (float(resistance) / skill) * 100;
          // Pre-3.0: multiplied by 0.75
          percent *= 0.75f;
@@ -11780,7 +12117,7 @@ index 00986af9e..64c02dd8e 100644
          // Bonus resistance percent by positive level difference when calculating damage hit for NPCs only
          if (!binary && GetTypeId() == TYPEID_UNIT && !HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_PLAYER_CONTROLLED))
              percent += (0.4f * std::max(int32(GetSkillMaxForLevel(attacker) - skill), 0));
-@@ -4976,6 +5121,11 @@ bool Unit::RemoveNoStackAurasDueToAuraHolder(SpellAuraHolder* holder)
+@@ -4976,6 +5130,11 @@ bool Unit::RemoveNoStackAurasDueToAuraHolder(SpellAuraHolder* holder)
                  || (holder->GetTriggeredBy() && holder->GetTriggeredBy()->Id == existingSpellId))
              continue;
  
@@ -11792,7 +12129,7 @@ index 00986af9e..64c02dd8e 100644
          bool unique = false;
          bool personal = false;
          if (spellId == existingSpellId)
-@@ -6097,7 +6247,7 @@ void Unit::SendAttackStateUpdate(CalcDamageInfo* calcDamageInfo) const
+@@ -6097,7 +6256,7 @@ void Unit::SendAttackStateUpdate(CalcDamageInfo* calcDamageInfo) const
  
      WorldPacket data(SMSG_ATTACKERSTATEUPDATE, (4 + 8 + 8 + 4) + 1 + (lines * (4 + 4 + 4 + 4 + 4)) + (4 + 4 + 4 + 4));
  
@@ -11801,7 +12138,7 @@ index 00986af9e..64c02dd8e 100644
      data << calcDamageInfo->attacker->GetPackGUID();
      data << calcDamageInfo->target->GetPackGUID();
      data << uint32(calcDamageInfo->totalDamage);                // Total damage
-@@ -7002,6 +7152,15 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, SpellEffectIndex
+@@ -7002,6 +7161,15 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, SpellEffectIndex
              total += int32(ap_bonus * (GetTotalAttackPowerValue(IsSpellRequiresRangedAP(spellProto) ? RANGED_ATTACK : BASE_ATTACK) + ap_benefit));
          }
      }
@@ -11817,7 +12154,7 @@ index 00986af9e..64c02dd8e 100644
  
      if (benefit)
      {
-@@ -7050,7 +7209,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
+@@ -7050,7 +7218,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
  
      // Creature damage
      if (GetTypeId() == TYPEID_UNIT && !((Creature*)this)->IsPet())
@@ -11828,7 +12165,7 @@ index 00986af9e..64c02dd8e 100644
  
      AuraList const& mModDamagePercentDone = GetAurasByType(SPELL_AURA_MOD_DAMAGE_PERCENT_DONE);
      for (auto i : mModDamagePercentDone)
-@@ -7167,6 +7328,13 @@ int32 Unit::SpellBaseDamageBonusDone(SpellSchoolMask schoolMask)
+@@ -7167,6 +7337,13 @@ int32 Unit::SpellBaseDamageBonusDone(SpellSchoolMask schoolMask)
                  DoneAdvertisedBenefit += int32(GetStat(usedStat) * i->GetModifier()->m_amount / 100.0f);
              }
          }
@@ -11842,7 +12179,7 @@ index 00986af9e..64c02dd8e 100644
      }
      return DoneAdvertisedBenefit;
  }
-@@ -7309,6 +7477,13 @@ int32 Unit::SpellBaseHealingBonusDone(SpellSchoolMask schoolMask)
+@@ -7309,6 +7486,13 @@ int32 Unit::SpellBaseHealingBonusDone(SpellSchoolMask schoolMask)
              AdvertisedBenefit += int32(GetStat(usedStat) * i->GetModifier()->m_amount / 100.0f);
          }
      }
@@ -11856,7 +12193,7 @@ index 00986af9e..64c02dd8e 100644
      return AdvertisedBenefit;
  }
  
-@@ -7598,6 +7773,9 @@ uint32 Unit::MeleeDamageBonusDone(Unit* victim, uint32 pdamage, WeaponAttackType
+@@ -7598,6 +7782,9 @@ uint32 Unit::MeleeDamageBonusDone(Unit* victim, uint32 pdamage, WeaponAttackType
      {
          if (Player* modOwner = GetSpellModOwner())
              modOwner->ApplySpellMod(spellInfo->Id, damagetype == DOT ? SPELLMOD_DOT : SPELLMOD_DAMAGE, tmpDamage);
@@ -11866,7 +12203,7 @@ index 00986af9e..64c02dd8e 100644
      }
  
      // bonus result can be negative
-@@ -8095,6 +8273,13 @@ int32 Unit::ModifyPower(Powers power, int32 dVal)
+@@ -8095,6 +8282,13 @@ int32 Unit::ModifyPower(Powers power, int32 dVal)
      if (dVal == 0)
          return 0;
  
@@ -11880,7 +12217,7 @@ index 00986af9e..64c02dd8e 100644
      int32 curPower = (int32)GetPower(power);
  
      int32 val = dVal + curPower;
-@@ -8404,6 +8589,9 @@ void Unit::UpdateSpeed(UnitMoveType mtype, bool forced, float ratio)
+@@ -8404,6 +8598,9 @@ void Unit::UpdateSpeed(UnitMoveType mtype, bool forced, float ratio)
      // for player case, we look for some custom rates
      if (GetTypeId() == TYPEID_PLAYER)
      {
@@ -12235,13 +12572,27 @@ index 9634ef89d..f2c406a08 100644
              {
                  // schedule the next warning/reset
 diff --git a/src/game/MotionGenerators/MotionMaster.cpp b/src/game/MotionGenerators/MotionMaster.cpp
-index 68dc674d6..d91ad2bff 100644
+index 68dc674d6..856398b28 100644
 --- a/src/game/MotionGenerators/MotionMaster.cpp
 +++ b/src/game/MotionGenerators/MotionMaster.cpp
-@@ -572,6 +572,23 @@ void MotionMaster::MoveCharge(Unit& target, float speed, uint32 id/* = EVENT_CHA
+@@ -572,6 +572,37 @@ void MotionMaster::MoveCharge(Unit& target, float speed, uint32 id/* = EVENT_CHA
      Mutate(new EffectMovementGenerator(init, id, false));
  }
  
++void MotionMaster::MoveChargePath(std::vector<G3D::Vector3> const& path, float speed, float o, uint32 id/* = EVENT_CHARGE*/)
++{
++    if (m_owner->hasUnitState(UNIT_STAT_NO_FREE_MOVE) || path.size() < 2)
++        return;
++
++    Movement::MoveSplineInit init(*m_owner);
++    init.SetWalk(false);
++    init.SetVelocity(speed);
++    init.MovebyPath(Movement::PointsArray(path.begin(), path.end()));
++    init.SetFacing(o);
++
++    Mutate(new EffectMovementGenerator(init, id, false));
++}
++
 +void MotionMaster::MovePushedBack(Unit const& from, float dist, float speed)
 +{
 +    if (m_owner->hasUnitState(UNIT_STAT_NO_FREE_MOVE) || !m_owner->IsInWorld())
@@ -12263,12 +12614,15 @@ index 68dc674d6..d91ad2bff 100644
  {
      const float x = m_owner->GetPositionX(), y = m_owner->GetPositionY(), z = m_owner->GetPositionZ();
 diff --git a/src/game/MotionGenerators/MotionMaster.h b/src/game/MotionGenerators/MotionMaster.h
-index 09b927f41..065c3058f 100644
+index 09b927f41..6d97c0b8b 100644
 --- a/src/game/MotionGenerators/MotionMaster.h
 +++ b/src/game/MotionGenerators/MotionMaster.h
-@@ -159,6 +159,8 @@ class MotionMaster : private std::stack<MovementGenerator*>
+@@ -158,7 +158,11 @@ class MotionMaster : private std::stack<MovementGenerator*>
+         void MoveDistract(uint32 timer);
          void MoveCharge(float x, float y, float z, float speed, uint32 id = EVENT_CHARGE);
          void MoveCharge(Unit& target, float speed, uint32 id = EVENT_CHARGE);
++        // Zelda of Warcraft: a charge along a path (Dash Step's arc round an enemy), facing `o` at its end
++        void MoveChargePath(std::vector<G3D::Vector3> const& path, float speed, float o, uint32 id = EVENT_CHARGE);
          bool MoveFall(ObjectGuid guid = ObjectGuid(), uint32 relayId = 0);
 +        // Zelda of Warcraft: a quick slide away from a hit, still facing whoever struck
 +        void MovePushedBack(Unit const& from, float dist, float speed);

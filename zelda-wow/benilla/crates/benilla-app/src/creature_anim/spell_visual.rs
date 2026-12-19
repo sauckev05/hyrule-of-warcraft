@@ -344,6 +344,14 @@ pub(crate) fn held_strike_sound(
 }
 
 /// A kit's populated effect slots; a slot with no `SpellVisualEffectName` path is skipped.
+/// Zelda of Warcraft: Dash Step (the server's DASH_STEP_SPELL) plays Intercept's visual with its trail
+/// blue - the weapon streak's colour, and a blue copy of `ChargeTrail` that patch-Z ships
+/// (solo-wow/tools/blue_charge_trail.py) in its place. A deviation: no 1.12 kit is a blue charge.
+const ZELDA_DASH_STEP: u32 = 40064;
+const ZELDA_DASH_BLUE: u32 = 0x003c_9cff;
+const CHARGE_TRAIL: &str = "Spells\\ChargeTrail.mdx";
+const ZELDA_DASH_TRAIL: &str = "Spells\\ZeldaDashTrail.mdx";
+
 fn resolve_kit_effects(visuals: &SpellVisualCatalog, kit: &VisualKit) -> Vec<FxSlot> {
     kit.effects()
         .filter_map(|(tag, effect)| {
@@ -464,14 +472,24 @@ fn play_kit(
     }
     // The trail arm (`0x60d80a`), on the same terms; the reference dispatches it before the kit's
     // anim (`0x60f3c5`), so a kit with both fires its trail on its own swing.
-    if let Some(trail) = kit.trail_proc() {
+    if let Some(mut trail) = kit.trail_proc() {
+        if spell_id == ZELDA_DASH_STEP {
+            trail.packed = (trail.packed & 0xff00_0000) | ZELDA_DASH_BLUE;
+        }
         out.trails
             .write(crate::weapon_trail::TrailArm { entity, trail });
     }
     if !play.effects {
         return;
     }
-    let effects = resolve_kit_effects(visuals, kit);
+    let mut effects = resolve_kit_effects(visuals, kit);
+    if spell_id == ZELDA_DASH_STEP {
+        for fx in &mut effects {
+            if fx.path.eq_ignore_ascii_case(CHARGE_TRAIL) {
+                fx.path = ZELDA_DASH_TRAIL.to_string();
+            }
+        }
+    }
     if !effects.is_empty() {
         out.fx.write(SpellKitFx::Begin {
             entity,

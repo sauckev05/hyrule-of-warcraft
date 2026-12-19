@@ -58,7 +58,11 @@ RESURRECTION_VISUAL, REVIVED_VISUAL = 41, 7893
 # SpellVisuals of our own: {new id: the stock visual it is, without its precast and cast kits}
 # the plunge (ZeldaCommands.cpp, ZeldaPlungeLand): Thunder Clap's strike on each enemy hit, without its cast
 THUNDER_CLAP, THUNDER_CLAP_VISUAL, PLUNGE_HIT_VISUAL = 6343, 145, 7895
+# The Flurry Rush's swirl (7902): Sweeping Strikes' visual (211) with only its impact kit 353, InnerFire_Base's
+# swirl round the feet and its sound, played on the hero at every Flurry press (no holy hands, no cast anim)
+SWEEPING_STRIKES_VISUAL, FLURRY_SWEEP_VISUAL = 211, 7902
 IMPACT_ONLY_VISUALS = {SMITE_IMPACT_VISUAL: HOLY_SMITE_VISUAL, REVIVED_VISUAL: RESURRECTION_VISUAL,
+                       FLURRY_SWEEP_VISUAL: SWEEPING_STRIKES_VISUAL,
                        7894: 4599,          # Berserker's Fury (FURY_VISUAL: DEATH_WISH_VISUAL)
                        PLUNGE_HIT_VISUAL: THUNDER_CLAP_VISUAL}
 # SpellVisuals of our own with only a cast kit: {new id: (stock visual, cast kit)}. The plunge's ground:
@@ -73,7 +77,12 @@ UNTOUCHABLE_VISUAL, SEE_THROUGH_SOURCE = 7897, 6339
 # The fair heavy blow's wind-up glow (7901): Bloodlust's visual (6682) with only its state kit 108, the red
 # BloodLust_State_Hand glow on both hands - additive, so it shows on any outfit
 BLOODLUST_VISUAL, WINDUP_GLOW_VISUAL = 6682, 7901
-STATE_ONLY_VISUALS = {UNTOUCHABLE_VISUAL: SEE_THROUGH_SOURCE, WINDUP_GLOW_VISUAL: BLOODLUST_VISUAL}
+# The enemy guard's looks: a normal enemy's guard (7903) Power Word: Shield's bubble (visual 784, state kit 847
+# HolyDivineShield_State_Base); an elite's or boss's counter guard (7904) Recklessness' glow (visual 236, state
+# kit 825 Recklessness_Impact_Chest)
+PW_SHIELD_VISUAL, GUARD_VISUAL, RECKLESSNESS_VISUAL, COUNTER_GUARD_VISUAL = 784, 7903, 236, 7904
+STATE_ONLY_VISUALS = {UNTOUCHABLE_VISUAL: SEE_THROUGH_SOURCE, WINDUP_GLOW_VISUAL: BLOODLUST_VISUAL,
+                      GUARD_VISUAL: PW_SHIELD_VISUAL, COUNTER_GUARD_VISUAL: RECKLESSNESS_VISUAL}
 # SpellVisuals built from stock kits: {new id: (stock visual, [precast, cast, impact, state, statedone, channel])}.
 # The jump attack's hit (7898): Concussion Blow's impact kit 1666 (Slam_Impact_Chest, the enemy's flinch, a
 # metal crit clang). Its landing (7899), played on the hero with the hero among its hits: kit 1066 as the cast
@@ -397,16 +406,35 @@ SPELLS += [
 ]
 
 # The guard key without a shield (ZeldaCommands.cpp, HandleZeldaGuardCrushCommand / HandleZeldaDashCommand):
-# with a two-hander, Guard Crush - a 3-yard lunge ramming the flat of the blade into the enemy, one weapon swing
-# (a melee-class strike like the jump attack's, its damage set by the server, so it crits like melee; the same
-# Concussion Blow spark and clang). Into a heavy-blow wind-up it breaks the blow and staggers the enemy 2 sec.
-# With one-handers, Dash Step; dashed just before a heavy blow lands it gives a Flurry Rush: FLURRY_RUSH_HOLD, a
-# dummy aura on the enemy for 3 sec that the Zelda client shows as slow motion in blue (no visual of its own)
-GUARD_CRUSH, FLURRY_RUSH_HOLD = 40062, 40063
+# with a two-hander, Guard Crush - a straight 20-yard charge (Intercept's look and sound, played from Intercept
+# itself), the hero's body the hit box, each enemy in the way struck once by GUARD_CRUSH (one weapon swing, a
+# melee-class strike like the jump attack's, its damage set by the server; the Concussion Blow spark and clang);
+# a heavy blow or shadow ball being wound up, or a normal enemy's guard, is broken (2 sec stagger).
+# With one-handers, Dash Step - only while an enemy near is winding up or on guard: DASH_STEP is only its look
+# (Intercept's visual 29: ChargeTrail, the dust, the weapon streak, the sound - the Zelda client draws its trail
+# blue), an arc around to the enemy's back, then a Flurry Rush: FLURRY_RUSH_HOLD, a dummy aura on the enemy for
+# 3 sec that the Zelda client shows as slow motion in blue, and FLURRY_SWEEP, Sweeping Strikes' swirl, on the
+# hero at every press.
+# The enemy guard: GUARD (a normal enemy, once, at 30% health: 4 sec) and COUNTER_GUARD (an elite or boss, 2 sec,
+# when the hero starts charging): stuns the server puts on directly (the enemy holds still, facing where it
+# faced), in the Zelda client a guard pose; their looks are GUARD_VISUAL and COUNTER_GUARD_VISUAL
+GUARD_CRUSH, FLURRY_RUSH_HOLD, DASH_STEP, FLURRY_SWEEP, ENEMY_GUARD, COUNTER_GUARD = 40062, 40063, 40064, 40065, 40066, 40067
+INTERCEPT_VISUAL = 29
+# visual-only spells (an SMSG_SPELL_GO from the server shows them; no effects), set up as the plunge's are
+_VISUAL_ONLY = dict(Stances=0, PowerType=1, ManaCost=0, RangeIndex=3, SpellFamilyName=0, SpellFamilyFlags=0,
+                    EffectImplicitTargetA1=6, EffectImplicitTargetA2=6, EffectImplicitTargetB1=0,
+                    EffectImplicitTargetB2=0, EffectRadiusIndex1=0, EffectRadiusIndex2=0,
+                    Effect1=0, Effect2=0, EffectBasePoints1=0, EffectBasePoints2=0, EffectApplyAuraName2=0,
+                    DurationIndex=0)
+_GUARD_AURA = dict(Effect1=6, EffectApplyAuraName1=12, EffectBasePoints1=0, EffectDieSides1=1, EffectImplicitTargetA1=1,
+                   Effect2=0, EffectApplyAuraName2=0, EffectBasePoints2=0, Effect3=0, EffectApplyAuraName3=0,
+                   EffectBasePoints3=0, Attributes=CANT_CANCEL, AttributesEx=0, AuraInterruptFlags=0, Stances=0,
+                   SpellFamilyName=0, SpellFamilyFlags=0, DurationIndex=27, ManaCost=0, PowerType=0, RangeIndex=1)
 SPELLS += [
     (GUARD_CRUSH, LEAPING_STRIKE_SOURCE, 'Guard Crush',
-     'Lunge 3 yards and ram your two-hander into the enemy for one weapon swing. Into a heavy blow being wound '
-     'up, it breaks the blow and staggers the enemy for 2 sec. Two-handed weapons, the guard key, 15 rage.',
+     'Charge 20 yards straight ahead, striking every enemy in your way for one weapon swing. A heavy blow '
+     'being wound up, or an enemy on guard, is broken and the enemy staggered for 2 sec. Two-handed weapons, '
+     'the guard key, 15 rage.',
      dict(SpellVisual=JUMP_HIT_VISUAL)),
     (FLURRY_RUSH_HOLD, STEALTH, 'Flurry Rush', 'Caught in a Flurry Rush.',
      dict(Effect1=6, EffectApplyAuraName1=4, EffectBasePoints1=0, EffectDieSides1=1, EffectImplicitTargetA1=1,
@@ -414,6 +442,16 @@ SPELLS += [
           EffectBasePoints3=0, Attributes=CANT_CANCEL, AttributesEx=0, AuraInterruptFlags=0, Stances=0,
           SpellFamilyName=0, SpellFamilyFlags=0, DurationIndex=27, SpellVisual=0,
           ManaCost=0, PowerType=0, RangeIndex=1, tooltip='Caught in a Flurry Rush.')),
+    (DASH_STEP, THUNDER_CLAP, 'Dash Step',
+     'While an enemy near you winds up a heavy blow or a shadow ball, or is on guard: dash around to its back '
+     'and start a Flurry Rush. One-handed weapons, the guard key.',
+     dict(_VISUAL_ONLY, SpellVisual=INTERCEPT_VISUAL)),
+    (FLURRY_SWEEP, THUNDER_CLAP, 'Flurry Rush', '', dict(_VISUAL_ONLY, SpellVisual=FLURRY_SWEEP_VISUAL)),
+    (ENEMY_GUARD, STEALTH, 'Guard', 'On guard: blocks every blow from the front.',
+     dict(_GUARD_AURA, SpellVisual=GUARD_VISUAL, tooltip='On guard: blocks every blow from the front.')),
+    (COUNTER_GUARD, STEALTH, 'Counter Guard', 'On guard: a charged attack from the front is countered.',
+     dict(_GUARD_AURA, SpellVisual=COUNTER_GUARD_VISUAL,
+          tooltip='On guard: a charged attack from the front is countered.')),
 ]
 
 # stock items changed in place: {item entry: {item_template column: value}}

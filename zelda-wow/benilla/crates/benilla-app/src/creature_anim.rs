@@ -527,6 +527,7 @@ mod driver;
 pub(crate) use driver::oneshot_is_live;
 /// Zelda of Warcraft: the sword combo's swings, asked for by the ZeldaControls addon.
 mod zelda_swing;
+mod zelda_guard;
 mod zelda_windup;
 pub(crate) use zelda_windup::{ZeldaWindupTint, FAIR_STOMP};
 use driver::{drive_animations, drive_hand_grip};
@@ -896,6 +897,13 @@ impl Plugin for CreatureAnimPlugin {
                         .before(crate::entities::EntityVisualsSet),
                     zelda_windup::zelda_windup_tint.before(crate::aura_visual::apply_aura_tint),
                 ),
+            )
+            // Zelda of Warcraft: an enemy on guard held in its guard pose.
+            .add_systems(
+                Update,
+                zelda_guard::zelda_guard_pose
+                    .after(drive_animations)
+                    .before(crate::entities::EntityVisualsSet),
             )
             // The CharProc 11 freeze, after the driver so this frame's arms are in when it holds
             // the clocks: Ice Block's cast one-shot is armed, then never advances.
