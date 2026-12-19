@@ -529,13 +529,14 @@ function ZeldaControls_Target(state)
 	end
 end
 
--- default keys, applied once per account (version 5: sword 1, bow 2, shield 3, boomerang 4, roll 5,
+-- default keys, applied once per account (version 5: sword 1, bow 2, shield 3, boomerang 4, roll 5 - since
+-- version 10 the guard key is 2 and the bow 3,
 -- Shift+Q/E side roll, Shift+S backflip; lock-on is a tap of the Shift key itself, watched below,
 -- since WoW cannot bind a lone modifier key)
 local DEFAULT_KEYS = {
 	{ "1", "ZELDA_ATTACK" },
-	{ "2", "ZELDA_BOW" },
-	{ "3", "ZELDA_SHIELD" },
+	{ "2", "ZELDA_SHIELD" },
+	{ "3", "ZELDA_BOW" },
 	{ "4", "ZELDA_HOOK" },
 	{ "5", "ZELDA_ROLL" },
 	{ "6", "ZELDA_POTION" },
@@ -544,8 +545,8 @@ local DEFAULT_KEYS = {
 	{ "9", "ZELDA_SUBSCREEN" },
 	-- the number pad's 1-9 do the same as the top row's
 	{ "NUMPAD1", "ZELDA_ATTACK" },
-	{ "NUMPAD2", "ZELDA_BOW" },
-	{ "NUMPAD3", "ZELDA_SHIELD" },
+	{ "NUMPAD2", "ZELDA_SHIELD" },
+	{ "NUMPAD3", "ZELDA_BOW" },
 	{ "NUMPAD4", "ZELDA_HOOK" },
 	{ "NUMPAD5", "ZELDA_ROLL" },
 	{ "NUMPAD6", "ZELDA_POTION" },
@@ -560,8 +561,8 @@ local DEFAULT_KEYS = {
 }
 -- keys older versions used; freed if they still hold a Zelda move
 local OLD_KEYS = { "F", "G", "R", "V", "H", "Z", "SHIFT-W", "SHIFT-A", "SHIFT-D" }
-local KEYS_VERSION = 9
-local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; Earthbreaker in Berserker Stance: 3 s charge, only with full rage; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold; without a shield: Guard Crush with a two-hander, a 20-yard charge; Dash Step with one-handers when a blue ! shows over your head - round the enemy's back into a Flurry Rush), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
+local KEYS_VERSION = 10
+local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; Earthbreaker in Berserker Stance: 3 s charge, only with full rage; 50 rage), 2 shield (hold; without a shield: Guard Crush with a two-hander, a 20-yard charge; Dash Step with one-handers when a blue ! shows over your head - round the enemy's back into a Flurry Rush), 3 bow (hold = charged shot: double damage, a sure critical strike), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
 
 local frame = CreateFrame("Frame", "ZeldaControlsFrame", UIParent)
 frame:RegisterEvent("VARIABLES_LOADED")
@@ -582,6 +583,11 @@ frame:SetScript("OnEvent", function()
 			if was < 8 then
 				SetBinding("Q", "ZELDA_STANCE_PREV")
 				SetBinding("E", "ZELDA_STANCE_NEXT")
+			end
+			-- version 10: the guard key (shield, Guard Crush, Dash Step) on 2 and the bow on 3
+			if was < 10 then
+				SetBinding("2", "ZELDA_SHIELD")
+				SetBinding("3", "ZELDA_BOW")
 			end
 			-- version 9: the number pad's 1-9 copy whatever the top row's 1-9 do
 			for i = 1, 9 do

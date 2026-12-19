@@ -1550,3 +1550,8 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Rage no longer drains out of combat: PC mangosd.conf Rate.Rage.Loss = 1 -> 0 (f6f72544; backup
     mangosd.conf.before-rage 4b673cc5), and the CI conf template (mangosd.conf.dist.in) set to 0 too.
   - mangosd (32c83e9f), benilla (8a7e0b9b), 006, addon unchanged. .ztest and the zelda log lines still in.
+- 2026-12-19 keys swapped (user: "swap the bottom 2 and 3 since im still using bottom 3 to make the key2
+  abilities"): ZeldaControls KEYS_VERSION 10 - 2 (and NUMPAD2) = ZELDA_SHIELD (shield / Guard Crush / Dash Step),
+  3 (and NUMPAD3) = ZELDA_BOW; accounts on 5-9 get the swap on next load (SetBinding + SaveBindings), new ones
+  get it from DEFAULT_KEYS; HELP text and setup.ps1's message updated. From now on "key 2" really is the guard key.
+  Installed ZeldaControls.lua 8d45a9de (ZeldaControls.lua.before-keyswap 8b7c0a9b).
