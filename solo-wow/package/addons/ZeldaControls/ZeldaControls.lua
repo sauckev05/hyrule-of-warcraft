@@ -428,28 +428,22 @@ local guardKind = 1
 -- The guard key without a shield (the weapon parry is gone):
 -- - a two-hander: Guard Crush (".zcrush", locked on ".zcrush l"), a 20-yard charge straight ahead with
 --   Intercept's look, striking every enemy in the way - a heavy blow being wound up (the red glow) or an
---   enemy's guard is broken, the enemy staggered 2 s; 15 rage, every 6 s (the server says when not);
+--   enemy's guard is broken, the enemy staggered 2 s; 15 rage, no cooldown;
 -- - one-handers: Dash Step (".zdash"), only while an enemy near is winding up or on guard - the server says
---   so ("ZDASH:1" / "ZDASH:0") and the DASH STEP prompt shows - a dash round to its back into a Flurry Rush.
+--   so ("ZDASH:1" / "ZDASH:0") and a blue "!" shows over the hero's head - a dash round to its back into a Flurry Rush.
 local dashOpen = false
-local dashPrompt = CreateFrame("Frame", "ZeldaDashPrompt", UIParent)
-dashPrompt:SetWidth(170)
-dashPrompt:SetHeight(30)
-dashPrompt:SetPoint("CENTER", UIParent, "CENTER", 0, -120)
-dashPrompt:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 12,
-	insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-dashPrompt:SetBackdropColor(0.1, 0.35, 0.75, 0.85)
-local dashPromptText = dashPrompt:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-dashPromptText:SetPoint("CENTER", dashPrompt, "CENTER", 0, 0)
-dashPromptText:SetText("|cffffffffDASH STEP  [2]|r")
-dashPrompt:Hide()
+-- the cue: a blue "!" over the hero's head (the Zelda client's ZeldaGuardAnim(7, on))
+local function DashCue(on)
+	if ZeldaGuardAnim then
+		ZeldaGuardAnim(7, on)
+	end
+end
 local dashEvents = CreateFrame("Frame")
 dashEvents:RegisterEvent("CHAT_MSG_SYSTEM")
 dashEvents:SetScript("OnEvent", function()
 	if arg1 and string.sub(arg1, 1, 6) == "ZDASH:" then
 		dashOpen = string.sub(arg1, 7, 7) == "1"
-		if dashOpen then dashPrompt:Show() else dashPrompt:Hide() end
+		DashCue(dashOpen)
 	end
 end)
 
@@ -463,7 +457,7 @@ function ZeldaControls_GuardMove()
 	end
 	if dashOpen then
 		dashOpen = false
-		dashPrompt:Hide()
+		DashCue(false)
 		ZeldaControls_Command(".zdash")
 	end
 end
@@ -567,7 +561,7 @@ local DEFAULT_KEYS = {
 -- keys older versions used; freed if they still hold a Zelda move
 local OLD_KEYS = { "F", "G", "R", "V", "H", "Z", "SHIFT-W", "SHIFT-A", "SHIFT-D" }
 local KEYS_VERSION = 9
-local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; Earthbreaker in Berserker Stance: 3 s charge, only with full rage; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold; without a shield: Guard Crush with a two-hander, a 20-yard charge; Dash Step with one-handers when DASH STEP shows - round the enemy's back into a Flurry Rush), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
+local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; Earthbreaker in Berserker Stance: 3 s charge, only with full rage; 50 rage), 2 bow (hold = charged shot: double damage, a sure critical strike), 3 shield (hold; without a shield: Guard Crush with a two-hander, a 20-yard charge; Dash Step with one-handers when a blue ! shows over your head - round the enemy's back into a Flurry Rush), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
 
 local frame = CreateFrame("Frame", "ZeldaControlsFrame", UIParent)
 frame:RegisterEvent("VARIABLES_LOADED")

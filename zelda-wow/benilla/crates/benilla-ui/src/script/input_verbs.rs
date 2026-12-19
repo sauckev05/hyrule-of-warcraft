@@ -392,8 +392,9 @@ pub(super) fn install(lua: &Lua) -> mlua::Result<()> {
                 Some(Value::Number(n)) => n as i64,
                 _ => 1,
             };
-            // 1 shield, 2 parry, 3 the bow's draw, 6 Earthbreaker's charge (4 and 5 are the client's own)
-            let kind = if kind == 6 { 6 } else { kind.clamp(1, 3) as u8 };
+            // 1 shield, 2 parry, 3 the bow's draw, 6 Earthbreaker's charge (4 and 5 are the client's own),
+            // 7 the blue `!` over the hero's head (a Dash Step is open)
+            let kind = if kind == 6 || kind == 7 { kind as u8 } else { kind.clamp(1, 3) as u8 };
             // kind 3/6, drawn while the attack charges: how long reaching the pose takes; on a let-go, a
             // negative time is a cancel (no blow)
             let secs = match secs {

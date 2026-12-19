@@ -81,8 +81,12 @@ BLOODLUST_VISUAL, WINDUP_GLOW_VISUAL = 6682, 7901
 # HolyDivineShield_State_Base); an elite's or boss's counter guard (7904) Recklessness' glow (visual 236, state
 # kit 825 Recklessness_Impact_Chest)
 PW_SHIELD_VISUAL, GUARD_VISUAL, RECKLESSNESS_VISUAL, COUNTER_GUARD_VISUAL = 784, 7903, 236, 7904
+# The Flurry Rush's lasting swirl round the hero (7905): Adrenaline Rush's state kit 3854
+# (adrenalinerush_cast_base, a swirl at the feet), as Sweeping Strikes' own swirl is too faint to see
+ADRENALINE_RUSH_VISUAL, FLURRY_SWIRL_VISUAL = 3260, 7905
 STATE_ONLY_VISUALS = {UNTOUCHABLE_VISUAL: SEE_THROUGH_SOURCE, WINDUP_GLOW_VISUAL: BLOODLUST_VISUAL,
-                      GUARD_VISUAL: PW_SHIELD_VISUAL, COUNTER_GUARD_VISUAL: RECKLESSNESS_VISUAL}
+                      GUARD_VISUAL: PW_SHIELD_VISUAL, COUNTER_GUARD_VISUAL: RECKLESSNESS_VISUAL,
+                      FLURRY_SWIRL_VISUAL: ADRENALINE_RUSH_VISUAL}
 # SpellVisuals built from stock kits: {new id: (stock visual, [precast, cast, impact, state, statedone, channel])}.
 # The jump attack's hit (7898): Concussion Blow's impact kit 1666 (Slam_Impact_Chest, the enemy's flinch, a
 # metal crit clang). Its landing (7899), played on the hero with the hero among its hits: kit 1066 as the cast
@@ -419,6 +423,7 @@ SPELLS += [
 # when the hero starts charging): stuns the server puts on directly (the enemy holds still, facing where it
 # faced), in the Zelda client a guard pose; their looks are GUARD_VISUAL and COUNTER_GUARD_VISUAL
 GUARD_CRUSH, FLURRY_RUSH_HOLD, DASH_STEP, FLURRY_SWEEP, ENEMY_GUARD, COUNTER_GUARD = 40062, 40063, 40064, 40065, 40066, 40067
+FLURRY_SWIRL = 40068
 INTERCEPT_VISUAL = 29
 # visual-only spells (an SMSG_SPELL_GO from the server shows them; no effects), set up as the plunge's are
 _VISUAL_ONLY = dict(Stances=0, PowerType=1, ManaCost=0, RangeIndex=3, SpellFamilyName=0, SpellFamilyFlags=0,
@@ -434,7 +439,7 @@ SPELLS += [
     (GUARD_CRUSH, LEAPING_STRIKE_SOURCE, 'Guard Crush',
      'Charge 20 yards straight ahead, striking every enemy in your way for one weapon swing. A heavy blow '
      'being wound up, or an enemy on guard, is broken and the enemy staggered for 2 sec. Two-handed weapons, '
-     'the guard key, 15 rage.',
+     'the guard key, 15 rage, no cooldown.',
      dict(SpellVisual=JUMP_HIT_VISUAL)),
     (FLURRY_RUSH_HOLD, STEALTH, 'Flurry Rush', 'Caught in a Flurry Rush.',
      dict(Effect1=6, EffectApplyAuraName1=4, EffectBasePoints1=0, EffectDieSides1=1, EffectImplicitTargetA1=1,
@@ -449,6 +454,12 @@ SPELLS += [
     (FLURRY_SWEEP, THUNDER_CLAP, 'Flurry Rush', '', dict(_VISUAL_ONLY, SpellVisual=FLURRY_SWEEP_VISUAL)),
     (ENEMY_GUARD, STEALTH, 'Guard', 'On guard: blocks every blow from the front.',
      dict(_GUARD_AURA, SpellVisual=GUARD_VISUAL, tooltip='On guard: blocks every blow from the front.')),
+    (FLURRY_SWIRL, STEALTH, 'Flurry Rush', 'In a Flurry Rush: every sword press strikes at once.',
+     dict(Effect1=6, EffectApplyAuraName1=4, EffectBasePoints1=0, EffectDieSides1=1, EffectImplicitTargetA1=1,
+          Effect2=0, EffectApplyAuraName2=0, EffectBasePoints2=0, Effect3=0, EffectApplyAuraName3=0,
+          EffectBasePoints3=0, Attributes=CANT_CANCEL, AttributesEx=0, AuraInterruptFlags=0, Stances=0,
+          SpellFamilyName=0, SpellFamilyFlags=0, DurationIndex=27, SpellVisual=FLURRY_SWIRL_VISUAL,
+          ManaCost=0, PowerType=0, RangeIndex=1, tooltip='In a Flurry Rush: every sword press strikes at once.')),
     (COUNTER_GUARD, STEALTH, 'Counter Guard', 'On guard: a charged attack from the front is countered.',
      dict(_GUARD_AURA, SpellVisual=COUNTER_GUARD_VISUAL,
           tooltip='On guard: a charged attack from the front is countered.')),

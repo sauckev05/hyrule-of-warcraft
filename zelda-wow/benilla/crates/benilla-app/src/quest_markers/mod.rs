@@ -72,6 +72,15 @@ fn marker_model(status: u32) -> Option<&'static str> {
     }
 }
 
+/// Zelda of Warcraft: the blue `!` over the hero's own head while a Dash Step is open (the server's
+/// "ZDASH:1"; ZeldaControls turns it on and off with `ZeldaGuardAnim(7, on)`). It is the reference's
+/// unreachable file index 5, `TalkToMeBlue`, seated as any marker is.
+#[derive(Resource, Default)]
+pub(crate) struct ZeldaOverheadMark {
+    pub(crate) on: bool,
+}
+const ZELDA_MARK_MODEL: &str = "Interface\\Buttons\\TalkToMeBlue.m2";
+
 /// One live marker's root and model; a status change swaps the whole instance (`0x607480`).
 struct MarkerInst {
     root: Entity,
@@ -136,6 +145,7 @@ fn sync_markers(
     anchors: Query<&BoneAttach>,
     mounts: Query<(), With<crate::entities::mount::MountChild>>,
     mut live: Local<HashMap<u64, MarkerInst>>,
+    zelda_mark: (Option<Res<ZeldaOverheadMark>>, Option<Res<crate::net::SelfGuid>>),
 ) {
     if assets.is_none() {
         return; // no client data: nothing could build
@@ -175,6 +185,11 @@ fn sync_markers(
             desired_by_npc
                 .entry(guid.0)
                 .or_insert("Interface\\Buttons\\TalkToMeGreen.m2");
+        }
+    }
+    if let (Some(mark), Some(me)) = (zelda_mark.0.as_deref(), zelda_mark.1.and_then(|g| g.0)) {
+        if mark.on && index.0.contains_key(&me) {
+            desired_by_npc.insert(me, ZELDA_MARK_MODEL);
         }
     }
     // Spawn / swap.
@@ -514,6 +529,7 @@ pub(crate) struct QuestMarkersPlugin;
 
 impl Plugin for QuestMarkersPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<ZeldaOverheadMark>();
         app.add_systems(
             Update,
             (

@@ -38,6 +38,7 @@ pub(crate) fn apply_script_calls(
         Option<ResMut<crate::minimap::ZeldaBigMap>>,
         Option<ResMut<crate::ui_tabard::TabardDesign>>,
         Option<ResMut<crate::player::ZeldaRollRequest>>,
+        Option<ResMut<crate::quest_markers::ZeldaOverheadMark>>,
     ),
 ) {
     let Some(mut script) = script else {
@@ -98,6 +99,12 @@ pub(crate) fn apply_script_calls(
                     } else {
                         swings.0.push((step, seconds));
                     }
+                }
+            }
+            // kind 7: the blue `!` over the hero's head (a Dash Step is open), on while `held`
+            ScriptCall::ZeldaGuard { kind: 7, held, .. } => {
+                if let Some(mark) = zelda.5.as_deref_mut() {
+                    mark.on = held;
                 }
             }
             ScriptCall::ZeldaGuard { kind, held, secs } => {
