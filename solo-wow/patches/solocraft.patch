@@ -13366,3 +13366,16 @@ index e344c52c1..c5084ddd5 100644
      }
  }
  
+diff --git a/src/mangosd/mangosd.conf.dist.in b/src/mangosd/mangosd.conf.dist.in
+index 18013abb6..64ccde477 100644
+--- a/src/mangosd/mangosd.conf.dist.in
++++ b/src/mangosd/mangosd.conf.dist.in
+@@ -1491,7 +1491,7 @@ Visibility.AIRelocationNotifyDelay = 1000
+ Rate.Health = 1
+ Rate.Mana = 1
+ Rate.Rage.Income = 1
+-Rate.Rage.Loss = 1
++Rate.Rage.Loss = 0
+ Rate.Focus = 1
+ Rate.Loyalty = 1
+ Rate.Energy = 1

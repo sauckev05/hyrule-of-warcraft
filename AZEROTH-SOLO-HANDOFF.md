@@ -1541,3 +1541,12 @@ installed on the PC with models in `E:\.ollama` (unused).
     66f0b36c), patch-Z 1923a5f7 (= f157e5b5 + Spell.dbc 40068/40062 text + SpellVisual 7905; patch-Z.MPQ.before-fix3
     f157e5b5), 006 6e62547a (006_mastery.sql.before-fix3 c6431dce), ZeldaControls.lua 8b7c0a9b
     (ZeldaControls.lua.before-fix3 d3268e64). .ztest and the zelda log lines still in.
+- 2026-12-19 guard test round 2 (user: "everything else is perfect"). Server.log confirms: a normal test enemy
+  stepped back and guarded at 23%; counter guards rose on .zcharge (skips logged: "casting", "stunned"); a counter
+  fired. Changes (commit after 173de774):
+  - The normal enemy's guard look: Shield Wall's instead of the bubble - SpellVisual 7903 is now KIT_VISUALS
+    (source 345 Shield Wall, state kit = its impact kit 158: DefensiveStance_Impact_Chest + sound 3660).
+    Installed patch-Z 26fe6250 (patch-Z.MPQ.before-shieldwall 1923a5f7; only SpellVisual row 7903 state 847 -> 158).
+  - Rage no longer drains out of combat: PC mangosd.conf Rate.Rage.Loss = 1 -> 0 (f6f72544; backup
+    mangosd.conf.before-rage 4b673cc5), and the CI conf template (mangosd.conf.dist.in) set to 0 too.
+  - mangosd (32c83e9f), benilla (8a7e0b9b), 006, addon unchanged. .ztest and the zelda log lines still in.

@@ -77,15 +77,17 @@ UNTOUCHABLE_VISUAL, SEE_THROUGH_SOURCE = 7897, 6339
 # The fair heavy blow's wind-up glow (7901): Bloodlust's visual (6682) with only its state kit 108, the red
 # BloodLust_State_Hand glow on both hands - additive, so it shows on any outfit
 BLOODLUST_VISUAL, WINDUP_GLOW_VISUAL = 6682, 7901
-# The enemy guard's looks: a normal enemy's guard (7903) Power Word: Shield's bubble (visual 784, state kit 847
-# HolyDivineShield_State_Base); an elite's or boss's counter guard (7904) Recklessness' glow (visual 236, state
+# The enemy guard's looks: a normal enemy's guard (7903) Shield Wall's (visual 345: its impact kit 158,
+# DefensiveStance_Impact_Chest and its sound, worn as the guard's state kit; the user's pick over Power Word:
+# Shield's bubble, visual 784); an elite's or boss's counter guard (7904) Recklessness' glow (visual 236, state
 # kit 825 Recklessness_Impact_Chest)
-PW_SHIELD_VISUAL, GUARD_VISUAL, RECKLESSNESS_VISUAL, COUNTER_GUARD_VISUAL = 784, 7903, 236, 7904
+SHIELD_WALL_VISUAL, SHIELD_WALL_IMPACT_KIT = 345, 158
+GUARD_VISUAL, RECKLESSNESS_VISUAL, COUNTER_GUARD_VISUAL = 7903, 236, 7904
 # The Flurry Rush's lasting swirl round the hero (7905): Adrenaline Rush's state kit 3854
 # (adrenalinerush_cast_base, a swirl at the feet), as Sweeping Strikes' own swirl is too faint to see
 ADRENALINE_RUSH_VISUAL, FLURRY_SWIRL_VISUAL = 3260, 7905
 STATE_ONLY_VISUALS = {UNTOUCHABLE_VISUAL: SEE_THROUGH_SOURCE, WINDUP_GLOW_VISUAL: BLOODLUST_VISUAL,
-                      GUARD_VISUAL: PW_SHIELD_VISUAL, COUNTER_GUARD_VISUAL: RECKLESSNESS_VISUAL,
+                      COUNTER_GUARD_VISUAL: RECKLESSNESS_VISUAL,
                       FLURRY_SWIRL_VISUAL: ADRENALINE_RUSH_VISUAL}
 # SpellVisuals built from stock kits: {new id: (stock visual, [precast, cast, impact, state, statedone, channel])}.
 # The jump attack's hit (7898): Concussion Blow's impact kit 1666 (Slam_Impact_Chest, the enemy's flinch, a
@@ -95,7 +97,9 @@ STATE_ONLY_VISUALS = {UNTOUCHABLE_VISUAL: SEE_THROUGH_SOURCE, WINDUP_GLOW_VISUAL
 KIT_VISUALS = {7898: (2719, [0, 0, 1666, 0, 0, 0]), 7899: (2719, [0, 1066, 1284, 0, 0, 0]),
                # the fair-fight heavy blow's wind-up (7900): kit 324 as its precast, Heroic Strike's cast kit,
                # only the Special1H swing (anim 57) and nothing else; the Zelda client holds it drawn back
-               7900: (2719, [324, 0, 0, 0, 0, 0])}
+               7900: (2719, [324, 0, 0, 0, 0, 0]),
+               # the normal enemy's guard (7903): Shield Wall's look as its state kit
+               GUARD_VISUAL: (SHIELD_WALL_VISUAL, [0, 0, 0, SHIELD_WALL_IMPACT_KIT, 0, 0])}
 # Reforged in the Black Anvil (story.py): using the anvil starts a 30-second blacksmithing cast - Copper
 # Bracers' hammering at the anvil (SpellVisual 395), without its hammer, anvil, bars or bracers - and
 # its end completes the quest (ZeldaCommands.cpp, ZeldaGameObjectUse / ZeldaSpellFinished)
