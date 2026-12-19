@@ -1517,3 +1517,27 @@ installed on the PC with models in `E:\.ollama` (unused).
   REMOVE .ztest (and the log lines if noisy) after the test.
   Installed: mangosd 5507ab20 (mangosd.before-ztest2.exe de54515f; mangosd.before-ztest.exe is the OLD one from
   the heavy-blow test), benilla a66002c9 (benilla.before-ztest.exe 39cb8eef). Patch-Z, 006, addon unchanged.
+- 2026-12-18 ~23:00 guard test round 1 results + fixes (commit 8f796dd5). Server.log of the test: only "elite" test
+  enemies were summoned (no "normal"), no counter guard ever fired (no .zcharge reached the server near them, or
+  none was sent - now logged), Dash Step and Guard Crush worked (blue trail seen). User's notes and the fixes:
+  - "enemies under 30% dont use guard": elites never 30%-guard by design (counter guard only); for normal enemies a
+    hit could kill past 30% between the 200 ms scans -> Unit::DealDamage now calls ZeldaEnemyGuardHold: a player's
+    hit that would take a normal enemy (guard unused) from above 30% to/below it stops at 30% and the guard is
+    triggered at once (step back, aura 450 ms later). ".zcharge" logs the attackers and each skip reason.
+  - Dash Step: the enemy now freezes when the dash STARTS (interrupt, glow off, HEAVY_STAGGER for the dash time +
+    400 ms, unless already guarding) so it can't turn to face the hero before he lands behind it.
+  - Sweeping Strikes swirl not seen (SPELL_GO 40065 arrives, hits=1, impact kit 353 InnerFire_Base is faint):
+    kept, plus FLURRY_SWIRL 40068 forced on the hero for the 3 s Flurry (state-only visual 7905 = Adrenaline Rush
+    3260's state kit 3854, adrenalinerush_cast_base).
+  - Flurry Rush presses: t_meleeMultiplier 0.2 (20% of a weapon swing each).
+  - Guard Crush: no cooldown (rage 15 kept; one charge at a time).
+  - The Dash Step cue: the DASH STEP [2] box removed; a blue "!" over the hero's head instead - Benilla
+    quest_markers::ZeldaOverheadMark (TalkToMeBlue.m2 from interface.MPQ, seated like a quest marker over our own
+    SelfGuid), switched by the addon with ZeldaGuardAnim(7, on) on "ZDASH:1/0" (script_calls kind 7).
+  - AGAIN the PC's benilla.exe had been replaced by an unrecorded 253 MB build (66f0b36c, mtime 2026-12-18 21:43,
+    between my install and the user's test; it had the key-2 code since the blue trail showed) - kept as
+    benilla.before-fix3.exe. Another workflow also pushes to the repo (6ead3278, build-windows); unknown source.
+  - Installed: mangosd 32c83e9f (mangosd.before-fix3.exe 5507ab20), benilla 8a7e0b9b (benilla.before-fix3.exe
+    66f0b36c), patch-Z 1923a5f7 (= f157e5b5 + Spell.dbc 40068/40062 text + SpellVisual 7905; patch-Z.MPQ.before-fix3
+    f157e5b5), 006 6e62547a (006_mastery.sql.before-fix3 c6431dce), ZeldaControls.lua 8b7c0a9b
+    (ZeldaControls.lua.before-fix3 d3268e64). .ztest and the zelda log lines still in.
