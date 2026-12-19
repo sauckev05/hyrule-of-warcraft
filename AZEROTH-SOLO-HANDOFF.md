@@ -1438,3 +1438,25 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Installed: mangosd 574b09da (mangosd.before-key2.exe 37f5701a), benilla ce67a5a7 (benilla.before-key2.exe
     da5e620f), patch-Z 46a27cf8 (patch-Z.MPQ.before-key2 57a73cdb), 006 df98dae8 (006_mastery.sql.before-key2
     08e54b4d), ZeldaControls.lua 02fcf50b (ZeldaControls.lua.before-key2 c6212ee5).
+
+## Key-2 v2 + enemy guard: concept renders (sent 2026-12-18 evening, NOT installed, waiting for approval)
+- User's test notes on the installed key-2 moves: Guard Crush -> a straight 20 yd Intercept-style charge (Intercept's
+  animation and sound, keep the hit effect), no target needed, the body is the hit box, every enemy in the way hit.
+  Dash Step -> Intercept animation + sound with a BLUE trail, goes around to the enemy's back and starts the Flurry
+  Rush there, with Sweeping Strikes' swirl (user: "swirling effect"); usable ONLY while an enemy is using a heavy blow
+  or a shadow ball, or is on guard.
+- Enemy guard (new). User's answers: damage over time applied before a guard keeps ticking. Normal enemies: guard
+  only at low health, once per fight, step back first, 4 s, they don't move or turn; blocks all hits and effects
+  except Guard Crush, Dash Step, Earthbreaker, the Shield Slam charge attack, the plunge, hits from behind. Elites and
+  bosses (replaces the 4 s guard for them): a 2 s guard the moment the hero starts charging, no step back, 2 s
+  cooldown, can't be broken by any ability; a charged attack landing during it -> counterattack (stun + damage of
+  their best attack); holding past the 2 s lets the charged attack land.
+- Renders: guard_crush_v2_charge.png, dash_step_v2_behind.png, enemy_guard_concept.png (Claude outputs; scripts
+  solo-wow/tools/key2_render/render_crush_charge.py, render_dash_behind.py, render_enemy_guard.py; creature
+  bodies from the /tmp/crx dumps, CombatWound 9 held at its brace).
+- Proposals on the sheets: Guard Crush 15 rage / 6 s, ~0.8 s, ~2 yd wide, stops at walls/drops/deep water, breaks
+  wind-ups and normal guards, passes harmlessly through the elite counter guard. Dash Step: 10 yd, locked target
+  first else nearest qualifying, lands 1.5 yd behind, ~0.4 s, breaks the wind-up, once per wind-up/guard; asks to
+  confirm the elite counter guard does NOT open it. Normal guard at 30% health, pale bubble. Counter guard triggers
+  on any charge bar (Spin, Earthbreaker, Shield Slam, Charged Shot) within 10 yd; counter = 2 s stun + their heavy
+  blow's damage (casters: shadow ball); other hits into it just Blocked.
