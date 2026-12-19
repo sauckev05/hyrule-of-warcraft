@@ -1567,3 +1567,25 @@ installed on the PC with models in `E:\.ollama` (unused).
   of the flinch. Full: down 3 s (bosses 2 s) - humanoids kneel (141 SpellKneelLoop), other bodies Death (1) held
   at 0.3 (golem 0.45) - stars, "Staggered!", wind-up broken, +50% damage taken; then 5 s immune. Today's short
   staggers (guard broken, shield block, Flurry hold) to use the reel pose (CombatCritical held at 0.3).
+- 2026-12-19 step 5 stagger IMPLEMENTED (user: "looks perfect now import it into the game to test it"), commit
+  8cb1641f (CI runs 50546744301 solo / 50546744244 zelda):
+  - Server (solocraft.patch, ZeldaCommands.cpp "stagger (step 5)" block before .zcharge): s_staggers per enemy
+    {meter, lastHit, immuneUntil}; caps normal 100 / elite or rare 200 / boss 400 (ZeldaStaggerCap). Points
+    (ZeldaStaggerPoints) as in the proposal; t_staggerScale = 1.5 on the combo's 3rd slash; Spin via
+    t_meleeMultiplier > 1, Flurry via t_guardPierce. ZeldaStaggerHit called in Unit::DealDamage before
+    ZeldaEnemyGuardHold: an enemy already down takes x1.5 and fills nothing. Break at full (not while a COUNTER_GUARD
+    is up, not on a killing hit): interrupt, remove wind-up glow / ENEMY_GUARD / 40070 / HEAVY_STAGGER, force
+    STAGGER_DOWN 40069 3 s (boss 2 s), "<name> is staggered!", then 5 s immune. Past half: STAGGER_REELING 40070
+    (7.5 s). Blocked heavy blow adds 50 (ZeldaStaggerAdd in ZeldaHeavyBlowLands). Logs "zelda stagger: ...".
+  - build_mastery: 40069 Staggered (_GUARD_AURA stun, SpellVisual 2816 Charge Stun stars), 40070 Reeling (dummy
+    aura 4, no visual). Spell.dbc: only rows 40069/40070 added.
+  - Benilla: creature_anim/zelda_guard.rs holds Down (40069: character bodies SpellKneelLoop 141 @0.12, others
+    Death 1 @0.3, golem 0.45) > Guard > Reel (HEAVY_STAGGER 7922: CombatCritical 10 @0.3); reeling() for 40070 and
+    driver.rs makes the wound flinch CombatCritical while reeling.
+  - Installed: mangosd e5a6b423 (mangosd.before-stagger.exe 32c83e9f), benilla 3e30547d (benilla.before-stagger.exe
+    7f9f8a92 - NOTE: the PC benilla was 7f9f8a92, not my 8a7e0b9b: a third unrecorded replacement), 006 23250b46
+    (006_mastery.sql.before-stagger 6e62547a). patch-Z 30e34f43 NOT installed yet: after the backup
+    patch-Z.MPQ.before-stagger (26fe6250, same bytes as the live file) was written, the live patch-Z.MPQ reported
+    "hardlinked (nlink > 1)" and every write to it failed ("fetch or write failed"); device_bash unavailable (no
+    disk space for the VM). Waiting on the user to remove/move patch-Z.MPQ.before-stagger, then install and
+    re-make the backup as patch-Z.MPQ.before-stagger-b. .ztest and the zelda log lines still in.
