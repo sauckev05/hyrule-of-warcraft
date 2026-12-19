@@ -94,7 +94,9 @@ pub(super) fn zelda_guard_pose(
                 .filter(|_| display_id != 0)
                 .and_then(|c| c.model_path(display_id))
                 .unwrap_or_default();
-            guard_body(&path, |id| anims.find(id).is_some())
+            let body = guard_body(&path, |id| anims.find(id).is_some());
+            info!("zelda guard: display {display_id} path {path:?} -> {body:?}");
+            body
         });
         if held.is_none_or(|h| h.anim_id != clip_id) {
             commands.entity(entity).try_insert(CastHold {
