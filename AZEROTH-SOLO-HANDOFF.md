@@ -1589,3 +1589,36 @@ installed on the PC with models in `E:\.ollama` (unused).
     "hardlinked (nlink > 1)" and every write to it failed ("fetch or write failed"); device_bash unavailable (no
     disk space for the VM). Waiting on the user to remove/move patch-Z.MPQ.before-stagger, then install and
     re-make the backup as patch-Z.MPQ.before-stagger-b. .ztest and the zelda log lines still in.
+- 2026-12-19 .ztest x5 health (user: "give the test enemies more health cus they die quickly give them x5 current
+  health"): normal/elite test bodies x15 (was x3), boss x40 (was x8). Commit 30d94c3a; installed with stagger v2.
+- 2026-12-19 patch-Z "hardlink" refusal cleared by itself (patch-Z.MPQ staged fine again at 16:43 with
+  patch-Z.MPQ.before-stagger still present). Not making identical-content backups of patch-Z any more: the
+  stagger v2 install reuses patch-Z.MPQ.before-stagger (26fe6250) as its backup.
+- 2026-12-19 STAGGER v2 (user tested v1: "for creatures like the bear i couldn't tell if it was staggering" +
+  new rules; answers: icon "B. Circling stars", meter removed, normal = Spin Attack + Earthbreaker, dungeon
+  bosses follow the elite rule; then "dont add stagger with shield block, just leave shield block like it
+  was"). Commits 0090842d + 93927de7 (CI solo 50565208057, zelda 50564248329; solo 50564248352 cancelled):
+  - REMOVED (record): the hit-by-hit meter (ZeldaStaggerCap / ZeldaStaggerPoints / ZeldaStaggerFill /
+    ZeldaStaggerAdd, s_staggers, t_staggerScale on the combo's 3rd slash), the reel past half (spell 40070
+    Reeling: build_mastery row, ZeldaCommands STAGGER_REELING, Benilla zelda_guard reeling() + the driver.rs
+    CombatCritical flinch), and v1's +50 stagger from a shield block. The 40070 spell_template row may stay
+    in the DB (006 no longer writes or deletes it; unused).
+  - Server: ZeldaStaggerDown(hero, c, why) - refuses with a counter guard up, already down, or within 5 s of
+    getting up; interrupt, remove glow/ENEMY_GUARD/HEAVY_STAGGER, StopMoving, force 40069 3 s (boss 2 s),
+    "zelda stagger: ... staggered by <why>" log. Normal enemies (ThreatOf Normal): ZeldaStaggerHit in
+    DealDamage on a non-killing Earthbreaker hit or Spin strike (melee, t_meleeMultiplier > 1); "<name> is
+    staggered!". Elites + dungeon bosses (not ZeldaRaidBoss = Boss on a raid map): ZeldaKey2Stagger on
+    Guard Crush through a wind-up ("Guard broken! <name> is staggered!") and Dash Step at the dash START if
+    winding up (instant: it never turns; Flurry Rush skips its old stun when 40069 is on). Shield block
+    unchanged (Stagger 2000 as before). Raid bosses: no stagger until each gets a weakness (to do, boss by
+    boss, e.g. Onyxia + ice arrows while flying). Down still x1.5 damage taken.
+  - Stars mark: solo-wow/tools/stagger_stars_m2.py builds Interface\Buttons\ZeldaStaggerStars.m2 (73086957)
+    from the PC interface.MPQ's TalkToMe.m2 (gold "!" rig/gradient/glow; three crossed star prisms on a 0.3
+    ring; bone rotation 1/3 turn per bob loop). Added to patch-Z with solo-wow/tools/mpq_add_files.py.
+    Benilla quest_markers ZELDA_STAGGER_MODEL over every unit with 40069 (outranks quest markers); all the
+    .ztest bodies have attachment 18. Render: solo-wow/tools/stagger_render/render_stagger_icon.py.
+  - Installed: mangosd d94e0641 (mangosd.before-stagger2.exe e5a6b423), benilla 5ee7ab08
+    (benilla.before-stagger2.exe 3e30547d), patch-Z 530c1e9f (= 26fe6250 + Spell 40069 + the stars m2;
+    backup patch-Z.MPQ.before-stagger 26fe6250), 006 57253aa4 (006_mastery.sql.before-stagger2 23250b46).
+    Server.log before install did not end "Halting process..." (last line 17:51, mid-fight) but mangosd.exe
+    was not locked: closed without a clean halt. .ztest and the zelda log lines still in.
