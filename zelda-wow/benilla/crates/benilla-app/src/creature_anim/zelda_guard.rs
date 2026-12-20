@@ -9,9 +9,9 @@
 //! - a short stagger - [`HEAVY_STAGGER`] (guard broken, shield block, Flurry hold): its big flinch
 //!   (CombatCritical) held as a reel (approved render `solo-wow/tools/stagger_render/render_stagger.py`).
 //!
-//! The order when several are on: staggered, guarding, the short stagger. (The first stagger's
-//! "reeling" flinch past half the meter went with the meter, 2026-12-19.) The yellow circling stars
-//! over a staggered enemy are `quest_markers`' stagger mark.
+//! The order when several are on: staggered, guarding, the short stagger. Also here, [`reeling`]: a
+//! dungeon boss past half its stagger meter ([`STAGGER_REELING`]) flinches with CombatCritical at every
+//! hit. The yellow circling stars over a staggered enemy are `quest_markers`' stagger mark.
 
 use std::collections::HashMap;
 
@@ -26,6 +26,8 @@ pub(crate) const ENEMY_GUARD: u32 = 40066;
 pub(crate) const COUNTER_GUARD: u32 = 40067;
 /// The stagger broken: down for a few seconds (ZeldaCommands.cpp STAGGER_DOWN).
 pub(crate) const STAGGER_DOWN: u32 = 40069;
+/// A dungeon boss past half its stagger meter (ZeldaCommands.cpp STAGGER_REELING, a dummy aura).
+pub(crate) const STAGGER_REELING: u32 = 40070;
 /// The short stagger, Charge Stun (ZeldaCommands.cpp HEAVY_STAGGER).
 pub(crate) const HEAVY_STAGGER: u32 = 7922;
 
@@ -46,6 +48,11 @@ pub(super) enum Hold {
     Down,
     Guard,
     Reel,
+}
+
+/// Whether a unit wears [`STAGGER_REELING`]: its wound flinch is CombatCritical.
+pub(crate) fn reeling(store: &ObjectStore) -> bool {
+    store.0.unit_auras().any(|a| a.spell_id == STAGGER_REELING)
 }
 
 /// A character model: it swings Heroic Strike and parries.

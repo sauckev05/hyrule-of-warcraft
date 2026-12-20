@@ -2202,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..cab29646b
+index 000000000..d5dc8e0c0
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,8507 @@
+@@ -0,0 +1,8606 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2475,6 +2475,9 @@ index 000000000..cab29646b
 +    thread_local bool t_noSwingAnim = false;
 +    // Zelda of Warcraft: the Flurry Rush's presses, which get through an enemy's guard (ZeldaGuardStops)
 +    thread_local bool t_guardPierce = false;
++    // Zelda of Warcraft: the stagger a swing adds to a dungeon boss's meter is scaled by this (the combo's third
++    // slash: 1.5)
++    thread_local float t_staggerScale = 1.0f;
 +    thread_local bool t_mountedShot = false;      // the bow fired from the saddle (ZeldaMountedShot)
 +
 +    // The sword combo: right slash, left slash, then a special strike. Each swing locks the sword
@@ -7532,6 +7535,7 @@ index 000000000..cab29646b
 +    Unit* selected = ObjectAccessor::GetUnit(*player, player->GetSelectionGuid());
 +    uint32 hit = 0;
 +    t_noSwingAnim = clientAnimates != 0;
++    t_staggerScale = finisher ? 1.5f : 1.0f;
 +    for (Unit* unit : enemies)
 +    {
 +        bool inReach = player->IsWithinDistInMap(unit, stats.slashRange + unit->GetCombatReach());
@@ -7543,6 +7547,7 @@ index 000000000..cab29646b
 +            player->AttackerStateUpdate(unit, OFF_ATTACK, true);
 +        ++hit;
 +    }
++    t_staggerScale = 1.0f;
 +    t_noSwingAnim = false;
 +
 +    if (hit == 0 && !clientAnimates)
@@ -8565,32 +8570,53 @@ index 000000000..cab29646b
 +}
 +
 +
-+// ------------------------------------------------------------------ stagger (step 5, v2)
++// ------------------------------------------------------------------ stagger (step 5, v3)
 +// Staggered (STAGGER_DOWN): down for STAGGER_DOWN_MS (bosses STAGGER_DOWN_BOSS_MS) - a stun put on at once, so it
 +// cannot turn to face the hero - its wind-up or cast broken, its guard gone, +50% damage taken; the Zelda client
 +// holds it down (on a knee, or its death fall part-way) with yellow circling stars over its head
-+// (Spells\ZeldaStaggerStars.mdx). Then STAGGER_IMMUNE_MS before it can be staggered again. What staggers it:
++// (Interface\Buttons\ZeldaStaggerStars.m2). Then STAGGER_IMMUNE_MS before it can be staggered again. What staggers it:
 +//  - a normal enemy: a Spin Attack strike or Earthbreaker (not the shield's charge attack: that stuns already)
-+//  - an elite or a dungeon boss: its heavy blow or shadow ball broken with key 2 - Guard Crush through the
-+//    wind-up, or Dash Step (staggered as the dash begins, then Flurry Rush) - in place of the old short stun
-+//    (which stays while it cannot be staggered); charge attacks do not stagger it. A shield block stays as it
-+//    was, its own short stun (user, 2026-12-19)
++//  - an elite: its heavy blow or shadow ball broken with key 2 - Guard Crush through the wind-up, or Dash Step
++//    (staggered as the dash begins, then Flurry Rush) - in place of the old short stun (which stays while it
++//    cannot be staggered); charge attacks do not stagger it. A shield block stays as it was, its own short stun
++//  - a dungeon boss (ZeldaMeterBoss): a hidden stagger meter, STAGGER_BOSS_METER, that every hit of the hero's
++//    fills (ZeldaStaggerPoints; a key-2 break adds STAGGER_KEY2_POINTS on top of the old short stun; a shield block
++//    nothing); STAGGER_HOLD_MS after the last hit it drains away over STAGGER_DRAIN_MS; past half it wears
++//    STAGGER_REELING and the Zelda client makes each hit a big flinch (CombatCritical); full, it is staggered
 +//  - a raid boss: only its own weakness (to come, boss by boss)
-+// (The first version's hit-by-hit meter and the reel past half were removed on 2026-12-19, user's call.)
++// (History: v1 2026-12-19 gave every enemy the meter; v2 the same day the rules above without it; v3, the user's
++// call, brings the meter and the reel back for dungeon bosses only - perfect block, step 6, will fill it.)
 +static uint32 const STAGGER_DOWN_MS = 3000;
 +static uint32 const STAGGER_DOWN_BOSS_MS = 2000;
 +static uint32 const STAGGER_IMMUNE_MS = 5000;
 +static float const STAGGER_DOWN_DAMAGE = 1.5f;
++static uint32 const STAGGER_REELING = 40070;             // build_mastery.py STAGGER_REELING
++static float const STAGGER_BOSS_METER = 400.0f;
++static float const STAGGER_KEY2_POINTS = 50.0f;
++static uint32 const STAGGER_HOLD_MS = 5000;
++static uint32 const STAGGER_DRAIN_MS = 5000;
 +
 +namespace
 +{
 +    std::mutex s_staggersLock;
 +    std::unordered_map<uint64, uint32> s_staggerImmuneUntil;     // by raw guid: when it can be staggered again
++    struct ZeldaStaggerMeter
++    {
++        float meter = 0.0f;
++        uint32 lastHit = 0;
++    };
++    std::unordered_map<uint64, ZeldaStaggerMeter> s_staggerMeters;  // by raw guid: dungeon bosses only
 +}
 +
 +static bool ZeldaRaidBoss(Creature const* c)
 +{
 +    return ThreatOf(c) == Threat::Boss && c->GetMap()->IsRaid();
++}
++
++// a boss outside raids: the stagger meter
++static bool ZeldaMeterBoss(Creature const* c)
++{
++    return ThreatOf(c) == Threat::Boss && !c->GetMap()->IsRaid();
 +}
 +
 +// staggers the enemy now, if it can be (alive, no counter guard up, not just back up): whether it did
@@ -8609,11 +8635,13 @@ index 000000000..cab29646b
 +            return false;
 +        }
 +        until = now + downMs + STAGGER_IMMUNE_MS;
++        s_staggerMeters.erase(c->GetObjectGuid().GetRawValue());   // the meter starts again from empty
 +    }
 +    c->InterruptNonMeleeSpells(false);
 +    c->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
 +    c->RemoveAurasDueToSpell(ENEMY_GUARD);
 +    c->RemoveAurasDueToSpell(HEAVY_STAGGER);
++    c->RemoveAurasDueToSpell(STAGGER_REELING);
 +    c->StopMoving();                                    // it stays facing where it was
 +    ZeldaForceAura(c, hero, STAGGER_DOWN, int32(downMs));
 +    sLog.outString("zelda stagger: %s (%u) staggered by %s for %u ms (aura %s)", c->GetName(), c->GetGUIDLow(), why,
@@ -8621,8 +8649,71 @@ index 000000000..cab29646b
 +    return true;
 +}
 +
-+// key 2 broke the enemy's heavy blow or shadow ball: an elite or a dungeon boss is staggered (whether it was;
-+// if not, the caller keeps the old short stun)
++// how much a hero's hit fills a dungeon boss's meter: by the move, else by the sword (one-hander 8, a
++// dual-wield hand 5, two-hander 15), the combo's third slash x1.5
++static float ZeldaStaggerPoints(Player* hero, SpellEntry const* spellInfo, WeaponAttackType attackType)
++{
++    if (spellInfo)
++    {
++        uint32 const id = spellInfo->Id;
++        if (id == EARTHBREAKER_SPELL)
++            return 60.0f;
++        if (id == SHIELD_SLAM_STRIKE)
++            return 50.0f;
++        if (id == GUARD_CRUSH_SPELL || id == PLUNGE_SPELL)
++            return 40.0f;
++        if (id == JUMP_ATTACK_SPELL)
++            return 30.0f;
++        {
++            ZeldaState& state = StateFor(hero);
++            if (state.chargedShotSpell == id && WorldTimer::getMSTime() < state.chargedShotUntil)
++                return 25.0f;                           // a Charged Shot's arrow
++        }
++        if (id == BOOMERANG_SPELL || spellInfo->DmgClass != SPELL_DAMAGE_CLASS_MELEE)
++            return 5.0f;                                // arrows, the boomerang, spells
++    }
++    else if (attackType == RANGED_ATTACK)
++        return 5.0f;
++    if (t_meleeMultiplier > 1.0f)
++        return 20.0f;                                   // a Spin Attack strike
++    if (t_guardPierce)
++        return 6.0f;                                    // a Flurry Rush press
++    Style const style = StyleOf(hero);
++    float const swing = style == Style::TwoHanded ? 15.0f : style == Style::DualWield ? 5.0f : 8.0f;
++    return swing * t_staggerScale;
++}
++
++// fills a dungeon boss's meter by `points` (`damage`: the hit's; a killing hit does not stagger): whether it
++// broke and the boss is staggered
++static bool ZeldaStaggerFill(Player* hero, Creature* c, float points, uint32 damage, char const* why)
++{
++    uint32 const now = WorldTimer::getMSTime();
++    float meter = 0.0f;
++    {
++        std::lock_guard<std::mutex> lock(s_staggersLock);
++        uint64 const guid = c->GetObjectGuid().GetRawValue();
++        auto immune = s_staggerImmuneUntil.find(guid);
++        if (immune != s_staggerImmuneUntil.end() && immune->second && int32(now - immune->second) < 0)
++            return false;                               // down, or just back up: nothing fills
++        ZeldaStaggerMeter& m = s_staggerMeters[guid];
++        if (m.lastHit && now - m.lastHit > STAGGER_HOLD_MS)
++            m.meter = std::max(0.0f, m.meter - float(now - m.lastHit - STAGGER_HOLD_MS) / STAGGER_DRAIN_MS * STAGGER_BOSS_METER);
++        m.lastHit = now;
++        m.meter = std::min(STAGGER_BOSS_METER, m.meter + points);
++        meter = m.meter;
++    }
++    bool const full = meter >= STAGGER_BOSS_METER;
++    sLog.outString("zelda stagger: %s (%u) +%.0f by %s -> %.0f / %.0f%s", c->GetName(), c->GetGUIDLow(), points, why,
++                   meter, STAGGER_BOSS_METER, full ? " full" : meter >= STAGGER_BOSS_METER / 2.0f ? " reeling" : "");
++    if (full && damage < c->GetHealth() && ZeldaStaggerDown(hero, c, why))
++        return true;
++    if (meter >= STAGGER_BOSS_METER / 2.0f)
++        ZeldaForceAura(c, c, STAGGER_REELING, int32(STAGGER_HOLD_MS + STAGGER_DRAIN_MS / 2));
++    return false;
++}
++
++// key 2 broke the enemy's heavy blow or shadow ball: an elite is staggered; a dungeon boss's meter takes
++// STAGGER_KEY2_POINTS. Whether it was staggered (if not, the caller keeps the old short stun)
 +static bool ZeldaKey2Stagger(Unit* hero, Unit* enemy, char const* why)
 +{
 +    if (!hero || hero->GetTypeId() != TYPEID_PLAYER || !ZeldaGuardEnemy(enemy))
@@ -8630,23 +8721,31 @@ index 000000000..cab29646b
 +    Creature* c = static_cast<Creature*>(enemy);
 +    if (ThreatOf(c) == Threat::Normal || ZeldaRaidBoss(c))
 +        return false;
++    if (ZeldaMeterBoss(c))
++        return ZeldaStaggerFill(static_cast<Player*>(hero), c, STAGGER_KEY2_POINTS, 0, why);
 +    return ZeldaStaggerDown(static_cast<Player*>(hero), c, why);
 +}
 +
-+uint32 ZeldaStaggerHit(Unit* dealer, Unit* victim, uint32 damage, SpellEntry const* spellInfo, WeaponAttackType /*attackType*/)
++uint32 ZeldaStaggerHit(Unit* dealer, Unit* victim, uint32 damage, SpellEntry const* spellInfo, WeaponAttackType attackType)
 +{
 +    if (!damage || !dealer || dealer->GetTypeId() != TYPEID_PLAYER || !ZeldaGuardEnemy(victim))
 +        return damage;
 +    Creature* c = static_cast<Creature*>(victim);
 +    if (c->HasAura(STAGGER_DOWN))
 +        return uint32(damage * STAGGER_DOWN_DAMAGE);   // down: it takes more
++    Player* hero = static_cast<Player*>(dealer);
++    if (ZeldaMeterBoss(c))
++    {
++        if (ZeldaStaggerFill(hero, c, ZeldaStaggerPoints(hero, spellInfo, attackType), damage, "a hit"))
++            hero->GetSession()->SendAreaTriggerMessage("|cffffcc33%s is staggered!|r", c->GetName());
++        return damage;
++    }
 +    if (ThreatOf(c) != Threat::Normal || damage >= c->GetHealth())
 +        return damage;                                  // a normal enemy, and the hit does not kill it
 +    bool const earthbreaker = spellInfo && spellInfo->Id == EARTHBREAKER_SPELL;
 +    bool const spin = (!spellInfo || spellInfo->DmgClass == SPELL_DAMAGE_CLASS_MELEE) && t_meleeMultiplier > 1.0f;
 +    if (!earthbreaker && !spin)
 +        return damage;
-+    Player* hero = static_cast<Player*>(dealer);
 +    if (ZeldaStaggerDown(hero, c, earthbreaker ? "Earthbreaker" : "Spin Attack"))
 +        hero->GetSession()->SendAreaTriggerMessage("|cffffcc33%s is staggered!|r", c->GetName());
 +    return damage;

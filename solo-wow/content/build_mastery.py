@@ -434,9 +434,10 @@ FLURRY_SWIRL = 40068
 GUARD_CRUSH_LOOK = 40071
 # Stagger (step 5, ZeldaCommands.cpp ZeldaStaggerDown): STAGGER_DOWN, a stun the server puts on directly for
 # 2-3 sec, with Charge Stun's stars (visual 2816); the Zelda client holds the enemy down on a knee or part-way
-# through its death fall, yellow circling stars over its head. (40070 Reeling, the first version's "past half"
-# aura, was removed with the stagger meter on 2026-12-19.)
-STAGGER_DOWN, CHARGE_STUN_VISUAL = 40069, 2816
+# through its death fall, yellow circling stars over its head. STAGGER_REELING, a dungeon boss past half its
+# stagger meter: a dummy aura the Zelda client reads to make every hit a big flinch (removed with the meter in
+# v2, back with the dungeon bosses' meter in v3, 2026-12-19)
+STAGGER_DOWN, STAGGER_REELING, CHARGE_STUN_VISUAL = 40069, 40070, 2816
 INTERCEPT_VISUAL = 29
 # visual-only spells (an SMSG_SPELL_GO from the server shows them; no effects), set up as the plunge's are
 _VISUAL_ONLY = dict(Stances=0, PowerType=1, ManaCost=0, RangeIndex=3, SpellFamilyName=0, SpellFamilyFlags=0,
@@ -476,6 +477,8 @@ SPELLS += [
           ManaCost=0, PowerType=0, RangeIndex=1, tooltip='In a Flurry Rush: every sword press strikes at once.')),
     (STAGGER_DOWN, STEALTH, 'Staggered', 'Staggered: down, and taking 50% more damage.',
      dict(_GUARD_AURA, SpellVisual=CHARGE_STUN_VISUAL, tooltip='Staggered: down, and taking 50% more damage.')),
+    (STAGGER_REELING, STEALTH, 'Reeling', 'Reeling: close to being staggered.',
+     dict(_GUARD_AURA, EffectApplyAuraName1=4, SpellVisual=0, tooltip='Reeling: close to being staggered.')),
     (COUNTER_GUARD, STEALTH, 'Counter Guard', 'On guard: a charged attack from the front is countered.',
      dict(_GUARD_AURA, SpellVisual=GUARD_VISUAL,
           tooltip='On guard: a charged attack from the front is countered.')),
