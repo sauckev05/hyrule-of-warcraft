@@ -55,7 +55,8 @@ pub(crate) struct ZeldaShieldOnBack;
 /// The cape's run flapping over the dive outweighs the crouch's own cape keys about this much.
 const CAPE_FLAP_WEIGHT: f32 = 20.0;
 
-/// Apply [`ZeldaPlungeLook`] to the hero's body: the cape-masked Run node plays while diving, and
+/// Apply [`ZeldaPlungeLook`] to the hero's body: the cape-masked Run node plays while diving (and while
+/// the Spin Attack charges, [`SPIN_CHARGE_KIND`]), and
 /// the shield marker comes and goes. After the driver, so its own plays are in; before the entity
 /// visuals, so equipment resolves the shield the same frame.
 pub(super) fn zelda_plunge_look(
@@ -72,11 +73,15 @@ pub(super) fn zelda_plunge_look(
         With<crate::net::SelfPlayer>,
     >,
 ) {
-    let look = swings.map(|s| s.4).unwrap_or_default();
+    let look = swings.as_deref().map(|s| s.4).unwrap_or_default();
+    // the Spin Attack's charge pose (guard kind 8) flaps the cape the same way, as Link's does while he charges
+    let charging = swings
+        .as_deref()
+        .is_some_and(|s| s.1.held && s.1.kind == SPIN_CHARGE_KIND && s.1.id != 0);
     let now = time.elapsed_secs();
     for (entity, anims, mut player, on_back) in &mut body {
         if let Some(node) = anims.pose.cape_run {
-            if look.diving {
+            if look.diving || charging {
                 if player.animation(node).is_none() {
                     player.play(node).repeat();
                 }

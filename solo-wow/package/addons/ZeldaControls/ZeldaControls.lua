@@ -239,6 +239,7 @@ spinWatch:SetScript("OnUpdate", function()
 			and ChargedAttackName() == "Spin Attack" and not SpinRageShort() then
 		spinCharging = true
 		ZeldaGuardAnim(SPIN_CHARGE_GUARD, true, SPIN_CHARGE_RAISE)
+		ZeldaControls_Command(".zshine on")     -- the sword shines as a sharpening stone leaves it
 	end
 	if bowDownAt and not bowDrawing and not attackDownAt and GetTime() - bowDownAt >= BOW_DRAW_DELAY then
 		bowDrawing = true
@@ -353,9 +354,10 @@ end
 
 function ZeldaControls_Attack(state)
 	if state == "down" then
-		-- in Berserker Stance Earthbreaker can't even start charging without a full rage bar: the press is
-		-- just a swing (no bar, no raised pose), so holding the key never wastes time
-		if ChargedAttackName() == "Earthbreaker" and SpinRageShort() then
+		-- no charged attack can even start charging without its rage (Earthbreaker a full bar, the Spin Attack and
+		-- Shield Slam's charge their share): the press is just a swing (no bar, no pose), so holding the key never
+		-- wastes time
+		if SpinRageShort() then
 			attackDownAt = nil
 		else
 			attackDownAt = GetTime()
@@ -386,6 +388,7 @@ function ZeldaControls_Attack(state)
 		if spinCharging then
 			spinCharging = false
 			ZeldaGuardAnim(SPIN_CHARGE_GUARD, false, -1)
+			ZeldaControls_Command(".zshine off")
 		end
 		attackDownAt = nil
 		spinBar:Hide()
