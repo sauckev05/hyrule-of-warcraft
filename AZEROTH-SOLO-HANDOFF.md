@@ -1696,3 +1696,21 @@ installed on the PC with models in `E:\.ollama` (unused).
   - benilla-galahad.exe + PLAY-GALAHAD.bat (scripts\play-galahad.ps1, created 2026-12-19 ~16:07) are the user's
     separate client for graphics changes only, no mechanics (user, 2026-12-20); the earlier "unrecorded 253 MB
     benilla.exe" replacements came from that line of work. Leave it alone; mechanics go in benilla.exe.
+- 2026-12-20 stars fix tested: "looks fine" (zmark trace: seated over the golem, lift 2.38 yd, unit scale 0.70).
+- 2026-12-20 GUARD WHILE MOVING + SHIELD CLEAVE SWING (user: "the animation for the shield up when im moving or
+  jumping doesn't stay up like the one i am standing"; "the one-handed weapon specialization ability that hits back
+  the enemies after having 5 blocks ... does the attack hand movement then it will go back with his shield up").
+  Commit 3afd73b2 (CI solo 50600827624, zelda 50600827717). Trace showed the masked ShieldBlock (24) re-armed
+  several times a second while moving, and server block/swing anims hitting the combat fast path (cur 24, 2x).
+  - Benilla creature_anim/driver.rs: zelda_guard_up (guard held) clears the frame's non-addon one-shot requests and
+    the deferred cache for the hero; the held guard routes Masked whenever moving / falling / Jump / Fall; a held
+    guard on the base when the hero starts moving or jumps is re-armed onto the upper body at its pose
+    (start + resume) and the base goes back to the gait (Mode::Gait); a guard knocked off by another one-shot (a
+    swing) comes back only once that one-shot has ended (busy).
+  - Server: Shield Cleave (ZeldaTalentStrikes) sends hidden "ZCLEAVE:1" (ZeldaHUD/chat.lua hides ^Z%u+:).
+    ZeldaControls.lua: on "ZCLEAVE:" -> ZeldaSwingAnim(1, ZeldaControls_SwingTime(1)) (the right slash).
+  - Installed: mangosd 85335c30 (mangosd.before-guardmove.exe 1aab1ba1), benilla 986340c0
+    (benilla.before-guardmove.exe 912221a3), ZeldaControls.lua 09a78617 (ZeldaControls.lua.before-guardmove
+    3d25aac3). Server.log ended "Halting process..." 01:10:49.
+  - Next asked (01:20): walking backwards while facing the enemy / locked target, the normal swings become stabs
+    (the hero model has Attack1HPierce 85 and AttackOffPierce 88).
