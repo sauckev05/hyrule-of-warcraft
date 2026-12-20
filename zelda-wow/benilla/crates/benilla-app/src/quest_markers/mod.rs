@@ -84,6 +84,15 @@ const ZELDA_MARK_MODEL: &str = "Interface\\Buttons\\TalkToMeBlue.m2";
 /// aura, [`crate::creature_anim::STAGGER_DOWN`]): patch-Z's `ZeldaStaggerStars.m2`, built from the gold `!`
 /// (`solo-wow/tools/stagger_stars_m2.py`), seated as any marker is. It outranks a quest marker.
 const ZELDA_STAGGER_MODEL: &str = "Interface\\Buttons\\ZeldaStaggerStars.m2";
+/// The stagger stars' seat over the unit's [`crate::entities::CollisionHeight`] (yd).
+const ZELDA_STAGGER_MARGIN: f32 = 0.3;
+
+/// Zelda of Warcraft: `WOW_MOVE_TRACE_TAGS=zmark` logs the stagger stars' spawn and seat.
+fn zmark_trace(msg: impl FnOnce() -> String) {
+    if benilla_assets::trace::enabled_for("zmark") {
+        benilla_assets::trace::line("zmark", &msg());
+    }
+}
 
 /// One live marker's root and model; a status change swaps the whole instance (`0x607480`).
 struct MarkerInst {
@@ -105,6 +114,10 @@ struct QuestMarkerRoot {
     no_anchor: bool,
     /// The armed bob: raised (anim 190), low (anim 0), or `None`, not yet posed.
     raised: Option<bool>,
+    /// Zelda of Warcraft: the stagger stars' height over the unit's feet (yd, world): such a mark
+    /// sits on the unit itself at that height, not on its overhead joint, so a down pose that drops
+    /// the head (a golem's held death fall) cannot sink it into the body. `None`: the joint.
+    lift: Option<f32>,
 }
 
 /// The attach seat under the unit's overhead joint, at the attachment offset. It carries the
@@ -113,6 +126,8 @@ struct QuestMarkerRoot {
 struct MarkerSeat {
     /// Latched once baked: the reference computes the scale once, at attach.
     scaled: bool,
+    /// [`QuestMarkerRoot::lift`]: baked into the translation with the scale.
+    lift: Option<f32>,
 }
 
 /// A billboard card's model-local pivot, [`BillboardCard::re_place`]'s second argument.
@@ -152,7 +167,11 @@ fn sync_markers(
     zelda_mark: (
         Option<Res<ZeldaOverheadMark>>,
         Option<Res<crate::net::SelfGuid>>,
-        Query<(&crate::net::Guid, &crate::net::ObjectStore)>,
+        Query<(
+            &crate::net::Guid,
+            &crate::net::ObjectStore,
+            Option<&crate::entities::CollisionHeight>,
+        )>,
     ),
 ) {
     if assets.is_none() {
@@ -200,7 +219,8 @@ fn sync_markers(
             desired_by_npc.insert(me, ZELDA_MARK_MODEL);
         }
     }
-    for (guid, store) in &zelda_mark.2 {
+    let mut stagger_lift: HashMap<u64, f32> = HashMap::new();
+    for (guid, store, height) in &zelda_mark.2 {
         if index.0.contains_key(&guid.0)
             && store
                 .0
@@ -208,6 +228,10 @@ fn sync_markers(
                 .any(|a| a.spell_id == crate::creature_anim::STAGGER_DOWN)
         {
             desired_by_npc.insert(guid.0, ZELDA_STAGGER_MODEL);
+            stagger_lift.insert(
+                guid.0,
+                height.copied().unwrap_or_default().0 + ZELDA_STAGGER_MARGIN,
+            );
         }
     }
     // Spawn / swap.
@@ -220,6 +244,12 @@ fn sync_markers(
             despawn_marker(&mut commands, &roots, old.root);
         }
         info!("quest_markers: {} over {:#x}", path, npc);
+        let lift = (path == ZELDA_STAGGER_MODEL)
+            .then(|| stagger_lift.get(&npc).copied())
+            .flatten();
+        if let Some(h) = lift {
+            zmark_trace(|| format!("stagger stars wanted over {npc:#x}, lift {h:.2} yd"));
+        }
         let root = commands
             .spawn((
                 QuestMarkerRoot {
@@ -229,6 +259,7 @@ fn sync_markers(
                     slot: None,
                     no_anchor: false,
                     raised: None,
+                    lift,
                 },
                 Transform::IDENTITY,
                 Visibility::default(),
@@ -294,16 +325,25 @@ fn build_markers(
         else {
             continue;
         };
+        // Zelda of Warcraft: the stagger stars sit on the unit itself, `lift` over its feet; the
+        // slot is only recorded so `sync_markers`' mount check leaves them be.
+        let lifted = marker.lift.map(|h| {
+            (
+                overhead_slot(anchor, mounts.contains(unit)).unwrap_or(0),
+                unit,
+                Vec3::Y * h,
+            )
+        });
         // This pass's slot, `0x6074c0`'s pick: 29 while mounted if the body authors it, else 18.
         // Neither: never parented, so invisible, as in the reference.
-        let Some((slot, joint, offset)) =
+        let Some((slot, joint, offset)) = lifted.or_else(||
             overhead_slot(anchor, mounts.contains(unit)).and_then(|slot| {
                 let &(bone, offset) = anchor.points.get(&slot)?;
                 let mut pose = poses.get_mut(unit).ok()?;
                 let joint = pose.anchor_for(&mut commands, unit, bone)?;
                 Some((slot, joint, offset))
             })
-        else {
+        ) else {
             debug!(
                 "quest_markers: {:#x} has no overhead attachment (18/29) — marker never parents (invisible, the client's own behavior)",
                 marker.npc
@@ -339,7 +379,19 @@ fn build_markers(
             Some(h) => h.root,
             None => commands.spawn((seat_tf, Visibility::default())).id(),
         };
-        commands.entity(seat).insert(MarkerSeat { scaled: false });
+        commands.entity(seat).insert(MarkerSeat {
+            scaled: false,
+            lift: marker.lift,
+        });
+        if let Some(h) = marker.lift {
+            zmark_trace(|| {
+                format!(
+                    "stagger stars seated over {:#x}: on the unit, {h:.2} yd up (animated: {})",
+                    marker.npc,
+                    host.is_some()
+                )
+            });
+        }
         commands.entity(joint).add_child(seat);
         debug!(
             "quest_markers: {:#x} attached under the slot-{slot} joint (animated: {})",
@@ -518,6 +570,11 @@ fn bake_seat_scale(
         if l != 1.0 {
             tf.scale = Vec3::splat(1.0 / l);
         }
+        // Zelda of Warcraft: the stagger stars' height is world yards, through the unit's scale.
+        if let Some(h) = seat.lift {
+            tf.translation = Vec3::Y * (h / l);
+            zmark_trace(|| format!("stagger stars scaled: unit scale {l:.2}, seat {:.2} up", h / l));
+        }
         seat.scaled = true;
     }
 }
@@ -580,6 +637,7 @@ mod tests {
             slot,
             no_anchor: false,
             raised: None,
+            lift: None,
         }
     }
 
@@ -627,7 +685,10 @@ mod tests {
         let seat = app
             .world_mut()
             .spawn((
-                MarkerSeat { scaled: false },
+                MarkerSeat {
+                    scaled: false,
+                    lift: None,
+                },
                 Transform::IDENTITY,
                 GlobalTransform::default(),
                 ChildOf(joint),
@@ -653,7 +714,10 @@ mod tests {
         let plain_seat = app
             .world_mut()
             .spawn((
-                MarkerSeat { scaled: false },
+                MarkerSeat {
+                    scaled: false,
+                    lift: None,
+                },
                 Transform::from_scale(Vec3::splat(3.0)), // a sentinel the no-op must not touch
                 GlobalTransform::default(),
                 ChildOf(plain_joint),

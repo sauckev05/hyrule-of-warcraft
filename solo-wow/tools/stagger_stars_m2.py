@@ -21,10 +21,12 @@ import math
 import struct
 import sys
 
-RING = 0.30          # the stars' ring radius
-HEIGHT = 0.46        # star centres (the "!" spans 0.16 - 0.77)
-OUTER, INNER = 0.105, 0.045
-DEPTH = 0.035        # prism thickness
+# Sizes (2026-12-20, after the first test: too small to read on a golem): each star about as tall as the "!"
+# (0.6), the ring 0.9 across. Was RING 0.30, HEIGHT 0.46, OUTER/INNER 0.105/0.045, DEPTH 0.035.
+RING = 0.45          # the stars' ring radius
+HEIGHT = 0.40        # star centres above the seat (the Zelda client seats this mark over the unit's height)
+OUTER, INNER = 0.20, 0.085
+DEPTH = 0.06         # prism thickness
 SHELL = 1.18         # the glow shell, this much larger
 TILT = (0.0, 0.10, -0.08)   # a little life: each star's own lean (radians)
 V_TOP, V_BOTTOM = 0.10, 0.75  # the gradient texture's rows, as the "!" maps them

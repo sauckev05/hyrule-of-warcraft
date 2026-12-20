@@ -2202,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..d5dc8e0c0
+index 000000000..e639f877e
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,8606 @@
+@@ -0,0 +1,8608 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -8581,7 +8581,7 @@ index 000000000..d5dc8e0c0
 +//    cannot be staggered); charge attacks do not stagger it. A shield block stays as it was, its own short stun
 +//  - a dungeon boss (ZeldaMeterBoss): a hidden stagger meter, STAGGER_BOSS_METER, that every hit of the hero's
 +//    fills (ZeldaStaggerPoints; a key-2 break adds STAGGER_KEY2_POINTS on top of the old short stun; a shield block
-+//    nothing); STAGGER_HOLD_MS after the last hit it drains away over STAGGER_DRAIN_MS; past half it wears
++//    nothing); STAGGER_HOLD_MS after the last hit it starts draining, a full meter in STAGGER_DRAIN_MS; past half it wears
 +//    STAGGER_REELING and the Zelda client makes each hit a big flinch (CombatCritical); full, it is staggered
 +//  - a raid boss: only its own weakness (to come, boss by boss)
 +// (History: v1 2026-12-19 gave every enemy the meter; v2 the same day the rules above without it; v3, the user's
@@ -8594,7 +8594,7 @@ index 000000000..d5dc8e0c0
 +static float const STAGGER_BOSS_METER = 400.0f;
 +static float const STAGGER_KEY2_POINTS = 50.0f;
 +static uint32 const STAGGER_HOLD_MS = 5000;
-+static uint32 const STAGGER_DRAIN_MS = 5000;
++static uint32 const STAGGER_DRAIN_MS = 20000;           // a full meter's drain (was 5 s; 2026-12-20, test: too harsh)
 +
 +namespace
 +{
@@ -8708,7 +8708,9 @@ index 000000000..d5dc8e0c0
 +    if (full && damage < c->GetHealth() && ZeldaStaggerDown(hero, c, why))
 +        return true;
 +    if (meter >= STAGGER_BOSS_METER / 2.0f)
-+        ZeldaForceAura(c, c, STAGGER_REELING, int32(STAGGER_HOLD_MS + STAGGER_DRAIN_MS / 2));
++        // until, with no more hits, the drain takes it back under half
++        ZeldaForceAura(c, c, STAGGER_REELING,
++                       int32(STAGGER_HOLD_MS + (meter - STAGGER_BOSS_METER / 2.0f) / STAGGER_BOSS_METER * STAGGER_DRAIN_MS) + 100);
 +    return false;
 +}
 +
