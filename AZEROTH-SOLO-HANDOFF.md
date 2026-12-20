@@ -1731,3 +1731,19 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Installed: benilla 376747a5 (benilla.before-stab.exe 986340c0), ZeldaControls.lua eb751e10
     (ZeldaControls.lua.before-stab 09a78617). Server untouched (log ended "Halting process..." 01:10:49).
   - Next possible: a glow on the sword while the spin charges (render first).
+- 2026-12-20 REVERT GUARD-WHILE-MOVING + SHIELD FLICK + JUMP ATTACK FIX (user: "revert back the Shield up while
+  moving or jumping instead when moving i dont stop when clicking the shield up ... only the short time shield up
+  until the animation completes ... the forward jump attack got broken ... my character starts bouncing up and
+  down"; answers: blocks during the short animation; a standing guard held when moving starts stays rooted).
+  Commit f67603de (CI zelda 50682317070, solo 50682317074).
+  - Cause of the bounce: 3afd73b2's "held guard on the base while moving or jumping -> re-arm on the upper body,
+    Mode::Gait" ran for any held guard kind, the jump attack's kind 5 too, every frame in the air. REMOVED (record):
+    that re-arm and the zelda_guard_masked routing. Kept: zelda_guard_up (drop server one-shots while kinds 1/2/8 are
+    held) and the busy wait (Shield Cleave's swing, then the guard back).
+  - Benilla: ZeldaGuard.flick - a fresh kind-1 press while mv.flags & ANY_MOVE: ShieldBlock plays through (no hold),
+    then the guard is done (id 0) however long the key stays down.
+  - Server: ZeldaState.shieldFlickUntil; .zshield on while MOVEFLAG_MASK_MOVING -> state.shield for SHIELD_FLICK_MS
+    1000 (ShieldBlock's length), no root, no 0.45 slow (ZeldaSpeedFactor skips a flick); presses/let-gos during it
+    change nothing; ZeldaPlayerUpdate ends it.
+  - Installed: mangosd a5905419 (mangosd.before-flick.exe 85335c30), benilla 8dacf9f1 (benilla.before-flick.exe
+    376747a5). Server.log ended "Halting process..." 14:19:19.
