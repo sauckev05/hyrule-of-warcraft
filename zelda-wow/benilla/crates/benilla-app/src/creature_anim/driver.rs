@@ -1366,12 +1366,6 @@ pub(super) fn drive_animations(
                 WoundEdge::Melee(hit_info) => select::wound_anim(hit_info, engaged),
                 WoundEdge::Spell => select::wound_anim(0, engaged),
             };
-            // Zelda of Warcraft: an enemy past half its stagger reels back at every hit
-            let id = if store.is_some_and(super::zelda_guard::reeling) {
-                10 // CombatCritical
-            } else {
-                id
-            };
             // The entry gates in `0x60ea70`'s order: `DO_NOT_PLAY_WOUND_ANIM` (`0x60ea9f`), which
             // gates the animation only (the blood spurt, `0x624530` → `0x625010`, still plays);
             // then any CharProc-11 rate node (`0x60eaac`–`0x60eac8`), by presence, not rate.

@@ -80,6 +80,10 @@ pub(crate) struct ZeldaOverheadMark {
     pub(crate) on: bool,
 }
 const ZELDA_MARK_MODEL: &str = "Interface\\Buttons\\TalkToMeBlue.m2";
+/// Zelda of Warcraft: the yellow stars circling over any unit the server staggered (its STAGGER_DOWN
+/// aura, [`crate::creature_anim::STAGGER_DOWN`]): patch-Z's `ZeldaStaggerStars.m2`, built from the gold `!`
+/// (`solo-wow/tools/stagger_stars_m2.py`), seated as any marker is. It outranks a quest marker.
+const ZELDA_STAGGER_MODEL: &str = "Interface\\Buttons\\ZeldaStaggerStars.m2";
 
 /// One live marker's root and model; a status change swaps the whole instance (`0x607480`).
 struct MarkerInst {
@@ -145,7 +149,11 @@ fn sync_markers(
     anchors: Query<&BoneAttach>,
     mounts: Query<(), With<crate::entities::mount::MountChild>>,
     mut live: Local<HashMap<u64, MarkerInst>>,
-    zelda_mark: (Option<Res<ZeldaOverheadMark>>, Option<Res<crate::net::SelfGuid>>),
+    zelda_mark: (
+        Option<Res<ZeldaOverheadMark>>,
+        Option<Res<crate::net::SelfGuid>>,
+        Query<(&crate::net::Guid, &crate::net::ObjectStore)>,
+    ),
 ) {
     if assets.is_none() {
         return; // no client data: nothing could build
@@ -190,6 +198,16 @@ fn sync_markers(
     if let (Some(mark), Some(me)) = (zelda_mark.0.as_deref(), zelda_mark.1.and_then(|g| g.0)) {
         if mark.on && index.0.contains_key(&me) {
             desired_by_npc.insert(me, ZELDA_MARK_MODEL);
+        }
+    }
+    for (guid, store) in &zelda_mark.2 {
+        if index.0.contains_key(&guid.0)
+            && store
+                .0
+                .unit_auras()
+                .any(|a| a.spell_id == crate::creature_anim::STAGGER_DOWN)
+        {
+            desired_by_npc.insert(guid.0, ZELDA_STAGGER_MODEL);
         }
     }
     // Spawn / swap.
