@@ -1644,3 +1644,9 @@ installed on the PC with models in `E:\.ollama` (unused).
     +40071), 006 6101337c (006_mastery.sql.before-ctrl 57253aa4), ZeldaControls.lua 09ca1f72
     (ZeldaControls.lua.before-ctrl 8d45a9de). Installed first, backups written after (avoids the identical-
     content link). Server.log ended "Halting process..." before install. .ztest and the zelda logs still in.
+- 2026-12-19 user: "everything seem perfects just increase the cooldown to 10s instead of 5s for the dash key 2
+  ability". Commit 92397b7a (CI solo 50572241416): DASH_COOLDOWN_MS 5000 -> 10000; Dash Step tooltip and
+  ZeldaControls HELP/comment say 10 s. Installed mangosd 74160171 (mangosd.before-dash10.exe 0bce3bc1), patch-Z
+  982c9246 (patch-Z.MPQ.before-dash10 90a3277f; only Spell.dbc 40064's text), ZeldaControls.lua 3d25aac3
+  (ZeldaControls.lua.before-dash10 09ca1f72). benilla a7ee6298 and 006 6101337c unchanged. Server.log ended
+  "Halting process..." before install.
