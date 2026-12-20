@@ -1650,3 +1650,25 @@ installed on the PC with models in `E:\.ollama` (unused).
   982c9246 (patch-Z.MPQ.before-dash10 90a3277f; only Spell.dbc 40064's text), ZeldaControls.lua 3d25aac3
   (ZeldaControls.lua.before-dash10 09ca1f72). benilla a7ee6298 and 006 6101337c unchanged. Server.log ended
   "Halting process..." before install.
+- 2026-12-19 checklist (Claude Doc df25dd24..., rev 196-198): under Fair fight > Stagger, an "In game since
+  2026-12-19" paragraph with the current rules, and a new item "Pending: raid bosses are staggered only by their own
+  weakness..." (user: "lets wait for the stagger for the raid bosses since we still need to create the weaknesses
+  and ice arrows fire arrows and light arrows and other items").
+- 2026-12-19 STAGGER v3 (user: "keep the stagger meter for dungeon bosses only and this will be good for your
+  suggested perfect block so for dungeon bosses remove the stagger elite rule and replace it with the stagger
+  meter"; answers: reel past half yes, key-2 break adds a big chunk, keep v1 numbers). Commit 8aa358b2 (CI solo
+  50574732948, zelda 50574732941):
+  - Server: ZeldaMeterBoss = ThreatOf Boss and not a raid map (.ztest bosses count). s_staggerMeters per boss
+    {meter, lastHit}; STAGGER_BOSS_METER 400; ZeldaStaggerPoints = v1's table (t_staggerScale 1.5 on the
+    combo's 3rd slash, restored); drains after STAGGER_HOLD_MS 5 s over STAGGER_DRAIN_MS 5 s; nothing fills while
+    down or within 5 s of getting up; full and not a killing hit -> ZeldaStaggerDown (boss 2 s; it clears the
+    meter and Reeling); past half -> STAGGER_REELING 40070 (7.5 s). ZeldaKey2Stagger on a dungeon boss adds
+    STAGGER_KEY2_POINTS 50 (and the caller's old short stun runs unless that filled it). Shield block adds
+    nothing. Elites keep v2's key-2 rule, normal enemies the Spin/Earthbreaker rule, raid bosses nothing yet.
+    Log: "zelda stagger: <name> (<guid>) +N by <why> -> M / 400[ reeling| full]".
+  - 40070 Reeling back in build_mastery (dummy aura 4, no visual); Benilla zelda_guard reeling() + the driver.rs
+    CombatCritical flinch restored (now "a dungeon boss past half its stagger meter").
+  - Installed: mangosd dd37ee2b (mangosd.before-bossmeter.exe 74160171), benilla 177bff07
+    (benilla.before-bossmeter.exe a7ee6298), patch-Z f9793d9d (patch-Z.MPQ.before-bossmeter 982c9246; Spell.dbc
+    +40070), 006 8962a18d (006_mastery.sql.before-bossmeter 6101337c). Server.log ended "Halting process..."
+    (19:45:59, no run since). Checklist Stagger paragraph updated to match (rev 198).
