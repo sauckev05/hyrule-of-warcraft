@@ -1747,3 +1747,8 @@ installed on the PC with models in `E:\.ollama` (unused).
     change nothing; ZeldaPlayerUpdate ends it.
   - Installed: mangosd a5905419 (mangosd.before-flick.exe 85335c30), benilla 8dacf9f1 (benilla.before-flick.exe
     376747a5). Server.log ended "Halting process..." 14:19:19.
+- 2026-12-20 user tested the shield flick + jump attack fix: "looks fine". Then: "remove shield up text when holding
+  the shield up". REMOVED (record): ZeldaControls.lua's ZeldaControlsShieldText font string ("SHIELD UP" / "PARRY"
+  above the action bar) and its show/hide in ZeldaControls_Shield. Installed ZeldaControls.lua 1ff0f11e
+  (ZeldaControls.lua.before-notext eb751e10); game and server were closed (neither exe locked; Server.log ended
+  mid-fight at 15:01, no "Halting process...").
