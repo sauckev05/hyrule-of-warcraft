@@ -818,6 +818,18 @@ pub(super) fn drive_animations(
             })
             .unwrap_or_default();
         requests.extend(defense.map(|id| (id, None, None)));
+        // Zelda of Warcraft: the guard key held - the server's own swings, blocks and emotes would only
+        // knock the held guard pose off (or double its rate through the combat fast path), so the hero
+        // plays none of them, and nothing parked plays either; the addon's own plays still do (a swing
+        // over the guard, Shield Cleave's, plays and the guard comes back after it).
+        let zelda_guard_up = is_self
+            && zelda_swings
+                .as_deref()
+                .is_some_and(|q| q.1.held && (q.1.id != 0 || q.1.start));
+        if zelda_guard_up {
+            requests.clear();
+            drv.deferred = None;
+        }
         // Zelda of Warcraft: the hero's sword-combo swing, last in the frame so it wins.
         if is_self {
             if let Some(queue) = zelda_swings.as_deref_mut() {
@@ -922,6 +934,12 @@ pub(super) fn drive_animations(
             }
             // A mounted rider plays only its CLASS_A ids, on the key bone, and nothing else
             // (`0x5fe7b5`); a mount child plays the clip on its own bone 0 (`0x5fe7c1`).
+            // Zelda of Warcraft: the held guard rides the upper body whenever the hero moves or is in
+            // the air, so the legs walk, run or jump under a shield that stays up (standing, it keeps
+            // the whole body, as before).
+            let zelda_guard_masked = zelda_guard_up
+                && zelda_swings.as_deref().is_some_and(|q| q.1.id == id)
+                && (moving || falling || matches!(special, Some(select::Special::Jump | select::Special::Fall)));
             let masked = if mounted {
                 if !route_mounted(id).rider_upper {
                     continue;
@@ -929,7 +947,8 @@ pub(super) fn drive_animations(
                 true
             } else {
                 mount_body.is_none()
-                    && route_oneshot(id, mv.flags, mv.stand_state) == OneShotRoute::Masked
+                    && (zelda_guard_masked
+                        || route_oneshot(id, mv.flags, mv.stand_state) == OneShotRoute::Masked)
             };
             // Resolve to a clip this model has, roll its variation and its replay budget (a clamp
             // one-shot authored `(min,max)` plays R times).
@@ -1051,6 +1070,23 @@ pub(super) fn drive_animations(
                     let duration = node.and_then(|n| {
                         anims.clips.iter().find(|c| c.node == n).map(|c| c.duration)
                     });
+                    // something else on the body (a swing over the guard, Shield Cleave's): the guard
+                    // waits for it to end before it comes back
+                    let busy = node.is_none()
+                        && live_oneshot(&drv, &player, &tr, anims, catalog)
+                            .is_some_and(|(cur, _)| cur != gid);
+                    // the held guard on the whole body while the hero starts moving or jumps: back onto
+                    // the upper body, straight to its pose, so the legs are free
+                    if guard.held
+                        && on_base
+                        && (moving || falling || matches!(special, Some(select::Special::Jump | select::Special::Fall)))
+                    {
+                        guard.start = true;
+                        guard.resume = true;
+                        // and the legs back to the gait: the mode machine re-picks it this frame
+                        drv.mode = Mode::Gait;
+                        drv.gait = None;
+                    }
                     // The server roots a raised guard: that movement-flag edge (and the flags it
                     // wipes) must not re-arm the base over the held pose.
                     if guard.held && on_base {
@@ -1092,9 +1128,12 @@ pub(super) fn drive_animations(
                         _ => {
                             if guard.held {
                                 // something else took the body while the key is still down: play
-                                // the guard again, straight into its pose
-                                guard.start = true;
-                                guard.resume = true;
+                                // the guard again, straight into its pose - once that something
+                                // (a swing over the guard) has played
+                                if !busy {
+                                    guard.start = true;
+                                    guard.resume = true;
+                                }
                             } else {
                                 guard.id = 0;
                             }

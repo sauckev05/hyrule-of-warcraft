@@ -2202,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..e639f877e
+index 000000000..7d3dc0eb9
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,8608 @@
+@@ -0,0 +1,8613 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -4695,7 +4695,12 @@ index 000000000..e639f877e
 +                ++hit;
 +            }
 +            if (hit)
++            {
 +                player->GetSession()->SendAreaTriggerMessage("|cff66ccffShield Cleave!|r");
++                // hidden: ZeldaControls plays the sword swing over the raised shield, and the Zelda
++                // client brings the guard back after it
++                ChatHandler(player).PSendSysMessage("ZCLEAVE:1");
++            }
 +        }
 +}
 +

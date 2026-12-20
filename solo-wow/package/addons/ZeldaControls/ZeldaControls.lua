@@ -696,3 +696,15 @@ flurryEvents:SetScript("OnEvent", function()
 		flurryTint:Show()
 	end
 end)
+
+-- Shield Cleave (One-Handed Weapon Specialization: the fifth block in a row strikes every enemy around;
+-- the server's hidden "ZCLEAVE:1" line): the hero's sword swing plays over the raised shield, and the
+-- Zelda client brings the shield back up after it
+local CLEAVE_STEP = 1
+local cleaveEvents = CreateFrame("Frame")
+cleaveEvents:RegisterEvent("CHAT_MSG_SYSTEM")
+cleaveEvents:SetScript("OnEvent", function()
+	if arg1 and string.sub(arg1, 1, 8) == "ZCLEAVE:" and ZeldaSwingAnim then
+		ZeldaSwingAnim(CLEAVE_STEP, ZeldaControls_SwingTime(CLEAVE_STEP))
+	end
+end)
