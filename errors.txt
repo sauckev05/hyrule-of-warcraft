@@ -1,0 +1,12 @@
+
+> build.log:940:D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\src\game\Chat\ZeldaCommands.cpp(5208,82): error C2059: syntax error: ',' [D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\bin\builddir\src\game\game.vcxproj]
+  build.log:941:  (compiling source file '../../../../src/game/Chat/ZeldaCommands.cpp')
+  build.log:942:  
+> build.log:943:D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\src\game\Chat\ZeldaCommands.cpp(5225,30): error C2143: syntax error: missing ';' before ':' [D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\bin\builddir\src\game\game.vcxproj]
+  build.log:944:  (compiling source file '../../../../src/game/Chat/ZeldaCommands.cpp')
+  build.log:945:  
+> build.log:946:D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\src\game\Chat\ZeldaCommands.cpp(5225,36): error C2143: syntax error: missing ';' before ')' [D:\a\hyrule-of-warcraft\hyrule-of-warcraft\cmangos\bin\builddir\src\game\game.vcxproj]
+  build.log:947:  (compiling source file '../../../../src/game/Chat/ZeldaCommands.cpp')
+  build.log:948:  
+
+
