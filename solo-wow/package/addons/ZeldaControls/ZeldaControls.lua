@@ -512,10 +512,6 @@ function ZeldaControls_Shield(state)
 			ZeldaGuardAnim(guardKind, wanted)
 		end
 		ZeldaControls_Command(wanted and ".zshield on" or ".zshield off")
-		if ZeldaControlsShieldText then
-			ZeldaControlsShieldText:SetText(guardKind == 2 and "|cffffcc66PARRY|r" or "|cff66ccffSHIELD UP|r")
-			if wanted and guardKind > 0 then ZeldaControlsShieldText:Show() else ZeldaControlsShieldText:Hide() end
-		end
 	end
 end
 
@@ -658,11 +654,7 @@ shiftWatcher:SetScript("OnUpdate", function()
 	end
 end)
 
--- a small "shield up" indicator above the action bar
-local shieldText = UIParent:CreateFontString("ZeldaControlsShieldText", "OVERLAY", "GameFontNormalLarge")
-shieldText:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 140)
-shieldText:SetText("|cff66ccffSHIELD UP|r")
-shieldText:Hide()
+-- (the "SHIELD UP" text above the action bar is gone, user 2026-12-20: the raised shield shows on the hero)
 
 -- the server answers moves silently; hide the rare system replies about cooldowns from spamming
 SLASH_ZELDA1 = "/zelda"
