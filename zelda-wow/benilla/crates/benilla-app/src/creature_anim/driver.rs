@@ -861,6 +861,10 @@ pub(super) fn drive_animations(
                     guard.start = false;
                     let w = wielded.copied().unwrap_or_default();
                     guard.id = super::zelda_swing::guard_clip(guard.kind, w.armed_main(), w.ranged);
+                    // a fresh shield press on the move: a flick, played through (no held pose)
+                    guard.flick = guard.kind == 1
+                        && !guard.resume
+                        && mv.flags & move_flags::ANY_MOVE != 0;
                     let variation = super::zelda_swing::guard_variation(guard.kind);
                     requests.push((guard.id, None, Some((variation, 0.0))));
                 }
@@ -947,12 +951,6 @@ pub(super) fn drive_animations(
             }
             // A mounted rider plays only its CLASS_A ids, on the key bone, and nothing else
             // (`0x5fe7b5`); a mount child plays the clip on its own bone 0 (`0x5fe7c1`).
-            // Zelda of Warcraft: the held guard rides the upper body whenever the hero moves or is in
-            // the air, so the legs walk, run or jump under a shield that stays up (standing, it keeps
-            // the whole body, as before).
-            let zelda_guard_masked = zelda_guard_up
-                && zelda_swings.as_deref().is_some_and(|q| q.1.id == id)
-                && (moving || falling || matches!(special, Some(select::Special::Jump | select::Special::Fall)));
             let masked = if mounted {
                 if !route_mounted(id).rider_upper {
                     continue;
@@ -960,8 +958,7 @@ pub(super) fn drive_animations(
                 true
             } else {
                 mount_body.is_none()
-                    && (zelda_guard_masked
-                        || route_oneshot(id, mv.flags, mv.stand_state) == OneShotRoute::Masked)
+                    && route_oneshot(id, mv.flags, mv.stand_state) == OneShotRoute::Masked
             };
             // Resolve to a clip this model has, roll its variation and its replay budget (a clamp
             // one-shot authored `(min,max)` plays R times).
@@ -1088,24 +1085,26 @@ pub(super) fn drive_animations(
                     let busy = node.is_none()
                         && live_oneshot(&drv, &player, &tr, anims, catalog)
                             .is_some_and(|(cur, _)| cur != gid);
-                    // the held guard on the whole body while the hero starts moving or jumps: back onto
-                    // the upper body, straight to its pose, so the legs are free
-                    if guard.held
-                        && on_base
-                        && (moving || falling || matches!(special, Some(select::Special::Jump | select::Special::Fall)))
-                    {
-                        guard.start = true;
-                        guard.resume = true;
-                        // and the legs back to the gait: the mode machine re-picks it this frame
-                        drv.mode = Mode::Gait;
-                        drv.gait = None;
+                    let mut continue_guard = true;
+                    // a shield flicked up on the move: it plays through, then the guard is done
+                    if guard.flick {
+                        let done = node
+                            .and_then(|n| player.animation(n))
+                            .is_none_or(|a| a.is_finished());
+                        if done && !busy {
+                            guard.id = 0;
+                            guard.flick = false;
+                            guard.start = false;
+                        }
+                        continue_guard = false;
                     }
                     // The server roots a raised guard: that movement-flag edge (and the flags it
                     // wipes) must not re-arm the base over the held pose.
-                    if guard.held && on_base {
+                    if guard.held && on_base && continue_guard {
                         drv.gait_flags = mv.flags;
                     }
                     match (node.and_then(|n| player.animation_mut(n)), duration) {
+                        _ if !continue_guard => {}
                         (Some(active), Some(duration)) if guard.held => {
                             let pose = duration * super::zelda_swing::hold_pose(guard.kind);
                             if std::mem::take(&mut guard.resume) && active.seek_time() < pose {

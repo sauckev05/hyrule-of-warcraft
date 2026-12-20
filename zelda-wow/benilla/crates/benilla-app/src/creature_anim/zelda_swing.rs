@@ -118,6 +118,10 @@ pub(crate) struct ZeldaGuard {
     /// Let go without the blow (Earthbreaker's charge released before the bar filled): the clip skips
     /// to its end, the ready stance, instead of playing the rest.
     pub(crate) cancel: bool,
+    /// The shield raised while moving (kind 1, the hero walking, running or strafing as the key goes
+    /// down): the block plays through once and the guard is done - no held pose, however long the key
+    /// stays down; the server blocks for the clip's length and the hero keeps moving (user, 2026-12-20).
+    pub(crate) flick: bool,
 }
 
 /// The dodge roll's and the backflip's own clips, where a model has them (the human male, from

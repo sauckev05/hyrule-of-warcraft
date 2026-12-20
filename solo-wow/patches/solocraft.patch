@@ -2202,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..7d3dc0eb9
+index 000000000..8072b7304
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,8613 @@
+@@ -0,0 +1,8636 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2302,6 +2302,7 @@ index 000000000..7d3dc0eb9
 +        bool shield = false;
 +        bool parry = false;                             // no shield: the weapon held up to parry
 +        bool guardRooted = false;                       // the guard holds the hero in place
++        uint32 shieldFlickUntil = 0;                    // a shield raised on the move: it blocks until then (0: none)
 +        uint32 shoutCheckIn = 0;
 +        // melee crit from gear that counts for spells too (Zelda.GearCritForSpells)
 +        float gearSpellCrit = 0.0f;
@@ -2666,8 +2667,9 @@ index 000000000..7d3dc0eb9
 +        static float const ghostRate = std::max(0.1f, sConfig.GetFloatDefault("Zelda.GhostSpeedRate", 2.0f));
 +        return runRate * ghostRate;
 +    }
-+    if (StateFor(player).shield || StateFor(player).parry)
++    if ((StateFor(player).shield && !StateFor(player).shieldFlickUntil) || StateFor(player).parry)
 +        return 0.45f;                           // shield or parry up: a careful walk, whatever the run speed
++                                                // (a flick on the move keeps the pace)
 +    static float const runRate = std::max(0.1f, sConfig.GetFloatDefault("Zelda.RunSpeedRate", 1.3f));
 +    // riding, each spur (key 5, ZeldaSpur) makes the mount 20% faster, up to five
 +    if (player->IsMounted())
@@ -4021,6 +4023,12 @@ index 000000000..7d3dc0eb9
 +    if (state.crushStart)
 +        ZeldaGuardCrushUpdate(player, state);
 +    ZeldaDashUpdate(player, state);
++    // a shield flicked up on the move goes down when its clip has played
++    if (state.shieldFlickUntil && int32(WorldTimer::getMSTime() - state.shieldFlickUntil) >= 0)
++    {
++        state.shieldFlickUntil = 0;
++        state.shield = false;
++    }
 +    ZeldaEnemyGuardUpdate(player, state);
 +
 +    // the jump attack's landing strike
@@ -9262,6 +9270,9 @@ index 000000000..7d3dc0eb9
 +    return true;
 +}
 +
++// a shield raised on the move blocks this long: ShieldBlock's whole clip (the human male's, 1 s)
++static uint32 const SHIELD_FLICK_MS = 1000;
++
 +bool ChatHandler::HandleZeldaShieldCommand(char* args)
 +{
 +    Player* player = m_session->GetPlayer();
@@ -9290,6 +9301,18 @@ index 000000000..7d3dc0eb9
 +        on = false;
 +    bool const shield = on && hasShield;
 +    bool const parry = false;
++    // a shield flick under way ends on its own (ZeldaPlayerUpdate): a let-go or another press changes nothing
++    if (state.shieldFlickUntil)
++        return true;
++    // raised on the move (user, 2026-12-20): the hero keeps moving, the shield comes up once - the Zelda client
++    // plays the block through, no held pose - and blocks for SHIELD_FLICK_MS, the clip's length, held key or not
++    if (shield && !state.shield && player->m_movementInfo.HasMovementFlag(MOVEFLAG_MASK_MOVING))
++    {
++        state.shield = true;
++        state.shieldFlickUntil = (WorldTimer::getMSTime() + SHIELD_FLICK_MS) | 1;
++        player->HandleEmoteCommand(EMOTE_ONESHOT_PARRYSHIELD);
++        return true;
++    }
 +    if (shield == state.shield && parry == state.parry)
 +        return true;
 +
