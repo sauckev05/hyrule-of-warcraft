@@ -79,8 +79,9 @@ UNTOUCHABLE_VISUAL, SEE_THROUGH_SOURCE = 7897, 6339
 BLOODLUST_VISUAL, WINDUP_GLOW_VISUAL = 6682, 7901
 # The enemy guard's looks: a normal enemy's guard (7903) Shield Wall's (visual 345: its impact kit 158,
 # DefensiveStance_Impact_Chest and its sound, worn as the guard's state kit; the user's pick over Power Word:
-# Shield's bubble, visual 784); an elite's or boss's counter guard (7904) Recklessness' glow (visual 236, state
-# kit 825 Recklessness_Impact_Chest)
+# Shield's bubble, visual 784); an elite's or boss's counter guard wears the same Shield Wall look since
+# 2026-12-19 (user); 7904, Recklessness' glow (visual 236, state kit 825 Recklessness_Impact_Chest), its look
+# before, stays in SpellVisual.dbc unused
 SHIELD_WALL_VISUAL, SHIELD_WALL_IMPACT_KIT = 345, 158
 GUARD_VISUAL, RECKLESSNESS_VISUAL, COUNTER_GUARD_VISUAL = 7903, 236, 7904
 # The Flurry Rush's lasting swirl round the hero (7905): Adrenaline Rush's state kit 3854
@@ -414,8 +415,8 @@ SPELLS += [
 ]
 
 # The guard key without a shield (ZeldaCommands.cpp, HandleZeldaGuardCrushCommand / HandleZeldaDashCommand):
-# with a two-hander, Guard Crush - a straight 20-yard charge (Intercept's look and sound, played from Intercept
-# itself), the hero's body the hit box, each enemy in the way struck once by GUARD_CRUSH (one weapon swing, a
+# with a two-hander, Guard Crush - a straight 20-yard charge (Intercept's look and sound, on GUARD_CRUSH_LOOK, the
+# trail blue in the Zelda client), the hero's body the hit box, each enemy in the way struck once by GUARD_CRUSH (one weapon swing, a
 # melee-class strike like the jump attack's, its damage set by the server; the Concussion Blow spark and clang);
 # a heavy blow or shadow ball being wound up, or a normal enemy's guard, is broken (2 sec stagger).
 # With one-handers, Dash Step - only while an enemy near is winding up or on guard: DASH_STEP is only its look
@@ -428,6 +429,9 @@ SPELLS += [
 # faced), in the Zelda client a guard pose; their looks are GUARD_VISUAL and COUNTER_GUARD_VISUAL
 GUARD_CRUSH, FLURRY_RUSH_HOLD, DASH_STEP, FLURRY_SWEEP, ENEMY_GUARD, COUNTER_GUARD = 40062, 40063, 40064, 40065, 40066, 40067
 FLURRY_SWIRL = 40068
+# Guard Crush's charge look (ZeldaCommands.cpp GUARD_CRUSH_LOOK): Intercept's visual 29 on a spell of its own, as
+# DASH_STEP is, so the Zelda client draws its trail blue too (it used to play Intercept rank 1 itself)
+GUARD_CRUSH_LOOK = 40071
 # Stagger (step 5, ZeldaCommands.cpp ZeldaStaggerDown): STAGGER_DOWN, a stun the server puts on directly for
 # 2-3 sec, with Charge Stun's stars (visual 2816); the Zelda client holds the enemy down on a knee or part-way
 # through its death fall, yellow circling stars over its head. (40070 Reeling, the first version's "past half"
@@ -448,7 +452,7 @@ SPELLS += [
     (GUARD_CRUSH, LEAPING_STRIKE_SOURCE, 'Guard Crush',
      'Charge 20 yards straight ahead, striking every enemy in your way for one weapon swing. A heavy blow '
      'being wound up, or an enemy on guard, is broken and the enemy staggered for 2 sec. Two-handed weapons, '
-     'the guard key, 15 rage, no cooldown.',
+     'the guard key, 20 rage, no cooldown.',
      dict(SpellVisual=JUMP_HIT_VISUAL)),
     (FLURRY_RUSH_HOLD, STEALTH, 'Flurry Rush', 'Caught in a Flurry Rush.',
      dict(Effect1=6, EffectApplyAuraName1=4, EffectBasePoints1=0, EffectDieSides1=1, EffectImplicitTargetA1=1,
@@ -458,9 +462,10 @@ SPELLS += [
           ManaCost=0, PowerType=0, RangeIndex=1, tooltip='Caught in a Flurry Rush.')),
     (DASH_STEP, THUNDER_CLAP, 'Dash Step',
      'While an enemy near you winds up a heavy blow or a shadow ball, or is on guard: dash around to its back '
-     'and start a Flurry Rush. One-handed weapons, the guard key.',
+     'and start a Flurry Rush. One-handed weapons, the guard key, 5 sec cooldown.',
      dict(_VISUAL_ONLY, SpellVisual=INTERCEPT_VISUAL)),
     (FLURRY_SWEEP, THUNDER_CLAP, 'Flurry Rush', '', dict(_VISUAL_ONLY, SpellVisual=FLURRY_SWEEP_VISUAL)),
+    (GUARD_CRUSH_LOOK, THUNDER_CLAP, 'Guard Crush', '', dict(_VISUAL_ONLY, SpellVisual=INTERCEPT_VISUAL)),
     (ENEMY_GUARD, STEALTH, 'Guard', 'On guard: blocks every blow from the front.',
      dict(_GUARD_AURA, SpellVisual=GUARD_VISUAL, tooltip='On guard: blocks every blow from the front.')),
     (FLURRY_SWIRL, STEALTH, 'Flurry Rush', 'In a Flurry Rush: every sword press strikes at once.',
@@ -472,7 +477,7 @@ SPELLS += [
     (STAGGER_DOWN, STEALTH, 'Staggered', 'Staggered: down, and taking 50% more damage.',
      dict(_GUARD_AURA, SpellVisual=CHARGE_STUN_VISUAL, tooltip='Staggered: down, and taking 50% more damage.')),
     (COUNTER_GUARD, STEALTH, 'Counter Guard', 'On guard: a charged attack from the front is countered.',
-     dict(_GUARD_AURA, SpellVisual=COUNTER_GUARD_VISUAL,
+     dict(_GUARD_AURA, SpellVisual=GUARD_VISUAL,
           tooltip='On guard: a charged attack from the front is countered.')),
 ]
 

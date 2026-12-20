@@ -2202,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..27ef1149d
+index 000000000..1bde5325a
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,8494 @@
+@@ -0,0 +1,8507 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2406,6 +2406,7 @@ index 000000000..27ef1149d
 +        ObjectGuid dashTarget;                          // Dash Step's enemy, while the dash runs
 +        uint32 dashArriveAt = 0;                        // the dash lands behind it (|1, 0 = none)
 +        uint32 dashScanAt = 0;                          // the next look for a Dash Step opening
++        uint32 dashReadyAt = 0;                         // Dash Step's cooldown ends (0 = ready)
 +        bool dashOpen = false;                          // the last "ZDASH:" told the addon an opening
 +        uint32 flurryUntil = 0;                         // a Flurry Rush runs until
 +        uint32 flurryStep = 0;                          // its presses so far: odd main hand, even off hand
@@ -8701,8 +8702,11 @@ index 000000000..27ef1149d
 +static float const GUARD_CRUSH_LENGTH = 20.0f;
 +static float const GUARD_CRUSH_SPEED = BASE_CHARGE_SPEED;   // 27 yards a second, Charge's and Intercept's
 +static float const GUARD_CRUSH_HALF_WIDTH = 1.0f;
-+static uint32 const GUARD_CRUSH_RAGE = 150;             // 15 rage (the bar holds 1000)
-+static uint32 const INTERCEPT_LOOK = 20252;             // Intercept (rank 1): visual 29, ChargeTrail and the rest
++static uint32 const GUARD_CRUSH_RAGE = 200;             // 20 rage (the bar holds 1000; was 15, user 2026-12-19)
++// Guard Crush's look: build_mastery.py GUARD_CRUSH_LOOK, Intercept's visual 29 (ChargeTrail, the dust, the sound) on
++// a spell of its own, so the Zelda client draws its trail blue as it does Dash Step's (it used to play Intercept
++// rank 1, 20252, itself)
++static uint32 const GUARD_CRUSH_LOOK = 40071;
 +
 +static void ZeldaCrushHit(Player* player, Unit* unit)
 +{
@@ -8738,7 +8742,7 @@ index 000000000..27ef1149d
 +    bool const usesRage = player->GetPowerType() == POWER_RAGE;
 +    if (usesRage && player->GetPower(POWER_RAGE) < GUARD_CRUSH_RAGE)
 +    {
-+        player->GetSession()->SendNotification("Guard Crush needs 15 rage");
++        player->GetSession()->SendNotification("Guard Crush needs 20 rage");
 +        return true;
 +    }
 +    if (usesRage)
@@ -8762,7 +8766,7 @@ index 000000000..27ef1149d
 +    state.crushStart = now | 1;
 +    sLog.outString("zelda crush: charge %.1f yd", state.crushLength);
 +    player->SetOrientation(angle);
-+    PlaySpellVisual(player, INTERCEPT_LOOK, {});
++    PlaySpellVisual(player, GUARD_CRUSH_LOOK, {});
 +    player->GetMotionMaster()->MoveCharge(end.x, end.y, end.z, GUARD_CRUSH_SPEED, EVENT_CHARGE);
 +    return true;
 +}
@@ -8805,10 +8809,17 @@ index 000000000..27ef1149d
 +// heavy blow, a shadow ball or a stomp, or is on guard (the opening; ZeldaControls shows a prompt while the
 +// server says "ZDASH:1"): the hero dashes in an arc round to DASH_BEHIND yards behind it (the locked enemy if it
 +// is one, else the nearest), in about DASH_SECONDS, with Intercept's look and sound - the Zelda client draws
-+// the trail blue for DASH_STEP_SPELL - and lands facing its back in a Flurry Rush.
++// the trail blue for DASH_STEP_SPELL - and lands facing its back in a Flurry Rush. DASH_COOLDOWN_MS after it
++// starts before the next (no "ZDASH:1" until then).
 +static float const DASH_RANGE = 10.0f;
 +static float const DASH_BEHIND = 1.5f;
 +static float const DASH_SECONDS = 0.4f;
++static uint32 const DASH_COOLDOWN_MS = 5000;            // from a dash's start (user 2026-12-19)
++
++static bool ZeldaDashCooling(ZeldaState const& state, uint32 now)
++{
++    return state.dashReadyAt && int32(now - state.dashReadyAt) < 0;
++}
 +
 +static bool ZeldaDashOpening(Unit* unit)
 +{
@@ -8857,8 +8868,8 @@ index 000000000..27ef1149d
 +        return true;
 +    ZeldaState& state = StateFor(player);
 +    uint32 const now = WorldTimer::getMSTime();
-+    if (state.dashArriveAt || now < state.flurryUntil)
-+        return true;
++    if (state.dashArriveAt || now < state.flurryUntil || ZeldaDashCooling(state, now))
++        return true;                                    // dashing, in a Flurry Rush, or cooling down
 +    Unit* target = ZeldaDashCandidate(player);
 +    if (!target)
 +        return true;
@@ -8890,6 +8901,7 @@ index 000000000..27ef1149d
 +    float const speed = std::max(15.0f, std::min(40.0f, length / DASH_SECONDS));
 +
 +    state.dashTarget = target->GetObjectGuid();
++    state.dashReadyAt = (now + DASH_COOLDOWN_MS) | 1;   // from the dash's start
 +    uint32 const dashMs = uint32(length / speed * 1000.0f) + 50;
 +    state.dashArriveAt = (now + dashMs) | 1;
 +    // the enemy freezes as the dash starts, still facing where the hero was, so he lands at its back
@@ -8926,8 +8938,9 @@ index 000000000..27ef1149d
 +    if (int32(now - state.dashScanAt) < 0)
 +        return;
 +    state.dashScanAt = now + 200;
++    // no blue "!" while Dash Step cools down
 +    bool const open = player->IsAlive() && ZeldaDashStyle(player) && now >= state.flurryUntil &&
-+                      !state.dashArriveAt && ZeldaDashCandidate(player);
++                      !state.dashArriveAt && !ZeldaDashCooling(state, now) && ZeldaDashCandidate(player);
 +    if (open != state.dashOpen)
 +    {
 +        state.dashOpen = open;

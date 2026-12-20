@@ -18,6 +18,10 @@ use benilla_ui::script::{ScriptCall, UiScript};
 /// so a frame always ends.
 const MAX_NESTING: u8 = 8;
 
+/// Zelda of Warcraft: the `UNIT_FIELD_FLAGS` bits that take the hero out of control - stunned (18),
+/// pacified (17), confused (22), fleeing (23), possessed (24).
+const ZELDA_NO_CONTROL_FLAGS: u32 = 0x0004_0000 | 0x0002_0000 | 0x0040_0000 | 0x0080_0000 | 0x0100_0000;
+
 /// Apply this frame's script calls in call order, in the target chain after the world clicks.
 #[allow(clippy::type_complexity)] // the appliers, one per owner of the state a call touches
 pub(crate) fn apply_script_calls(
@@ -39,11 +43,18 @@ pub(crate) fn apply_script_calls(
         Option<ResMut<crate::ui_tabard::TabardDesign>>,
         Option<ResMut<crate::player::ZeldaRollRequest>>,
         Option<ResMut<crate::quest_markers::ZeldaOverheadMark>>,
+        Option<Res<crate::player::Player>>,
+        Query<&crate::net::ObjectStore, With<crate::net::SelfPlayer>>,
     ),
 ) {
     let Some(mut script) = script else {
         return;
     };
+    // Zelda of Warcraft: stunned, feared, confused, pacified, charmed - or the server took the mover away
+    // - the hero cannot swing, roll or raise the guard; the addon's presses play nothing (the server's
+    // CanAct refuses them too)
+    let no_control = zelda.6.as_ref().is_some_and(|p| p.control_lost)
+        || zelda.7.single().is_ok_and(|s| s.0.unit_flags() & ZELDA_NO_CONTROL_FLAGS != 0);
     in_call_order(&mut script, |script, call| {
         match call {
             ScriptCall::Select(request) => appliers.p0().select(request),
@@ -83,6 +94,7 @@ pub(crate) fn apply_script_calls(
                     lock.request(mode);
                 }
             }
+            ScriptCall::ZeldaSwing { .. } if no_control => {}
             ScriptCall::ZeldaSwing { step, seconds } => {
                 if let Some(swings) = zelda.1.as_deref_mut() {
                     // in the air a sword swing is the plunge (the server's HandleZeldaSlashCommand
@@ -107,6 +119,8 @@ pub(crate) fn apply_script_calls(
                     mark.on = held;
                 }
             }
+            // a guard raised while out of control is refused; letting go always goes through
+            ScriptCall::ZeldaGuard { held: true, .. } if no_control => {}
             ScriptCall::ZeldaGuard { kind, held, secs } => {
                 if let Some(swings) = zelda.1.as_deref_mut() {
                     let guard = &mut swings.1;
@@ -122,6 +136,7 @@ pub(crate) fn apply_script_calls(
                     guard.held = held;
                 }
             }
+            ScriptCall::ZeldaRoll(_) if no_control => {}
             ScriptCall::ZeldaRoll(kind) => {
                 if let Some(roll) = zelda.4.as_deref_mut() {
                     roll.pending = Some(kind & 0x0f);
