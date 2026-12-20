@@ -462,7 +462,7 @@ SPELLS += [
           ManaCost=0, PowerType=0, RangeIndex=1, tooltip='Caught in a Flurry Rush.')),
     (DASH_STEP, THUNDER_CLAP, 'Dash Step',
      'While an enemy near you winds up a heavy blow or a shadow ball, or is on guard: dash around to its back '
-     'and start a Flurry Rush. One-handed weapons, the guard key, 5 sec cooldown.',
+     'and start a Flurry Rush. One-handed weapons, the guard key, 10 sec cooldown.',
      dict(_VISUAL_ONLY, SpellVisual=INTERCEPT_VISUAL)),
     (FLURRY_SWEEP, THUNDER_CLAP, 'Flurry Rush', '', dict(_VISUAL_ONLY, SpellVisual=FLURRY_SWEEP_VISUAL)),
     (GUARD_CRUSH_LOOK, THUNDER_CLAP, 'Guard Crush', '', dict(_VISUAL_ONLY, SpellVisual=INTERCEPT_VISUAL)),

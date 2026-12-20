@@ -2202,7 +2202,7 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..1bde5325a
+index 000000000..cab29646b
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
 @@ -0,0 +1,8507 @@
@@ -8814,7 +8814,7 @@ index 000000000..1bde5325a
 +static float const DASH_RANGE = 10.0f;
 +static float const DASH_BEHIND = 1.5f;
 +static float const DASH_SECONDS = 0.4f;
-+static uint32 const DASH_COOLDOWN_MS = 5000;            // from a dash's start (user 2026-12-19)
++static uint32 const DASH_COOLDOWN_MS = 10000;           // from a dash's start (user 2026-12-19: 5 s, then 10 s)
 +
 +static bool ZeldaDashCooling(ZeldaState const& state, uint32 now)
 +{

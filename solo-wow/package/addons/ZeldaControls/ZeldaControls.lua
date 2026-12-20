@@ -432,7 +432,7 @@ local guardKind = 1
 --   no cooldown; the trail blue;
 -- - one-handers: Dash Step (".zdash"), only while an enemy near is winding up or on guard - the server says
 --   so ("ZDASH:1" / "ZDASH:0") and a blue "!" shows over the hero's head - a dash round to its back into a Flurry Rush;
---   5 s cooldown, no "!" until it is over.
+--   10 s cooldown, no "!" until it is over.
 local dashOpen = false
 -- the cue: a blue "!" over the hero's head (the Zelda client's ZeldaGuardAnim(7, on))
 local function DashCue(on)
@@ -564,7 +564,7 @@ local DEFAULT_KEYS = {
 -- keys older versions used; freed if they still hold a Zelda move
 local OLD_KEYS = { "F", "G", "R", "V", "H", "Z", "SHIFT-W", "SHIFT-A", "SHIFT-D" }
 local KEYS_VERSION = 10
-local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; Earthbreaker in Berserker Stance: 3 s charge, only with full rage; 50 rage), 2 shield (hold; without a shield: Guard Crush with a two-hander, a 20-yard charge; Guard Crush needs 20 rage; Dash Step with one-handers when a blue ! shows over your head - round the enemy's back into a Flurry Rush, 5 s cooldown), 3 bow (hold = charged shot: double damage, a sure critical strike), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
+local HELP = "|cff33ff99Zelda Controls|r: tap the right mouse button to pick an enemy (again for the next one), hold it to lock on (or tap Shift to toggle it), 1 sword (hold = spin attack; shield slam in Defensive Stance; Earthbreaker in Berserker Stance: 3 s charge, only with full rage; 50 rage), 2 shield (hold; without a shield: Guard Crush with a two-hander, a 20-yard charge; Guard Crush needs 20 rage; Dash Step with one-handers when a blue ! shows over your head - round the enemy's back into a Flurry Rush, 10 s cooldown), 3 bow (hold = charged shot: double damage, a sure critical strike), 4 boomerang, 5 roll (locked on: forward jump attack, left/right side jump, back backflip), 6 potion slot (right-click a healing or mana potion to put it there), 7 mount slot (right-click a mount), 8 character and bags, 9 Subscreen (Left/Right arrows to turn), the number pad's 1-9 work the same, Q/E previous/next stance, Shift+Q/E side roll, Shift+S backflip."
 
 local frame = CreateFrame("Frame", "ZeldaControlsFrame", UIParent)
 frame:RegisterEvent("VARIABLES_LOADED")
