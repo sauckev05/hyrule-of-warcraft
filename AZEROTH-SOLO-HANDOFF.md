@@ -1672,3 +1672,27 @@ installed on the PC with models in `E:\.ollama` (unused).
     (benilla.before-bossmeter.exe a7ee6298), patch-Z f9793d9d (patch-Z.MPQ.before-bossmeter 982c9246; Spell.dbc
     +40070), 006 8962a18d (006_mastery.sql.before-bossmeter 6101337c). Server.log ended "Halting process..."
     (19:45:59, no run since). Checklist Stagger paragraph updated to match (rev 198).
+- 2026-12-19/20 stagger v3 test (golem boss, 3 staggers in 3.5 min): server side all right (meter, reel at 200,
+  Dash Step +50, counter guard), but "it did not have the stars on top of it". Diagnosis: the client saw 40069
+  (zelda-trace: the golem's Down hold, base anim 1, at the stagger times) and Benilla's own loader parses
+  ZeldaStaggerStars.m2 fine (2 submeshes, anim 0/190 with the rotation); the stars were a third of the "!"'s size
+  and rode the overhead joint, which the golem's held death fall sinks into its body. The first stagger also came
+  under Flurry Rush's slow motion (the fall frozen). Drain too harsh: 356 -> 125 over one 8 s pause.
+- 2026-12-20 STARS FIX + DRAIN (user: "yes make the changes"; render solo-wow/tools/stagger_render/
+  render_stagger_stars2.py): commit a679b6d9 (+ 54b87fb1 PLAY-ZELDA-DEBUG.bat copy at
+  solo-wow/tools/zelda_trace/; a "debug/" folder is git-ignored). CI solo 50594430602, zelda 50594430550.
+  - stagger_stars_m2.py: RING 0.45, HEIGHT 0.40, OUTER/INNER 0.20/0.085, DEPTH 0.06 (each star ~ the "!"'s height);
+    ZeldaStaggerStars.m2 1a92b925 replaced in patch-Z (mpq_add_files.py; nothing else differs).
+  - Benilla quest_markers: QuestMarkerRoot.lift / MarkerSeat.lift - the stagger mark's seat is a child of the unit
+    entity at CollisionHeight + ZELDA_STAGGER_MARGIN 0.3 yd (world; bake_seat_scale divides by the unit's scale),
+    not the overhead joint; slot recorded so the mount check leaves it. Trace tag "zmark": "stagger stars wanted /
+    seated / scaled" lines. PC PLAY-ZELDA-DEBUG.bat tags now zroll,fct,use,zmark (.before-zmark kept).
+  - Server: STAGGER_DRAIN_MS 5000 -> 20000 (a full meter empties over 20 s after the 5 s hold); STAGGER_REELING lasts
+    until the meter would drain under half (hold + (meter - 200)/400 * drain + 100 ms).
+  - The user's second test (00:21-00:29) ran on the OLD build (not yet installed): 7 staggers in under 3 min.
+  - Installed 00:35 (server ended without "Halting process...", user closed it): mangosd 1aab1ba1
+    (mangosd.before-stars2.exe dd37ee2b), benilla 912221a3 (benilla.before-stars2.exe 177bff07), patch-Z a08e4c2d
+    (patch-Z.MPQ.before-stars2 f9793d9d), PLAY-ZELDA-DEBUG.bat 7c8c7bd2 (.before-zmark 987d3f18). 006 unchanged.
+  - benilla-galahad.exe + PLAY-GALAHAD.bat (scripts\play-galahad.ps1, created 2026-12-19 ~16:07) are the user's
+    separate client for graphics changes only, no mechanics (user, 2026-12-20); the earlier "unrecorded 253 MB
+    benilla.exe" replacements came from that line of work. Leave it alone; mechanics go in benilla.exe.
