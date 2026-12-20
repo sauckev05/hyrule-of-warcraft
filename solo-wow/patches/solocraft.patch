@@ -2202,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..77feaa47f
+index 000000000..27ef1149d
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,8496 @@
+@@ -0,0 +1,8494 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -7297,10 +7297,7 @@ index 000000000..77feaa47f
 +        ZeldaShieldBlocked(hero);
 +        hero->HandleEmoteCommand(EMOTE_ONESHOT_PARRYSHIELD);
 +        GuardRage(hero);
-+        // an elite or a dungeon boss is staggered (step 5); otherwise a blocked heavy blow stuns it briefly
-+        if (ZeldaKey2Stagger(hero, caster, melee ? "a shield block" : "a shield block (bolt)"))
-+            session->SendAreaTriggerMessage("|cffffcc33Blocked! %s is staggered!|r", caster->GetName());
-+        else if (melee)
++        if (melee)
 +        {
 +            Stagger(hero, caster, 2000);
 +            session->SendAreaTriggerMessage("|cff66ccffBlocked! %s is staggered - strike now!|r", caster->GetName());
@@ -8573,9 +8570,10 @@ index 000000000..77feaa47f
 +// holds it down (on a knee, or its death fall part-way) with yellow circling stars over its head
 +// (Spells\ZeldaStaggerStars.mdx). Then STAGGER_IMMUNE_MS before it can be staggered again. What staggers it:
 +//  - a normal enemy: a Spin Attack strike or Earthbreaker (not the shield's charge attack: that stuns already)
-+//  - an elite or a dungeon boss: its heavy blow or shadow ball broken with key 2 - blocked with the shield,
-+//    Guard Crush through the wind-up, or Dash Step's Flurry Rush - in place of the old short stun (which stays
-+//    while it cannot be staggered); charge attacks do not stagger it
++//  - an elite or a dungeon boss: its heavy blow or shadow ball broken with key 2 - Guard Crush through the
++//    wind-up, or Dash Step (staggered as the dash begins, then Flurry Rush) - in place of the old short stun
++//    (which stays while it cannot be staggered); charge attacks do not stagger it. A shield block stays as it
++//    was, its own short stun (user, 2026-12-19)
 +//  - a raid boss: only its own weakness (to come, boss by boss)
 +// (The first version's hit-by-hit meter and the reel past half were removed on 2026-12-19, user's call.)
 +static uint32 const STAGGER_DOWN_MS = 3000;
