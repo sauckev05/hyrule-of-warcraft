@@ -818,14 +818,19 @@ pub(super) fn drive_animations(
             })
             .unwrap_or_default();
         requests.extend(defense.map(|id| (id, None, None)));
-        // Zelda of Warcraft: the guard key held - the server's own swings, blocks and emotes would only
+        // Zelda of Warcraft: the guard key held (the shield, the parry, the Spin Attack's charge pose) - the
+        // server's own swings, blocks and emotes would only
         // knock the held guard pose off (or double its rate through the combat fast path), so the hero
         // plays none of them, and nothing parked plays either; the addon's own plays still do (a swing
         // over the guard, Shield Cleave's, plays and the guard comes back after it).
         let zelda_guard_up = is_self
             && zelda_swings
                 .as_deref()
-                .is_some_and(|q| q.1.held && (q.1.id != 0 || q.1.start));
+                .is_some_and(|q| {
+                    q.1.held
+                        && (q.1.id != 0 || q.1.start)
+                        && matches!(q.1.kind, 1 | 2 | super::zelda_swing::SPIN_CHARGE_KIND)
+                });
         if zelda_guard_up {
             requests.clear();
             drv.deferred = None;
@@ -838,8 +843,15 @@ pub(super) fn drive_animations(
                     let (race, gender) = store.map_or((0, 0), |s| {
                         (s.0.unit_race().unwrap_or(0), s.0.unit_gender().unwrap_or(0))
                     });
-                    let (id, variation) =
-                        super::zelda_swing::combo_clip(step, w.armed_main(), race, gender);
+                    // walking backwards (facing the enemy as he backs off): the slashes are stabs
+                    let backing = mv.flags & move_flags::BACKWARD != 0
+                        && mv.flags & move_flags::FORWARD == 0;
+                    let (id, variation) = backing
+                        .then(|| super::zelda_swing::backpedal_stab(step, w.armed_off()))
+                        .flatten()
+                        .unwrap_or_else(|| {
+                            super::zelda_swing::combo_clip(step, w.armed_main(), race, gender)
+                        });
                     requests.push((id, None, Some((variation, seconds))));
                 }
                 queue.0.clear();
@@ -849,7 +861,8 @@ pub(super) fn drive_animations(
                     guard.start = false;
                     let w = wielded.copied().unwrap_or_default();
                     guard.id = super::zelda_swing::guard_clip(guard.kind, w.armed_main(), w.ranged);
-                    requests.push((guard.id, None, Some((0, 0.0))));
+                    let variation = super::zelda_swing::guard_variation(guard.kind);
+                    requests.push((guard.id, None, Some((variation, 0.0))));
                 }
             }
         }
@@ -1100,7 +1113,7 @@ pub(super) fn drive_animations(
                             }
                             // the bow's draw in slow motion, reaching full draw as the charge
                             // bar fills
-                            if matches!(guard.kind, 3..=6)
+                            if matches!(guard.kind, 3..=6 | super::zelda_swing::SPIN_CHARGE_KIND)
                                 && guard.draw_secs > 0.0
                                 && active.seek_time() < pose
                             {

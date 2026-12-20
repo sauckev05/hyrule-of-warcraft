@@ -14,6 +14,8 @@
 //! 12. the guard key with a two-hander, Guard Crush: a braced lunge ([`GUARD_CRUSH_CLIP`]);
 //! 13. the guard key with one-handers, Dash Step: the hero's dodge ([`DASH_STEP`]).
 //!
+//! Walking backwards (facing the enemy), steps 1 and 2 are stabs instead ([`backpedal_stab`]).
+//!
 //! Which variation crosses which way differs by model, so [`VARIATIONS`] names them per race and
 //! gender, measured from the 1.12 character models (the right hand's sideways travel over the
 //! 300 ms around each clip's `$CAH` impact key).
@@ -167,6 +169,7 @@ pub(super) fn hold_pose(kind: u8) -> f32 {
         4 => PLUNGE_POSE,
         5 => JUMP_ATTACK_POSE,
         6 => EARTHBREAKER_CHARGE_POSE,
+        SPIN_CHARGE_KIND => SPIN_CHARGE_POSE,
         _ => GUARD_POSE,
     }
 }
@@ -177,7 +180,28 @@ pub(super) const GUARD_POSE: f32 = 0.4;
 
 /// The guard clip for `kind` with `main` (`(class, subclass)` of the armed main hand) in hand;
 /// kind 3 is the ranged weapon's Load (LoadBow, LoadRifle, LoadThrown) for `ranged`.
+/// Zelda of Warcraft: the Spin Attack's charge (guard kind 8, `ZeldaGuardAnim(8, held, secs)`): as Link
+/// holds his sword back while it charges, the hero holds Attack2H's second variation (the sword drawn back
+/// low, knees bent) at [`SPIN_CHARGE_POSE`] of its length - 0.73 of the human male's 1.33 s - reached over
+/// `secs`; walking, the upper body holds it. Let go with a cancel: straight to the clip's end, the spin as
+/// before (approved render solo-wow/tools/spin_charge_render, option A).
+pub(crate) const SPIN_CHARGE_KIND: u8 = 8;
+pub(super) const SPIN_CHARGE_CLIP: (u16, usize) = (18, 1);
+pub(super) const SPIN_CHARGE_POSE: f32 = 0.73 / 1.333;
+
+/// The guard clip's variation: Spin Attack's charge holds Attack2H's second; the rest play their first.
+pub(super) fn guard_variation(kind: u8) -> usize {
+    if kind == SPIN_CHARGE_KIND {
+        SPIN_CHARGE_CLIP.1
+    } else {
+        0
+    }
+}
+
 pub(super) fn guard_clip(kind: u8, main: Option<(u8, u8)>, ranged: Option<(u8, u8)>) -> u16 {
+    if kind == SPIN_CHARGE_KIND {
+        return SPIN_CHARGE_CLIP.0;
+    }
     if kind == 1 {
         return 24; // ShieldBlock
     }
@@ -216,6 +240,21 @@ const VARIATIONS: [(u8, u8, [(u8, u8); 4]); 16] = [
 
 /// The combo swing `step` for a hero of `race`/`gender` holding `main` (`(class, subclass)` of the
 /// armed main hand): the animation id and the variation index among that id's clips.
+/// Zelda of Warcraft: walking backwards while facing the enemy (the locked target included), the combo's
+/// two slashes become stabs - the hero's own Attack1HPierce (85), whatever the weapon, and with two
+/// one-handers the second slash the off hand's AttackOffPierce (88). The third strike stays the special
+/// strike ([`combo_clip`]).
+pub(crate) const STAB_MAIN: u16 = 85;
+pub(crate) const STAB_OFF: u16 = 88;
+pub(super) fn backpedal_stab(step: u8, off: Option<(u8, u8)>) -> Option<(u16, usize)> {
+    match step {
+        1 => Some((STAB_MAIN, 0)),
+        2 if off.is_some_and(|(class, _)| class == 2) => Some((STAB_OFF, 0)),
+        2 => Some((STAB_MAIN, 0)),
+        _ => None,
+    }
+}
+
 pub(super) fn combo_clip(step: u8, main: Option<(u8, u8)>, race: u8, gender: u8) -> (u16, usize) {
     let swing = super::select::swing_anim_main(main);
     match step {

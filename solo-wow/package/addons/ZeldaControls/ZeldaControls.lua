@@ -144,6 +144,9 @@ local EARTHBREAKER_STEP = 11      -- Benilla's ZeldaSwingAnim step for the Kneel
 local EARTHBREAKER_GUARD = 6      -- Benilla's ZeldaGuardAnim kind: the Kneel Smash held raised while charging
 local EARTHBREAKER_RAISE = 0.2    -- seconds the two-hander takes to come up into the charge pose
 local ebCharging = false          -- the charge pose is held (ZeldaGuardAnim kind 6)
+local SPIN_CHARGE_GUARD = 8       -- Benilla's ZeldaGuardAnim kind: the Spin Attack's charge pose, Link's sword held back low
+local SPIN_CHARGE_RAISE = 0.2     -- seconds the sword takes to come back into the charge pose
+local spinCharging = false        -- the Spin Attack's charge pose is held (ZeldaGuardAnim kind 8)
 local function ChargedAttackName()
 	for i = 1, (GetNumShapeshiftForms and GetNumShapeshiftForms() or 0) do
 		local _, name, active = GetShapeshiftFormInfo(i)
@@ -230,6 +233,12 @@ spinWatch:SetScript("OnUpdate", function()
 			and ChargedAttackName() == "Earthbreaker" and not SpinRageShort() then
 		ebCharging = true
 		ZeldaGuardAnim(EARTHBREAKER_GUARD, true, EARTHBREAKER_RAISE)
+	end
+	-- the Spin Attack's charge, as Link charges it: the sword drawn back low, held until the key is let go
+	if attackDownAt and not spinCharging and not ebCharging and ZeldaGuardAnim and GetTime() - attackDownAt >= SPIN_BAR_DELAY
+			and ChargedAttackName() == "Spin Attack" and not SpinRageShort() then
+		spinCharging = true
+		ZeldaGuardAnim(SPIN_CHARGE_GUARD, true, SPIN_CHARGE_RAISE)
 	end
 	if bowDownAt and not bowDrawing and not attackDownAt and GetTime() - bowDownAt >= BOW_DRAW_DELAY then
 		bowDrawing = true
@@ -371,6 +380,12 @@ function ZeldaControls_Attack(state)
 		if ebCharging then
 			ebCharging = false
 			ZeldaGuardAnim(EARTHBREAKER_GUARD, false, -1)
+		end
+		-- the Spin Attack's charge pose goes either way (straight back to the stance): the spin, when the bar
+		-- was full, is the server's
+		if spinCharging then
+			spinCharging = false
+			ZeldaGuardAnim(SPIN_CHARGE_GUARD, false, -1)
 		end
 		attackDownAt = nil
 		spinBar:Hide()
