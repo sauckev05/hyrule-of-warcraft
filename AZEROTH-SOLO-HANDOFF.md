@@ -1714,3 +1714,20 @@ installed on the PC with models in `E:\.ollama` (unused).
     3d25aac3). Server.log ended "Halting process..." 01:10:49.
   - Next asked (01:20): walking backwards while facing the enemy / locked target, the normal swings become stabs
     (the hero model has Attack1HPierce 85 and AttackOffPierce 88).
+- 2026-12-20 BACKPEDAL STAB + SPIN CHARGE POSE (user: "when im walking backwards while still facing the enemies or
+  locked target ... make the normal swing attacks into stabbing motion"; "make a posing charging spin attack like
+  links"). Renders: solo-wow/tools/stab_render/render_backpedal_stab.py ("Looks good, build it"; slashes 1-2 only,
+  two-handers stab too), solo-wow/tools/spin_charge_render/render_spin_charge.py (option A; no glow for now).
+  Commit 92ae11c9 (CI zelda 50606582210; solo 50606582180 not needed - no server change).
+  - Benilla zelda_swing.rs backpedal_stab(): moving BACKWARD and not FORWARD, combo steps 1-2 -> Attack1HPierce 85
+    (step 2 with a weapon in the off hand -> AttackOffPierce 88); step 3 stays Special1H/2H. Class A ids: masked
+    over the walking legs.
+  - Guard kind 8 SPIN_CHARGE_KIND: Attack2H (18) variation 1 held at 0.73/1.333 of its length (guard_variation();
+    the guard start now passes a variation); reached over draw_secs like kinds 3-6; benilla-ui input_verbs allows
+    kinds 6-8. zelda_guard_up (drop server one-shots while held) now only for kinds 1, 2, 8.
+  - ZeldaControls.lua: SPIN_CHARGE_GUARD 8 / SPIN_CHARGE_RAISE 0.2 / spinCharging: spinWatch raises it once the bar
+    shows (ChargedAttackName() == "Spin Attack", rage enough); on release ZeldaGuardAnim(8, false, -1) (cancel:
+    straight to the clip's end; the spin itself stays the server's).
+  - Installed: benilla 376747a5 (benilla.before-stab.exe 986340c0), ZeldaControls.lua eb751e10
+    (ZeldaControls.lua.before-stab 09a78617). Server untouched (log ended "Halting process..." 01:10:49).
+  - Next possible: a glow on the sword while the spin charges (render first).
