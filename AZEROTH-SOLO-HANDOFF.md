@@ -1752,3 +1752,40 @@ installed on the PC with models in `E:\.ollama` (unused).
   above the action bar) and its show/hide in ZeldaControls_Shield. Installed ZeldaControls.lua 1ff0f11e
   (ZeldaControls.lua.before-notext eb751e10); game and server were closed (neither exe locked; Server.log ended
   mid-fight at 15:01, no "Halting process...").
+- 2026-12-20 STEP 6 + SPIN CHARGE EXTRAS (user: "Perfect block: ... elites stagger but for shadow ball if i block i
+  only block 100% damage without the staggering. for bosses apply your suggestion just remove the counterattack.
+  Casters keep their distance, apply your suggestion. Spell bounce ... elites that get hit by spell bounce will
+  stagger and for dungeon boss spell bounce +50 on the meter. A glow on the sword just use the shine animation when
+  sharping the weapon also when in charge pose make the cape have the same animation as plunge and jump attack, also
+  make that spin attack cant not be charge until i have enough rage same does with shield charge. after that update
+  the check list"). Commits 34657f85 + 59654558 (the first Windows build failed: a local named `near`, an MSVC macro;
+  errors are published to the ci-logs-solo branch, errors.txt). CI zelda 50688614943, solo 50690289858.
+  Concept render solo-wow/tools/step6_render/render_step6.py (sent; built in parallel).
+  - Perfect block (ZeldaHeavyBlowLands): ZeldaState.shieldRaisedAt (set when .zshield raises it, flick or standing);
+    shield up <= PERFECT_BLOCK_MS 400 before a heavy blow lands -> ZeldaKey2Stagger(hero, caster, "a perfect block")
+    (elite staggered; dungeon boss +50 and, unless that filled it, the old 2 s Stagger; raid boss / normal: the old
+    stun). Shadow balls: a block is a full block either way, no stagger. No counterattack. Log "zelda perfect block".
+  - Spell bounce: ZeldaBounceReady (alive, can act, not mounted, a main-hand weapon, ZeldaState.lastSlash within
+    BOUNCE_WINDOW_MS 400, the caster within the hero's front 120 degrees). Charged bolt (ZeldaHeavyBlowLands, before
+    the shield check): CHARGED_BOLT cast back for its look + direct arcane damage. Any other creature projectile
+    (Spell::DoAllEffectOnTarget hook -> ZeldaSpellBounce: speed > 0, school damage, not positive): SPELL_MISS_DEFLECT
+    to the hero, CastCustomSpell of the same spell back at the caster with the school-damage bp = bounce damage.
+    Damage = caster max health x 0.25 normal / 0.10 elite / 0.05 boss. Then ZeldaKey2Stagger(.., "spell bounce").
+    Log "zelda bounce".
+  - Casters keep their distance (ZeldaCasterSpacing from ZeldaPlayerUpdate, every 250 ms): IsCasterCreature, not a
+    boss, mana >= 10%, hero within 7 yd -> AI()->SetCombatMovement(false, true) + MovePoint 12 yd away (straight
+    away, else +-0.5 / +-1.0 rad; >= 60% of it clear; within 35 yd of GetCombatStartPosition; no idle hostile
+    creature within 15 yd of the spot); 5 s cooldown. s_kiting: SetCombatMovement(true) back when out of combat,
+    dead, out of mana, or the hero > 30 yd / out of LOS. Logs "zelda kite". Caster projectiles (speed > 0) get
+    FAIR_WINDUP_GLOW (red hands) from ZeldaEnemyCharge, removed in ZeldaChargeLanded / ZeldaEnemyChargeStopped.
+    Out of mana casters' melee x0.5 (ZeldaEnemyMeleeMultiplier now wraps ZeldaEnemyMeleeMultiplierBase).
+  - Spin charge: .zshine on/off (new command) puts Sharpened +2 (enchant 40, ItemVisual 28) on the main hand's
+    visible PERM and TEMP enchant fields (the item untouched; off restores the item's own); ZeldaControls sends it
+    with the charge pose. Benilla zelda_plunge_look flaps the cape (cape_run) while guard kind 8 is held. Lua: every
+    charged attack needs its rage to start charging (SpinRageShort() -> the press is just a swing).
+  - Installed: mangosd 7b571cbe (mangosd.before-step6.exe a5905419), benilla ee21d367 (benilla.before-step6.exe
+    8dacf9f1), ZeldaControls.lua 997d3491 (ZeldaControls.lua.before-step6 1ff0f11e). Game and server closed
+    (neither exe locked; Server.log last written 15:01, no "Halting process...").
+  - Checklist (rev 199-200): guard-key items ticked with "In game" notes (shield hold/flick, Shield Cleave swing,
+    Guard Crush, Dash Step 10 s); perfect block and casters/spell bounce "Built 2026-12-20, not yet tested"; new
+    ticked items: Spin Attack charge pose (shine, cape, rage rule) and Backpedal stab.
