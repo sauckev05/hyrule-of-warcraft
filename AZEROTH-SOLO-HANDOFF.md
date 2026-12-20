@@ -1622,3 +1622,25 @@ installed on the PC with models in `E:\.ollama` (unused).
     backup patch-Z.MPQ.before-stagger 26fe6250), 006 57253aa4 (006_mastery.sql.before-stagger2 23250b46).
     Server.log before install did not end "Halting process..." (last line 17:51, mid-fight) but mangosd.exe
     was not locked: closed without a clean halt. .ztest and the zelda log lines still in.
+- 2026-12-19 user tested stagger v2 (Server.log: Dash Step staggers an elite at the dash start, "just back up"
+  refusals logged), then asked (commit fb712bf2, CI solo 50569513270 / zelda 50569513259):
+  - "for elite and boss also have the shield wall animation when guarding like the normal enemies": COUNTER_GUARD
+    40067 SpellVisual 7904 -> 7903 (Shield Wall, as ENEMY_GUARD). 7904 (Recklessness glow) stays in
+    SpellVisual.dbc unused.
+  - "for Dash Step add a 5s cooldown and when is in cooldown the blue ! doesn't appear": ZeldaState.dashReadyAt,
+    DASH_COOLDOWN_MS 5000 from the dash's start; .zdash refuses and the 200 ms scan sends no "ZDASH:1" while
+    ZeldaDashCooling. Tooltip says 5 sec cooldown.
+  - "Guard Crush increase the rage required to 20": GUARD_CRUSH_RAGE 150 -> 200, notice and tooltip 20.
+  - "when im stunt or out of control of my character i can not swing in real time": Benilla script_calls.rs
+    drops ZeldaSwing, ZeldaRoll and a guard raise (ZeldaGuard held=true; let-go still passes) while
+    Player.control_lost or the hero's UNIT_FIELD_FLAGS has stunned/pacified/confused/fleeing/possessed
+    (ZELDA_NO_CONTROL_FLAGS). The server's CanAct already refused the .zslash itself.
+  - "Guard Crush trail blue too": new visual-only spell 40071 GUARD_CRUSH_LOOK (Intercept visual 29) played
+    instead of Intercept rank 1 (20252, INTERCEPT_LOOK removed); Benilla spell_visual zelda_blue_charge()
+    covers 40064 and 40071 (blue streak + ZeldaDashTrail). Real Intercept keeps its red trail.
+  - ZeldaControls.lua: comments + HELP text only (20 rage, Dash Step 5 s cooldown).
+  - Installed: mangosd 0bce3bc1 (mangosd.before-ctrl.exe d94e0641), benilla a7ee6298 (benilla.before-ctrl.exe
+    5ee7ab08), patch-Z 90a3277f (patch-Z.MPQ.before-ctrl 530c1e9f; Spell.dbc: 40067 visual, 40062/40064 text,
+    +40071), 006 6101337c (006_mastery.sql.before-ctrl 57253aa4), ZeldaControls.lua 09ca1f72
+    (ZeldaControls.lua.before-ctrl 8d45a9de). Installed first, backups written after (avoids the identical-
+    content link). Server.log ended "Halting process..." before install. .ztest and the zelda logs still in.
