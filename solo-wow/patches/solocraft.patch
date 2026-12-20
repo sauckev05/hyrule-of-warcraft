@@ -2204,7 +2204,7 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..f71325fe2
+index 000000000..2b40b3b49
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
 @@ -0,0 +1,8934 @@
@@ -7413,9 +7413,9 @@ index 000000000..f71325fe2
 +        }
 +        // straight away from the hero first, then a little to either side
 +        Position const& start = c->GetCombatStartPosition();
-+        std::list<Unit*> near;
++        std::list<Unit*> around;                        // (not `near`: a Windows macro)
 +        MaNGOS::AnyUnitInObjectRangeCheck check(c, KITE_DIST + KITE_PACK);
-+        MaNGOS::UnitListSearcher<MaNGOS::AnyUnitInObjectRangeCheck> searcher(near, check);
++        MaNGOS::UnitListSearcher<MaNGOS::AnyUnitInObjectRangeCheck> searcher(around, check);
 +        Cell::VisitAllObjects(c, searcher, KITE_DIST + KITE_PACK);
 +        float const away = player->GetAngle(c);
 +        bool moved = false;
@@ -7432,7 +7432,7 @@ index 000000000..f71325fe2
 +                    continue;
 +            }
 +            bool pack = false;
-+            for (Unit* other : near)
++            for (Unit* other : around)
 +                if (other != c && other->GetTypeId() == TYPEID_UNIT && !other->IsPlayerControlled() &&
 +                    !other->IsInCombat() && other->CanAttack(player) &&
 +                    other->GetDistance(pos.x, pos.y, pos.z) < KITE_PACK)
