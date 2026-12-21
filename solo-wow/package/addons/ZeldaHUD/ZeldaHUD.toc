@@ -19,3 +19,4 @@ castbar.lua
 navisock.lua
 spur.lua
 bgleave.lua
+daggerslot.lua

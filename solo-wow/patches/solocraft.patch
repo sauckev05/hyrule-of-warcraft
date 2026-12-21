@@ -2202,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..ab93db93b
+index 000000000..c0dbb9f72
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9111 @@
+@@ -0,0 +1,9339 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2411,6 +2411,10 @@ index 000000000..ab93db93b
 +        uint32 dashScanAt = 0;                          // the next look for a Dash Step opening
 +        uint32 dashReadyAt = 0;                         // Dash Step's cooldown ends (0 = ready)
 +        bool dashOpen = false;                          // the last "ZDASH:" told the addon an opening
++        Player* daggerLoginFor = nullptr;               // dagger mode: the login whose dagger slot was set up
++        uint32 daggerEntry = 0;                         // the dagger dagger mode last took up (0: fists)
++        uint32 daggerForm = 0;                          // the stance dagger mode put down, taken up again after
++        uint32 daggerNoticeAt = 0;
 +        uint32 flurryUntil = 0;                         // a Flurry Rush runs until
 +        uint32 flurryStep = 0;                          // its presses so far: odd main hand, even off hand
 +        uint32 guardScanAt = 0;                         // the next look for an enemy at low health to guard
@@ -3804,7 +3808,7 @@ index 000000000..ab93db93b
 +float ZeldaDualWieldFactor(Player const* player)
 +{
 +    static float const factor = std::max(0.0f, sConfig.GetFloatDefault("Zelda.DualWieldDamage", 0.5f));
-+    if (!player || !player->IsPlayer())
++    if (!player || !player->IsPlayer() || player->m_zeldaDaggerMode)
 +        return 1.0f;
 +    Item* off = player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND);
 +    return off && off->GetProto()->Class == ITEM_CLASS_WEAPON ? factor : 1.0f;
@@ -3814,6 +3818,31 @@ index 000000000..ab93db93b
 +{
 +    if (!player || !proto)
 +        return EQUIP_ERR_OK;
++    // dagger mode (user, 2026-12-21): a warrior's daggers go only in the dagger slot; before Battle Stance (the
++    // trainer's, at level 5) no weapon, shield or bow goes on at all; disarmed, nothing goes in the hands
++    if (player->getClass() == CLASS_WARRIOR &&
++        (slot == EQUIPMENT_SLOT_MAINHAND || slot == EQUIPMENT_SLOT_OFFHAND || slot == EQUIPMENT_SLOT_RANGED))
++    {
++        char const* why = nullptr;
++        if (ZeldaIsDagger(proto) && slot != EQUIPMENT_SLOT_RANGED)
++            why = "Daggers go in the dagger slot, beside your weapons";
++        else if (!player->HasSpell(2457 /* Battle Stance */))
++            why = "Learn Battle Stance from a warrior trainer at level 5 to wield this - until then, your dagger";
++        else if (WorldTimer::getMSTime() < player->m_zeldaDisarmedUntil && slot != EQUIPMENT_SLOT_RANGED)
++            why = "Disarmed - get your weapon back first";
++        if (why)
++        {
++            Player* hero = const_cast<Player*>(player);
++            ZeldaState& state = StateFor(hero);
++            uint32 const now = WorldTimer::getMSTime();
++            if (now - state.stanceNoticeAt > 1000)
++            {
++                state.stanceNoticeAt = now;
++                hero->GetSession()->SendNotification("%s", why);
++            }
++            return EQUIP_ERR_CANT_DO_RIGHT_NOW;
++        }
++    }
 +    // a shield-bound weapon goes in the main hand only with a shield already in the off hand
 +    if (slot == EQUIPMENT_SLOT_MAINHAND && IsShieldBound(proto) && !HasShieldInOffHand(player))
 +    {
@@ -3928,6 +3957,188 @@ index 000000000..ab93db93b
 +                                    TriggerCastFlags(TRIGGERED_OLD_TRIGGERED | TRIGGERED_IGNORE_COSTS));
 +}
 +
++// ------------------------------------------------------------------ dagger mode (disarm, stage 1)
++// User, 2026-12-21: a warrior's keyring slot 0 is the dagger slot (shown as a small slot beside the weapons, ZeldaHUD
++// daggerslot.lua): any dagger, and daggers go nowhere else in his hands. Dagger mode - with no weapon in the main hand
++// (levels 1-4, before Battle Stance from the trainer) or while disarmed (stage 2) - swings that dagger (fists without
++// one): its damage and 1.50 speed, no off hand, no bow, no shield, no stance (put down, taken up again after), only
++// sword swings and rolls (the charge attacks, key 2, the shield, the bow, the boomerang, the hookshot and the jump
++// attack refuse). Nothing moves in the bags: the server swings and shows the dagger instead (GetWeaponForAttack,
++// CalculateMinMaxDamage, the visible item fields); the addon is told "ZDAGGER:1" / "ZDAGGER:0".
++static uint32 const BATTLE_STANCE_SPELL = 2457;
++static uint32 const DEFENSIVE_STANCE_SPELL = 71;
++static uint32 const BERSERKER_STANCE_SPELL = 2458;
++static uint32 const DAGGERS_SKILL_SPELL = 1180;
++
++bool ZeldaIsDagger(ItemPrototype const* proto)
++{
++    return proto && proto->Class == ITEM_CLASS_WEAPON && proto->SubClass == ITEM_SUBCLASS_WEAPON_DAGGER;
++}
++
++bool ZeldaIsDaggerSlot(Player const* player, uint8 slot)
++{
++    return player && player->getClass() == CLASS_WARRIOR && slot == KEYRING_SLOT_START;
++}
++
++uint8 ZeldaKeyringFirstKeySlot(Player const* player)
++{
++    return player && player->getClass() == CLASS_WARRIOR ? 1 : 0;
++}
++
++Item* ZeldaDaggerItem(Player const* player)
++{
++    if (!player || player->getClass() != CLASS_WARRIOR)
++        return nullptr;
++    Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, KEYRING_SLOT_START);
++    return item && ZeldaIsDagger(item->GetProto()) ? item : nullptr;
++}
++
++void ZeldaDaggerWeaponDamage(Player const* player, uint8 attType, float& minDamage, float& maxDamage)
++{
++    if (attType == OFF_ATTACK)
++    {
++        minDamage = maxDamage = 0.0f;
++        return;
++    }
++    Item* dagger = ZeldaDaggerItem(player);
++    if (!dagger || dagger->IsBroken())
++    {
++        minDamage = BASE_MINDAMAGE;
++        maxDamage = BASE_MAXDAMAGE;
++        return;
++    }
++    minDamage = dagger->GetProto()->Damage[0].DamageMin;
++    maxDamage = dagger->GetProto()->Damage[0].DamageMax;
++}
++
++bool ZeldaSkipSkillSpell(Player const* player, uint32 spellId)
++{
++    return spellId == BATTLE_STANCE_SPELL && player && player->getClass() == CLASS_WARRIOR;
++}
++
++bool ZeldaSkipStartItem(uint8 classId, ItemPrototype const* proto)
++{
++    return classId == CLASS_WARRIOR && proto &&
++           (proto->Class == ITEM_CLASS_WEAPON || (proto->Class == ITEM_CLASS_ARMOR && proto->InventoryType == INVTYPE_SHIELD));
++}
++
++// dagger mode refuses this press (once a second a notice)
++static bool ZeldaDaggerRefuses(Player* player)
++{
++    if (!player->m_zeldaDaggerMode)
++        return false;
++    ZeldaState& state = StateFor(player);
++    uint32 const now = WorldTimer::getMSTime();
++    if (now - state.daggerNoticeAt > 1500)
++    {
++        state.daggerNoticeAt = now;
++        player->GetSession()->SendNotification("Dagger mode: swing and roll only");
++    }
++    return true;
++}
++
++static void ZeldaDaggerTakeUp(Player* player, ZeldaState& state, Item* dagger)
++{
++    state.daggerEntry = dagger ? dagger->GetEntry() : 0;
++    player->SetAttackTime(BASE_ATTACK, dagger && dagger->GetProto()->Delay ? dagger->GetProto()->Delay : BASE_ATTACK_TIME);
++    player->SetAttackTime(OFF_ATTACK, BASE_ATTACK_TIME);
++    player->UpdateDamagePhysical(BASE_ATTACK);
++    player->UpdateDamagePhysical(OFF_ATTACK);
++    player->SetVisibleItemSlot(EQUIPMENT_SLOT_MAINHAND, dagger);
++    player->SetVisibleItemSlot(EQUIPMENT_SLOT_OFFHAND, nullptr);
++}
++
++// once per login: the Daggers skill, daggers out of the hands, the dagger slot filled from the bags
++static void ZeldaDaggerLogin(Player* player)
++{
++    if (!player->HasSpell(DAGGERS_SKILL_SPELL))
++        player->learnSpell(DAGGERS_SKILL_SPELL, false);
++    uint16 const daggerPos = (uint16(INVENTORY_SLOT_BAG_0) << 8) | KEYRING_SLOT_START;
++    for (uint8 hand : { EQUIPMENT_SLOT_MAINHAND, EQUIPMENT_SLOT_OFFHAND })
++    {
++        Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, hand);
++        if (!item || !ZeldaIsDagger(item->GetProto()))
++            continue;
++        if (!player->GetItemByPos(INVENTORY_SLOT_BAG_0, KEYRING_SLOT_START))
++            player->SwapItem(item->GetPos(), daggerPos);
++        else
++            UnequipToBags(player, hand);
++    }
++    if (player->GetItemByPos(INVENTORY_SLOT_BAG_0, KEYRING_SLOT_START))
++        return;
++    Item* found = nullptr;
++    for (uint8 i = INVENTORY_SLOT_ITEM_START; i < INVENTORY_SLOT_ITEM_END && !found; ++i)
++        if (Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, i))
++            if (ZeldaIsDagger(item->GetProto()))
++                found = item;
++    for (uint8 b = INVENTORY_SLOT_BAG_START; b < INVENTORY_SLOT_BAG_END && !found; ++b)
++        if (Bag* bag = (Bag*)player->GetItemByPos(INVENTORY_SLOT_BAG_0, b))
++            for (uint32 j = 0; j < bag->GetBagSize() && !found; ++j)
++                if (Item* item = bag->GetItemByPos(j))
++                    if (ZeldaIsDagger(item->GetProto()))
++                        found = item;
++    if (found)
++        player->SwapItem(found->GetPos(), daggerPos);
++}
++
++static void ZeldaDaggerUpdate(Player* player, ZeldaState& state)
++{
++    if (player->getClass() != CLASS_WARRIOR || !player->IsInWorld() || player->IsBeingTeleported())
++        return;
++    if (state.daggerLoginFor != player)
++    {
++        state.daggerLoginFor = player;
++        ZeldaDaggerLogin(player);
++    }
++    uint32 const now = WorldTimer::getMSTime();
++    Item* main = player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);
++    bool const want = now < player->m_zeldaDisarmedUntil || !main || main->GetProto()->Class != ITEM_CLASS_WEAPON;
++    Item* dagger = ZeldaDaggerItem(player);
++    if (want && !player->m_zeldaDaggerMode)
++    {
++        player->m_zeldaDaggerMode = true;
++        state.daggerForm = player->GetShapeshiftForm();
++        if (state.daggerForm != FORM_NONE)
++            player->RemoveSpellsCausingAura(SPELL_AURA_MOD_SHAPESHIFT);
++        state.shield = state.parry = state.guardRooted = false;
++        ZeldaDaggerTakeUp(player, state, dagger);
++        ChatHandler(player).SendSysMessage("ZDAGGER:1");        // hidden: ZeldaControls
++        return;
++    }
++    if (!want && player->m_zeldaDaggerMode)
++    {
++        player->m_zeldaDaggerMode = false;
++        Item* off = player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND);
++        player->SetAttackTime(BASE_ATTACK, main && main->GetProto()->Delay ? main->GetProto()->Delay : BASE_ATTACK_TIME);
++        player->SetAttackTime(OFF_ATTACK, off && off->GetProto()->Class == ITEM_CLASS_WEAPON && off->GetProto()->Delay
++                                              ? off->GetProto()->Delay : BASE_ATTACK_TIME);
++        player->UpdateDamagePhysical(BASE_ATTACK);
++        player->UpdateDamagePhysical(OFF_ATTACK);
++        player->SetVisibleItemSlot(EQUIPMENT_SLOT_MAINHAND, main);
++        player->SetVisibleItemSlot(EQUIPMENT_SLOT_OFFHAND, off);
++        uint32 stance = state.daggerForm == FORM_DEFENSIVESTANCE ? DEFENSIVE_STANCE_SPELL
++                      : state.daggerForm == FORM_BERSERKERSTANCE ? BERSERKER_STANCE_SPELL : BATTLE_STANCE_SPELL;
++        if (!player->HasSpell(stance))
++            stance = BATTLE_STANCE_SPELL;
++        if (player->HasSpell(stance) && player->IsAlive())
++            player->CastSpell(player, stance, TRIGGERED_OLD_TRIGGERED);
++        state.daggerForm = 0;
++        ChatHandler(player).SendSysMessage("ZDAGGER:0");
++        return;
++    }
++    if (!player->m_zeldaDaggerMode)
++        return;
++    // in dagger mode: a new dagger in the slot is taken up; the hands always show the dagger, nothing in the off hand
++    // (an equipment change, a durability update or a stance rule may have rewritten them)
++    uint32 const entry = dagger ? dagger->GetEntry() : 0;
++    int const mainVisible = PLAYER_VISIBLE_ITEM_1_0 + EQUIPMENT_SLOT_MAINHAND * MAX_VISIBLE_ITEM_OFFSET;
++    int const offVisible = PLAYER_VISIBLE_ITEM_1_0 + EQUIPMENT_SLOT_OFFHAND * MAX_VISIBLE_ITEM_OFFSET;
++    if (entry != state.daggerEntry || player->GetUInt32Value(mainVisible) != entry || player->GetUInt32Value(offVisible) != 0)
++        ZeldaDaggerTakeUp(player, state, dagger);
++    if (player->GetShapeshiftForm() != FORM_NONE)
++        player->RemoveSpellsCausingAura(SPELL_AURA_MOD_SHAPESHIFT);
++}
++
 +void ZeldaPlayerUpdate(Player* player, uint32 diff)
 +{
 +    if (!player)
@@ -3951,6 +4162,8 @@ index 000000000..ab93db93b
 +        ZeldaSpentBlades(player);
 +        ZeldaShardsToScreen(player);
 +    }
++
++    ZeldaDaggerUpdate(player, state);           // dagger mode (disarm, stage 1)
 +
 +    // the Gurubashi Arena challenge
 +    ArenaUpdate(player, state, diff);
@@ -8380,6 +8593,8 @@ index 000000000..ab93db93b
 +bool ChatHandler::HandleZeldaSpinCommand(char* args)
 +{
 +    Player* player = m_session->GetPlayer();
++    if (ZeldaDaggerRefuses(player))                 // dagger mode: swing and roll only
++        return true;
 +    ZeldaState& state = StateFor(player);
 +    // no charged attack from a press in the air (that was a plunge), nor while still airborne
 +    if (state.slashAirborne || state.plungeAt ||
@@ -8818,6 +9033,8 @@ index 000000000..ab93db93b
 +        ZeldaSpur(player);
 +        return true;
 +    }
++    if (ZeldaDaggerRefuses(player))                 // dagger mode: swing and roll only
++        return true;
 +    if (!CanAct(player) || player->IsInWater())
 +        return true;
 +    // from the ground, or once in the air (a jump, a fall, a double jump) until the hero lands again
@@ -9314,7 +9531,7 @@ index 000000000..ab93db93b
 +bool ChatHandler::HandleZeldaChargeStartCommand(char* /*args*/)
 +{
 +    Player* player = m_session->GetPlayer();
-+    if (!player->IsAlive())
++    if (!player->IsAlive() || player->m_zeldaDaggerMode)
 +        return true;
 +    uint32 const now = WorldTimer::getMSTime();
 +    for (Unit* attacker : player->getAttackers())
@@ -9381,6 +9598,8 @@ index 000000000..ab93db93b
 +bool ChatHandler::HandleZeldaGuardCrushCommand(char* args)
 +{
 +    Player* player = m_session->GetPlayer();
++    if (ZeldaDaggerRefuses(player))                 // dagger mode: swing and roll only
++        return true;
 +    if (!CanAct(player) || player->IsInWater() || StyleOf(player) != Style::TwoHanded)
 +        return true;
 +    if (player->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR)))
@@ -9509,6 +9728,8 @@ index 000000000..ab93db93b
 +bool ChatHandler::HandleZeldaDashCommand(char* /*args*/)
 +{
 +    Player* player = m_session->GetPlayer();
++    if (ZeldaDaggerRefuses(player))                 // dagger mode: swing and roll only
++        return true;
 +    if (!CanAct(player) || player->IsInWater() || !ZeldaDashStyle(player))
 +        return true;
 +    if (player->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR)))
@@ -9766,6 +9987,8 @@ index 000000000..ab93db93b
 +        DismountToFight(player);        // raising the guard from the saddle: the hero jumps down first
 +    if (on && !CanAct(player))
 +        on = false;
++    if (on && ZeldaDaggerRefuses(player))           // dagger mode: no shield
++        on = false;
 +    // with a shield the hero blocks; the Zelda client holds the pose while the key is down. The weapon
 +    // parry is gone (step 4 of the combat build order): without a shield the key raises no guard
 +    bool const hasShield = player->GetShield(true) != nullptr;
@@ -9876,6 +10099,8 @@ index 000000000..ab93db93b
 +bool ChatHandler::HandleZeldaBoomerangCommand(char* /*args*/)
 +{
 +    Player* player = m_session->GetPlayer();
++    if (ZeldaDaggerRefuses(player))                 // dagger mode: swing and roll only
++        return true;
 +    DismountToFight(player);            // thrown from the ground: the hero jumps down first
 +    if (!CanAct(player))
 +        return true;
@@ -10478,6 +10703,9 @@ index 000000000..ab93db93b
 +    bool const draw = args && (*args == 'd' || *args == 'D');
 +    if (!draw)
 +        ZeldaBowRelease(player, StateFor(player));   // first, so no early return leaves the hero rooted
++    if (ZeldaDaggerRefuses(player))                 // dagger mode: swing and roll only
++        return true;
++
 +    // the bow fires from the saddle too (only a flight path's ride stops it)
 +    if (!player->IsAlive() || player->IsTaxiFlying() || player->hasUnitState(UNIT_STAT_CAN_NOT_REACT) ||
 +        player->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_PACIFIED))
@@ -11319,10 +11547,10 @@ index 000000000..ab93db93b
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..781c85167
+index 000000000..115382ac0
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,377 @@
+@@ -0,0 +1,385 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -11347,6 +11575,14 @@ index 000000000..781c85167
 +// Zelda of Warcraft: damage a player takes after dodge-roll invulnerability and shield blocking.
 +// a hero in the middle of a dodge roll: every blow and spell aimed at her is dodged
 +bool ZeldaRolling(Unit const* victim);
++// Disarm and dagger mode, stage 1 (ZeldaCommands.cpp, "dagger mode"): a warrior's keyring slot 0 is the dagger slot
++bool ZeldaIsDagger(ItemPrototype const* proto);
++bool ZeldaIsDaggerSlot(Player const* player, uint8 slot);
++uint8 ZeldaKeyringFirstKeySlot(Player const* player);     // keys start past the dagger slot
++Item* ZeldaDaggerItem(Player const* player);
++void ZeldaDaggerWeaponDamage(Player const* player, uint8 attType, float& minDamage, float& maxDamage);
++bool ZeldaSkipSkillSpell(Player const* player, uint32 spellId);  // Battle Stance: the trainer's, at level 5
++bool ZeldaSkipStartItem(uint8 classId, ItemPrototype const* proto); // a warrior starts with a dagger only
 +// Navi's Light's trinket sockets: the socket window opened from Navi's menu, and the socketed trinkets'
 +// Chance on hit: spells on a landed swing
 +void ZeldaNaviSocketsOpen(Player* player);
@@ -12178,7 +12414,7 @@ index 60cf414d8..ae7107eb9 100644
      AreaTrigger const* at = sObjectMgr.GetAreaTrigger(Trigger_ID);
      if (!at)
 diff --git a/src/game/Entities/Player.cpp b/src/game/Entities/Player.cpp
-index 4d8e9160a..ac6e0629a 100644
+index 4d8e9160a..c683d7c2b 100644
 --- a/src/game/Entities/Player.cpp
 +++ b/src/game/Entities/Player.cpp
 @@ -17,6 +17,7 @@
@@ -12189,7 +12425,18 @@ index 4d8e9160a..ac6e0629a 100644
  #include "Tools/Language.h"
  #include "Database/DatabaseEnv.h"
  #include "Log/Log.h"
-@@ -1360,6 +1361,11 @@ SpellAuraHolder const* Player::GetMirrorTimerBuff(MirrorTimer::Type timer) const
+@@ -884,6 +885,10 @@ bool Player::Create(uint32 guidlow, const std::string& name, uint8 race, uint8 c
+             if (!iProto)
+                 continue;
+ 
++            // Zelda of Warcraft: a new warrior starts with a dagger (playercreateinfo_item), no sword or shield
++            if (ZeldaSkipStartItem(getClass(), iProto))
++                continue;
++
+             // BuyCount by default
+             int32 count = iProto->BuyCount;
+ 
+@@ -1360,6 +1365,11 @@ SpellAuraHolder const* Player::GetMirrorTimerBuff(MirrorTimer::Type timer) const
  
  uint32 Player::getCorpseReclaimDelayHelper(time_t deathExpirationTime, time_t time, bool pvp) const
  {
@@ -12201,7 +12448,7 @@ index 4d8e9160a..ac6e0629a 100644
      uint32 count;
      if ((pvp && sWorld.getConfig(CONFIG_BOOL_DEATH_CORPSE_RECLAIM_DELAY_PVP)) ||
          (!pvp && sWorld.getConfig(CONFIG_BOOL_DEATH_CORPSE_RECLAIM_DELAY_PVE)))
-@@ -1413,6 +1419,9 @@ void Player::Update(const uint32 diff)
+@@ -1413,6 +1423,9 @@ void Player::Update(const uint32 diff)
      Unit::Update(diff);
      SetCanDelayTeleport(false);
  
@@ -12211,7 +12458,7 @@ index 4d8e9160a..ac6e0629a 100644
      if (IsHasDelayedTeleport() && m_semaphoreTeleport_Near)
          TeleportTo(m_teleport_dest, m_teleport_options);
  
-@@ -1680,6 +1689,10 @@ void Player::SetDeathState(DeathState s)
+@@ -1680,6 +1693,10 @@ void Player::SetDeathState(DeathState s)
          if (!ressSpellId)
              ressSpellId = GetResurrectionSpellId();
  
@@ -12222,7 +12469,7 @@ index 4d8e9160a..ac6e0629a 100644
          if (InstanceData* mapInstance = GetInstanceData())
              mapInstance->OnPlayerDeath(this);
      }
-@@ -2385,8 +2398,10 @@ void Player::RegenerateHealth(uint32 diff)
+@@ -2385,8 +2402,10 @@ void Player::RegenerateHealth(uint32 diff)
  
      float addvalue = 0.0f;
  
@@ -12235,7 +12482,7 @@ index 4d8e9160a..ac6e0629a 100644
      {
          addvalue = OCTRegenHPPerSpirit() * HealthIncreaseRate;
          if (!IsInCombat())
-@@ -2449,6 +2464,10 @@ Creature* Player::GetNPCIfCanInteractWith(ObjectGuid guid, uint32 npcflagmask)
+@@ -2449,6 +2468,10 @@ Creature* Player::GetNPCIfCanInteractWith(ObjectGuid guid, uint32 npcflagmask)
      if (!unit->IsWithinDistInMap(this, INTERACTION_DISTANCE))
          return nullptr;
  
@@ -12246,7 +12493,7 @@ index 4d8e9160a..ac6e0629a 100644
      return unit;
  }
  
-@@ -2471,7 +2490,11 @@ GameObject* Player::GetGameObjectIfCanInteractWith(ObjectGuid guid, uint32 gameo
+@@ -2471,7 +2494,11 @@ GameObject* Player::GetGameObjectIfCanInteractWith(ObjectGuid guid, uint32 gameo
          {
              float maxdist = go->GetInteractionDistance();
              if (go->IsWithinDistInMap(this, maxdist) && go->IsSpawned())
@@ -12258,7 +12505,7 @@ index 4d8e9160a..ac6e0629a 100644
  
              sLog.outError("GetGameObjectIfCanInteractWith: GameObject '%s' [GUID: %u] is too far away from player %s [GUID: %u] to be used by him (distance=%f, maximal %f is allowed)",
                            go->GetGOInfo()->name,  go->GetGUIDLow(), GetName(), GetGUIDLow(), go->GetDistance(this), maxdist);
-@@ -2679,6 +2702,18 @@ void Player::GiveXP(uint32 xp, Creature* victim, float groupRate)
+@@ -2679,6 +2706,18 @@ void Player::GiveXP(uint32 xp, Creature* victim, float groupRate)
      if (level >= sWorld.getConfig(CONFIG_UINT32_MAX_PLAYER_LEVEL))
          return;
  
@@ -12277,7 +12524,7 @@ index 4d8e9160a..ac6e0629a 100644
      // XP resting bonus for kill
      uint32 rested_bonus_xp = victim ? GetXPRestBonus(xp) : 0;
  
-@@ -4895,7 +4930,7 @@ float Player::GetMeleeCritFromAgility() const
+@@ -4895,7 +4934,7 @@ float Player::GetMeleeCritFromAgility() const
      float valLevel1 = 0.0f;
      float valLevel60 = 0.0f;
      // critical
@@ -12286,7 +12533,7 @@ index 4d8e9160a..ac6e0629a 100644
      {
          case CLASS_PALADIN:
          case CLASS_SHAMAN:
-@@ -4939,7 +4974,7 @@ float Player::GetDodgeFromAgility(float amount) const
+@@ -4939,7 +4978,7 @@ float Player::GetDodgeFromAgility(float amount) const
      float valLevel1 = 0.0f;
      float valLevel60 = 0.0f;
      // critical
@@ -12295,7 +12542,7 @@ index 4d8e9160a..ac6e0629a 100644
      {
          case CLASS_PALADIN:
          case CLASS_SHAMAN:
-@@ -5154,6 +5189,10 @@ bool Player::UpdateFishingSkill()
+@@ -5154,6 +5193,10 @@ bool Player::UpdateFishingSkill()
      if (SkillValue >= GetSkillMax(SKILL_FISHING))
          return false;
  
@@ -12306,7 +12553,17 @@ index 4d8e9160a..ac6e0629a 100644
      uint8 stepsNeededToLevelUp = GetFishingStepsNeededToLevelUp(SkillValue);
      ++m_fishingSteps;
      // random component, gets more rare as skill gets higher - evidence - when 4 skillups are needed, can be between 2 and 4
-@@ -6250,7 +6289,7 @@ void Player::CheckAreaExploreAndOutdoor()
+@@ -5689,6 +5732,9 @@ void Player::UpdateSkillTrainedSpells(uint16 id, uint16 currVal)
+             // Update training: needs unlearning spell if current value is too low
+             if (currVal < pAbility->req_skill_value)
+                 removeSpell(pAbility->spellId);
++            // Zelda of Warcraft: Battle Stance comes from the warrior trainer at level 5, not with the skill
++            else if (ZeldaSkipSkillSpell(this, pAbility->spellId))
++                continue;
+             // Update training: needs learning
+             else if (!IsInWorld())
+                 addSpell(pAbility->spellId, true, true, true, false);
+@@ -6250,7 +6296,7 @@ void Player::CheckAreaExploreAndOutdoor()
                  }
  
                  GiveXP(XP, nullptr);
@@ -12315,7 +12572,7 @@ index 4d8e9160a..ac6e0629a 100644
              }
              DETAIL_LOG("PLAYER: Player %u discovered a new area: %u", GetGUIDLow(), area);
          }
-@@ -7359,6 +7398,10 @@ void Player::UpdateEquipSpellsAtFormChange()
+@@ -7359,6 +7405,10 @@ void Player::UpdateEquipSpellsAtFormChange()
  
  void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, bool spellProc)
  {
@@ -12326,7 +12583,7 @@ index 4d8e9160a..ac6e0629a 100644
      Item* item = GetWeaponForAttack(attType, true, true);
      if (!item)
          return;
-@@ -7370,6 +7413,10 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, bool sp
+@@ -7370,6 +7420,10 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, bool sp
      if (!Target || Target == this)
          return;
  
@@ -12337,7 +12594,7 @@ index 4d8e9160a..ac6e0629a 100644
      for (const auto& spellData : proto->Spells)
      {
          // no spell
-@@ -7391,9 +7438,15 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, bool sp
+@@ -7391,9 +7445,15 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, bool sp
          if (HasGCD(spellInfo) || !IsSpellReady(*spellInfo, proto))
              return;
  
@@ -12356,7 +12613,7 @@ index 4d8e9160a..ac6e0629a 100644
  
          float chance = (float)spellInfo->procChance;
  
-@@ -7407,6 +7460,28 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, bool sp
+@@ -7407,6 +7467,28 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, bool sp
              chance = GetWeaponProcChance();
          }
  
@@ -12385,7 +12642,7 @@ index 4d8e9160a..ac6e0629a 100644
          if (roll_chance_f(chance))
              CastSpell(Target, spellInfo->Id, TRIGGERED_OLD_TRIGGERED, item);
      }
-@@ -7431,8 +7506,13 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, bool sp
+@@ -7431,8 +7513,13 @@ void Player::CastItemCombatSpell(Unit* Target, WeaponAttackType attType, bool sp
                  continue;
              }
  
@@ -12401,7 +12658,61 @@ index 4d8e9160a..ac6e0629a 100644
                  continue;
  
              // some weapon enchantments have proc flags which need to be checked
-@@ -9515,6 +9595,11 @@ InventoryResult Player::CanEquipItem(uint8 slot, uint16& dest, Item* pItem, bool
+@@ -8292,6 +8379,16 @@ Item* Player::GetItemByEntry(uint32 item) const
+ 
+ Item* Player::GetWeaponForAttack(WeaponAttackType attackType, bool nonbroken, bool useable) const
+ {
++    // Zelda of Warcraft: dagger mode swings the dagger slot's dagger; no off hand, no bow
++    if (m_zeldaDaggerMode)
++    {
++        if (attackType != BASE_ATTACK)
++            return nullptr;
++        Item* dagger = ZeldaDaggerItem(this);
++        if (!dagger || (nonbroken && dagger->IsBroken()) || (useable && !CanUseEquippedWeapon(attackType)))
++            return nullptr;
++        return dagger;
++    }
+     uint8 slot;
+     switch (attackType)
+     {
+@@ -8622,7 +8719,17 @@ InventoryResult Player::_CanStoreItem_InSpecificSlot(uint8 bag, uint8 slot, Item
+         if (bag == INVENTORY_SLOT_BAG_0)
+         {
+             // keyring case
+-            if (slot >= KEYRING_SLOT_START && slot < KEYRING_SLOT_START + GetMaxKeyringClientSize() && !(pProto->BagFamily == BAG_FAMILY_KEYS))
++            // Zelda of Warcraft: the keyring's first slot is the dagger slot - one dagger, nothing else; the
++            // keys keep the rest
++            if (ZeldaIsDaggerSlot(this, slot))
++            {
++                if (!ZeldaIsDagger(pProto))
++                {
++                    bagSlot = bag;
++                    return EQUIP_ERR_ITEM_DOESNT_GO_INTO_BAG2;
++                }
++            }
++            else if (slot >= KEYRING_SLOT_START && slot < KEYRING_SLOT_START + GetMaxKeyringClientSize() && !(pProto->BagFamily == BAG_FAMILY_KEYS))
+             {
+                 bagSlot = bag;
+                 return EQUIP_ERR_ITEM_DOESNT_GO_INTO_BAG2;
+@@ -8964,7 +9071,7 @@ InventoryResult Player::_CanStoreItem(uint8 bag, uint8 slot, ItemPosCountVec& de
+             if (pProto->BagFamily == BAG_FAMILY_KEYS)
+             {
+                 uint32 keyringSize = GetMaxKeyringClientSize();
+-                res = _CanStoreItem_InInventorySlots(KEYRING_SLOT_START, KEYRING_SLOT_START + keyringSize, dest, pProto, count, false, pItem, bag, slot);
++                res = _CanStoreItem_InInventorySlots(KEYRING_SLOT_START + ZeldaKeyringFirstKeySlot(this), KEYRING_SLOT_START + keyringSize, dest, pProto, count, false, pItem, bag, slot);
+                 if (res != EQUIP_ERR_OK)
+                 {
+                     if (no_space_count)
+@@ -9111,7 +9218,7 @@ InventoryResult Player::_CanStoreItem(uint8 bag, uint8 slot, ItemPosCountVec& de
+         if (pProto->BagFamily == BAG_FAMILY_KEYS)
+         {
+             uint32 keyringSize = GetMaxKeyringClientSize();
+-            res = _CanStoreItem_InInventorySlots(KEYRING_SLOT_START, KEYRING_SLOT_START + keyringSize, dest, pProto, count, false, pItem, bag, slot);
++            res = _CanStoreItem_InInventorySlots(KEYRING_SLOT_START + ZeldaKeyringFirstKeySlot(this), KEYRING_SLOT_START + keyringSize, dest, pProto, count, false, pItem, bag, slot);
+             if (res != EQUIP_ERR_OK)
+             {
+                 if (no_space_count)
+@@ -9515,6 +9622,11 @@ InventoryResult Player::CanEquipItem(uint8 slot, uint16& dest, Item* pItem, bool
  
              uint32 type = pProto->InventoryType;
  
@@ -12413,7 +12724,7 @@ index 4d8e9160a..ac6e0629a 100644
              if (eslot == EQUIPMENT_SLOT_OFFHAND)
              {
                  if (type == INVTYPE_WEAPON || type == INVTYPE_WEAPONOFFHAND)
-@@ -11003,6 +11088,9 @@ void Player::AddItemToBuyBackSlot(Item* pItem, uint32 money)
+@@ -11003,6 +11115,9 @@ void Player::AddItemToBuyBackSlot(Item* pItem, uint32 money)
  {
      MANGOS_ASSERT(pItem != nullptr);
  
@@ -12423,7 +12734,7 @@ index 4d8e9160a..ac6e0629a 100644
      uint32 slot = m_currentBuybackSlot;
      // if current back slot non-empty search oldest or free
      if (m_items[slot])
-@@ -12352,6 +12440,10 @@ bool Player::CanCompleteQuest(uint32 quest_id) const
+@@ -12352,6 +12467,10 @@ bool Player::CanCompleteQuest(uint32 quest_id) const
              return false;
      }
  
@@ -12434,7 +12745,7 @@ index 4d8e9160a..ac6e0629a 100644
      uint32 repFacId = qInfo->GetRepObjectiveFaction();
      return !(repFacId && GetReputationMgr().GetReputation(repFacId) < qInfo->GetRepObjectiveValue());
  }
-@@ -12408,6 +12500,10 @@ bool Player::CanRewardQuest(Quest const* pQuest, bool msg) const
+@@ -12408,6 +12527,10 @@ bool Player::CanRewardQuest(Quest const* pQuest, bool msg) const
      if (pQuest->GetRewOrReqMoney() < 0 && GetMoney() < uint32(-pQuest->GetRewOrReqMoney()))
          return false;
  
@@ -12445,7 +12756,7 @@ index 4d8e9160a..ac6e0629a 100644
      return true;
  }
  
-@@ -12617,6 +12713,7 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
+@@ -12617,6 +12740,7 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
          if (pQuest->ReqItemId[i])
              DestroyItemCount(pQuest->ReqItemId[i], pQuest->ReqItemCount[i], true);
      }
@@ -12453,7 +12764,7 @@ index 4d8e9160a..ac6e0629a 100644
  
      RemoveTimedQuest(quest_id);
  
-@@ -12659,6 +12756,12 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
+@@ -12659,6 +12783,12 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
  
      // Used for client inform but rewarded only in case not max level
      uint32 xp = uint32(pQuest->XPValue(this) * sWorld.getConfig(CONFIG_FLOAT_RATE_XP_QUEST));
@@ -12466,7 +12777,7 @@ index 4d8e9160a..ac6e0629a 100644
  
      if (GetLevel() < sWorld.getConfig(CONFIG_UINT32_MAX_PLAYER_LEVEL))
          GiveXP(xp, nullptr);
-@@ -12685,7 +12788,7 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
+@@ -12685,7 +12815,7 @@ void Player::RewardQuest(Quest const* pQuest, uint32 reward, Object* questGiver,
          q_status.uState = QUEST_CHANGED;
  
      if (announce)
@@ -12475,7 +12786,7 @@ index 4d8e9160a..ac6e0629a 100644
  
      bool handled = false;
  #ifdef ENABLE_PLAYERBOTS
-@@ -13458,6 +13561,14 @@ void Player::ItemAddedQuestCheck(uint32 entry, uint32 count)
+@@ -13458,6 +13588,14 @@ void Player::ItemAddedQuestCheck(uint32 entry, uint32 count)
          if (!qInfo || !qInfo->HasSpecialFlag(QUEST_SPECIAL_FLAG_DELIVER))
              continue;
  
@@ -12490,7 +12801,7 @@ index 4d8e9160a..ac6e0629a 100644
          for (int j = 0; j < QUEST_ITEM_OBJECTIVES_COUNT; ++j)
          {
              uint32 reqitem = qInfo->ReqItemId[j];
-@@ -13492,6 +13603,13 @@ void Player::ItemRemovedQuestCheck(uint32 entry, uint32 count)
+@@ -13492,6 +13630,13 @@ void Player::ItemRemovedQuestCheck(uint32 entry, uint32 count)
          uint32 questid = GetQuestSlotQuestId(i);
          if (!questid)
              continue;
@@ -12504,7 +12815,7 @@ index 4d8e9160a..ac6e0629a 100644
          Quest const* qInfo = sObjectMgr.GetQuestTemplate(questid);
          if (!qInfo)
              continue;
-@@ -17105,11 +17223,15 @@ bool Player::ActivateTaxiPathTo(std::vector<uint32> const& nodes, Creature* npc
+@@ -17105,11 +17250,15 @@ bool Player::ActivateTaxiPathTo(std::vector<uint32> const& nodes, Creature* npc
      // taximaster case
      if (npc)
      {
@@ -12523,7 +12834,7 @@ index 4d8e9160a..ac6e0629a 100644
          }
  
          if (IsInDisallowedMountForm())
-@@ -18082,9 +18204,12 @@ void Player::SendInitialPacketsBeforeAddToMap()
+@@ -18082,9 +18231,12 @@ void Player::SendInitialPacketsBeforeAddToMap()
  
      // SMSG_SET_AURA_SINGLE
  
@@ -12538,7 +12849,7 @@ index 4d8e9160a..ac6e0629a 100644
      GetSession()->SendPacket(data);
  
      if (!GetSession()->PlayerLoading())
-@@ -18152,6 +18277,27 @@ void Player::SendTransferAbortedByLockStatus(MapEntry const* mapEntry, AreaTrigg
+@@ -18152,6 +18304,27 @@ void Player::SendTransferAbortedByLockStatus(MapEntry const* mapEntry, AreaTrigg
  
      DEBUG_LOG("SendTransferAbortedByLockStatus: Called for %s on map %u, LockAreaStatus %u, miscRequirement %u)", GetGuidStr().c_str(), mapEntry->MapID, lockStatus, miscRequirement);
  
@@ -12566,7 +12877,7 @@ index 4d8e9160a..ac6e0629a 100644
      if (!at->status_failed_text.empty())
      {
          switch (lockStatus)
-@@ -19665,6 +19811,27 @@ void Player::LearnTalent(uint32 talentId, uint32 talentRank)
+@@ -19665,6 +19838,27 @@ void Player::LearnTalent(uint32 talentId, uint32 talentRank)
      if ((getClassMask() & talentTabInfo->ClassMask) == 0)
          return;
  
@@ -12594,7 +12905,7 @@ index 4d8e9160a..ac6e0629a 100644
      // find current max talent rank
      uint32 curtalent_maxrank = 0;
      for (int32 k = MAX_TALENT_RANK - 1; k > -1; --k)
-@@ -19976,6 +20143,14 @@ bool Player::IsImmuneToSpellEffect(SpellEntry const* spellInfo, SpellEffectIndex
+@@ -19976,6 +20170,14 @@ bool Player::IsImmuneToSpellEffect(SpellEntry const* spellInfo, SpellEffectIndex
      {
          case SPELL_AURA_MOD_TAUNT:
              return true;
@@ -12609,7 +12920,7 @@ index 4d8e9160a..ac6e0629a 100644
          default:
              break;
      }
-@@ -20032,7 +20207,7 @@ AreaLockStatus Player::GetAreaTriggerLockStatus(AreaTrigger const* at, uint32& m
+@@ -20032,7 +20234,7 @@ AreaLockStatus Player::GetAreaTriggerLockStatus(AreaTrigger const* at, uint32& m
      }
  
      // Quest Requirements
@@ -12618,7 +12929,7 @@ index 4d8e9160a..ac6e0629a 100644
      {
          miscRequirement = at->requiredQuest;
          return AREA_LOCKSTATUS_QUEST_NOT_COMPLETED;
-@@ -20221,6 +20396,10 @@ void Player::AddCooldown(SpellEntry const& spellEntry, ItemPrototype const* item
+@@ -20221,6 +20423,10 @@ void Player::AddCooldown(SpellEntry const& spellEntry, ItemPrototype const* item
      if (itemProto)
          pickCooldowns(itemProto);
  
@@ -12629,7 +12940,7 @@ index 4d8e9160a..ac6e0629a 100644
      bool haveToSendEvent = false;
      bool wasPermanent = false;
      uint32 oldItemId = 0;
-@@ -20436,10 +20615,10 @@ bool Player::CanEnterNewInstance(uint32 instanceId)
+@@ -20436,10 +20642,10 @@ bool Player::CanEnterNewInstance(uint32 instanceId)
      if (IsGameMaster())
          return true;
  
@@ -12645,10 +12956,22 @@ index 4d8e9160a..ac6e0629a 100644
  
  // when instance was entered
 diff --git a/src/game/Entities/Player.h b/src/game/Entities/Player.h
-index 010b0034f..9c00f68eb 100644
+index 010b0034f..5beef1086 100644
 --- a/src/game/Entities/Player.h
 +++ b/src/game/Entities/Player.h
-@@ -2004,6 +2004,7 @@ class Player : public Unit
+@@ -1073,6 +1073,11 @@ class Player : public Unit
+ 
+         Item* GetWeaponForAttack(WeaponAttackType attackType) const { return GetWeaponForAttack(attackType, false, false); }
+         Item* GetWeaponForAttack(WeaponAttackType attackType, bool nonbroken, bool useable) const;
++        // Zelda of Warcraft: dagger mode (ZeldaCommands.cpp ZeldaDaggerUpdate) - the hero fights with the dagger in
++        // the dagger slot (keyring slot 0): GetWeaponForAttack, the damage and the attack speed use it, the off hand and
++        // the ranged slot are empty, no block
++        bool m_zeldaDaggerMode = false;
++        uint32 m_zeldaDisarmedUntil = 0;                 // stage 2: a disarm's end (getMSTime)
+         Item* GetShield(bool useable = false) const;
+         static uint32 GetAttackBySlot(uint8 slot);          // MAX_ATTACK if not weapon slot
+         std::vector<Item*>& GetItemUpdateQueue() { return m_itemUpdateQueue; }
+@@ -2004,6 +2009,7 @@ class Player : public Unit
          void SetWaterBreathingIntervalMultiplier(float multiplier);
  
          void SendMirrorTimers(bool forced = false);
@@ -12657,7 +12980,7 @@ index 010b0034f..9c00f68eb 100644
          uint32 EnvironmentalDamage(EnvironmentalDamageType type, uint32 damage);
  
 diff --git a/src/game/Entities/StatSystem.cpp b/src/game/Entities/StatSystem.cpp
-index 70b4e7d00..540b7db72 100644
+index 70b4e7d00..2aae8744f 100644
 --- a/src/game/Entities/StatSystem.cpp
 +++ b/src/game/Entities/StatSystem.cpp
 @@ -21,6 +21,7 @@
@@ -12694,8 +13017,14 @@ index 70b4e7d00..540b7db72 100644
          {
              case CLASS_WARRIOR:      val2 = level * 3.0f + GetStat(STAT_STRENGTH) * 2.0f                    - 20.0f; break;
              case CLASS_PALADIN:      val2 = level * 3.0f + GetStat(STAT_STRENGTH) * 2.0f                    - 20.0f; break;
-@@ -360,6 +362,15 @@ void Player::CalculateMinMaxDamage(WeaponAttackType attType, bool normalized, fl
+@@ -358,8 +360,21 @@ void Player::CalculateMinMaxDamage(WeaponAttackType attType, bool normalized, fl
+         }
+     }
  
++    // Zelda of Warcraft: dagger mode - the dagger slot's dagger (fists without one), no off hand
++    if (m_zeldaDaggerMode && attType != RANGED_ATTACK)
++        ZeldaDaggerWeaponDamage(this, attType, weapon_mindamage, weapon_maxdamage);
++
      min_damage = ((base_value + weapon_mindamage) * base_pct + total_value) * total_pct;
      max_damage = ((base_value + weapon_maxdamage) * base_pct + total_value) * total_pct;
 +
@@ -12710,7 +13039,7 @@ index 70b4e7d00..540b7db72 100644
  }
  
  void Player::UpdateDamagePhysical(WeaponAttackType attType)
-@@ -505,8 +516,10 @@ void Player::UpdateDodgePercentage()
+@@ -505,8 +520,10 @@ void Player::UpdateDodgePercentage()
  void Player::UpdateSpellCritChance(uint32 school)
  {
      float crit = 0.0f;
@@ -12724,7 +13053,7 @@ index 70b4e7d00..540b7db72 100644
      crit += GetTotalAuraModifier(SPELL_AURA_MOD_SPELL_CRIT_CHANCE);
      // Increase crit by school from SPELL_AURA_MOD_SPELL_CRIT_CHANCE_SCHOOL
 diff --git a/src/game/Entities/Unit.cpp b/src/game/Entities/Unit.cpp
-index 00986af9e..2b0ed039e 100644
+index 00986af9e..02647ff73 100644
 --- a/src/game/Entities/Unit.cpp
 +++ b/src/game/Entities/Unit.cpp
 @@ -17,6 +17,7 @@
@@ -12966,7 +13295,16 @@ index 00986af9e..2b0ed039e 100644
          if (roll_chance_combat(chance))
              return SPELL_MISS_REFLECT;
      }
-@@ -3574,6 +3702,8 @@ float Unit::GetCritMultiplier(SpellSchoolMask dmgSchoolMask, uint32 creatureType
+@@ -3101,6 +3229,8 @@ bool Unit::CanBlockInCombat(SpellSchoolMask weaponSchoolMask) const
+     if (GetTypeId() == TYPEID_PLAYER)
+     {
+         const Player* player = (const Player*)this;
++        if (player->m_zeldaDaggerMode)                 // Zelda of Warcraft: dagger mode has no shield
++            return false;
+         if (player->CanUseEquippedWeapon(OFF_ATTACK))
+         {
+             const Item* offhand = player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND);
+@@ -3574,6 +3704,8 @@ float Unit::GetCritMultiplier(SpellSchoolMask dmgSchoolMask, uint32 creatureType
          if (creatureTypeMask)
              bonus += GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_CRIT_PERCENT_VERSUS, creatureTypeMask); // Creature slaying
          multiplier *= (1.0f + (bonus * pct));
@@ -12975,7 +13313,7 @@ index 00986af9e..2b0ed039e 100644
      }
      // Apply spellInfo mods
      if (spell)
-@@ -3603,7 +3733,16 @@ uint32 Unit::CalculateCritAmount(const Unit *victim, uint32 amount, const SpellE
+@@ -3603,7 +3735,16 @@ uint32 Unit::CalculateCritAmount(const Unit *victim, uint32 amount, const SpellE
          return 0;
      const SpellSchoolMask schoolMask = GetSpellSchoolMask(entry);
      const uint32 creatureTypeMask = (victim ? victim->GetCreatureTypeMask() : 0);
@@ -12993,7 +13331,7 @@ index 00986af9e..2b0ed039e 100644
      const SpellDmgClass dmgClass = SpellDmgClass(entry->DmgClass);
      const float ignoreReduction = 0.0f;
      const float taken = (victim ? victim->GetCritTakenMultiplier(schoolMask, dmgClass, ignoreReduction, heal) : 1.0f);
-@@ -3628,7 +3767,12 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
+@@ -3628,7 +3769,12 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
          SubDamageInfo& subDamage = meleeInfo->subDamage[i];
          const uint32 amount = subDamage.damage;
          const SpellSchoolMask schoolMask = subDamage.damageSchoolMask;
@@ -13007,7 +13345,7 @@ index 00986af9e..2b0ed039e 100644
          const float taken = (victim ? victim->GetCritTakenMultiplier(schoolMask, dmgClass, ignoreReduction) : 1.0f);
          const uint32 outgoing = uint32(amount * multiplier);
          // Crit amount can't be less than normal hit
-@@ -3643,7 +3787,7 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
+@@ -3643,7 +3789,7 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
  
  float Unit::GetHitChance(WeaponAttackType attackType) const
  {
@@ -13016,7 +13354,7 @@ index 00986af9e..2b0ed039e 100644
  }
  
  float Unit::GetHitChance(SpellSchoolMask schoolMask) const
-@@ -3923,6 +4067,9 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
+@@ -3923,6 +4069,9 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
          {
              int32 amount = GetResistance(SpellSchools(school));
              int32 penetration = attacker ? attacker->GetResistancePenetration(SpellSchools(school)) : 0;
@@ -13026,7 +13364,7 @@ index 00986af9e..2b0ed039e 100644
  
              // Modify by penetration, but can't go negative with it
              int32 result = (amount - penetration);
-@@ -3945,6 +4092,21 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
+@@ -3945,6 +4094,21 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
          percent += (float(resistance) / skill) * 100;
          // Pre-3.0: multiplied by 0.75
          percent *= 0.75f;
@@ -13048,7 +13386,7 @@ index 00986af9e..2b0ed039e 100644
          // Bonus resistance percent by positive level difference when calculating damage hit for NPCs only
          if (!binary && GetTypeId() == TYPEID_UNIT && !HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_PLAYER_CONTROLLED))
              percent += (0.4f * std::max(int32(GetSkillMaxForLevel(attacker) - skill), 0));
-@@ -4976,6 +5138,11 @@ bool Unit::RemoveNoStackAurasDueToAuraHolder(SpellAuraHolder* holder)
+@@ -4976,6 +5140,11 @@ bool Unit::RemoveNoStackAurasDueToAuraHolder(SpellAuraHolder* holder)
                  || (holder->GetTriggeredBy() && holder->GetTriggeredBy()->Id == existingSpellId))
              continue;
  
@@ -13060,7 +13398,7 @@ index 00986af9e..2b0ed039e 100644
          bool unique = false;
          bool personal = false;
          if (spellId == existingSpellId)
-@@ -6097,7 +6264,7 @@ void Unit::SendAttackStateUpdate(CalcDamageInfo* calcDamageInfo) const
+@@ -6097,7 +6266,7 @@ void Unit::SendAttackStateUpdate(CalcDamageInfo* calcDamageInfo) const
  
      WorldPacket data(SMSG_ATTACKERSTATEUPDATE, (4 + 8 + 8 + 4) + 1 + (lines * (4 + 4 + 4 + 4 + 4)) + (4 + 4 + 4 + 4));
  
@@ -13069,7 +13407,7 @@ index 00986af9e..2b0ed039e 100644
      data << calcDamageInfo->attacker->GetPackGUID();
      data << calcDamageInfo->target->GetPackGUID();
      data << uint32(calcDamageInfo->totalDamage);                // Total damage
-@@ -7002,6 +7169,15 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, SpellEffectIndex
+@@ -7002,6 +7171,15 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, SpellEffectIndex
              total += int32(ap_bonus * (GetTotalAttackPowerValue(IsSpellRequiresRangedAP(spellProto) ? RANGED_ATTACK : BASE_ATTACK) + ap_benefit));
          }
      }
@@ -13085,7 +13423,7 @@ index 00986af9e..2b0ed039e 100644
  
      if (benefit)
      {
-@@ -7050,7 +7226,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
+@@ -7050,7 +7228,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
  
      // Creature damage
      if (GetTypeId() == TYPEID_UNIT && !((Creature*)this)->IsPet())
@@ -13096,7 +13434,7 @@ index 00986af9e..2b0ed039e 100644
  
      AuraList const& mModDamagePercentDone = GetAurasByType(SPELL_AURA_MOD_DAMAGE_PERCENT_DONE);
      for (auto i : mModDamagePercentDone)
-@@ -7102,6 +7280,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
+@@ -7102,6 +7282,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
      if (Player* modOwner = GetSpellModOwner())
          modOwner->ApplySpellMod(spellInfo->Id, damagetype == DOT ? SPELLMOD_DOT : SPELLMOD_DAMAGE, tmpDamage);
  
@@ -13106,7 +13444,7 @@ index 00986af9e..2b0ed039e 100644
      return tmpDamage > 0 ? uint32(tmpDamage) : 0;
  }
  
-@@ -7167,6 +7348,13 @@ int32 Unit::SpellBaseDamageBonusDone(SpellSchoolMask schoolMask)
+@@ -7167,6 +7350,13 @@ int32 Unit::SpellBaseDamageBonusDone(SpellSchoolMask schoolMask)
                  DoneAdvertisedBenefit += int32(GetStat(usedStat) * i->GetModifier()->m_amount / 100.0f);
              }
          }
@@ -13120,7 +13458,7 @@ index 00986af9e..2b0ed039e 100644
      }
      return DoneAdvertisedBenefit;
  }
-@@ -7309,6 +7497,13 @@ int32 Unit::SpellBaseHealingBonusDone(SpellSchoolMask schoolMask)
+@@ -7309,6 +7499,13 @@ int32 Unit::SpellBaseHealingBonusDone(SpellSchoolMask schoolMask)
              AdvertisedBenefit += int32(GetStat(usedStat) * i->GetModifier()->m_amount / 100.0f);
          }
      }
@@ -13134,7 +13472,7 @@ index 00986af9e..2b0ed039e 100644
      return AdvertisedBenefit;
  }
  
-@@ -7598,6 +7793,9 @@ uint32 Unit::MeleeDamageBonusDone(Unit* victim, uint32 pdamage, WeaponAttackType
+@@ -7598,6 +7795,9 @@ uint32 Unit::MeleeDamageBonusDone(Unit* victim, uint32 pdamage, WeaponAttackType
      {
          if (Player* modOwner = GetSpellModOwner())
              modOwner->ApplySpellMod(spellInfo->Id, damagetype == DOT ? SPELLMOD_DOT : SPELLMOD_DAMAGE, tmpDamage);
@@ -13144,7 +13482,7 @@ index 00986af9e..2b0ed039e 100644
      }
  
      // bonus result can be negative
-@@ -8095,6 +8293,13 @@ int32 Unit::ModifyPower(Powers power, int32 dVal)
+@@ -8095,6 +8295,13 @@ int32 Unit::ModifyPower(Powers power, int32 dVal)
      if (dVal == 0)
          return 0;
  
@@ -13158,7 +13496,7 @@ index 00986af9e..2b0ed039e 100644
      int32 curPower = (int32)GetPower(power);
  
      int32 val = dVal + curPower;
-@@ -8404,6 +8609,9 @@ void Unit::UpdateSpeed(UnitMoveType mtype, bool forced, float ratio)
+@@ -8404,6 +8611,9 @@ void Unit::UpdateSpeed(UnitMoveType mtype, bool forced, float ratio)
      // for player case, we look for some custom rates
      if (GetTypeId() == TYPEID_PLAYER)
      {
@@ -13628,7 +13966,7 @@ index 591908ab5..5cb585b23 100644
      if (!noSpillover)
      {
 diff --git a/src/game/Spells/Spell.cpp b/src/game/Spells/Spell.cpp
-index bf5c5c578..e542416da 100644
+index bf5c5c578..a5e48b5f4 100644
 --- a/src/game/Spells/Spell.cpp
 +++ b/src/game/Spells/Spell.cpp
 @@ -47,6 +47,7 @@
@@ -13776,7 +14114,18 @@ index bf5c5c578..e542416da 100644
  
          uint32 itemid = m_spellInfo->Reagent[x];
          uint32 itemcount = m_spellInfo->ReagentCount[x];
-@@ -5107,7 +5162,12 @@ SpellCastResult Spell::CheckCast(bool strict)
+@@ -4675,6 +4730,10 @@ Unit* Spell::GetPrefilledUnitTargetOrUnitTarget(SpellEffectIndex effIndex) const
+ 
+ SpellCastResult Spell::CheckCast(bool strict)
+ {
++    // Zelda of Warcraft: dagger mode takes no stance
++    if (m_caster && m_caster->IsPlayer() && static_cast<Player*>(m_caster)->m_zeldaDaggerMode && IsSpellHaveAura(m_spellInfo, SPELL_AURA_MOD_SHAPESHIFT))
++        return SPELL_FAILED_NOT_READY;
++
+     // check cooldowns to prevent cheating (ignore passive spells, that client side visual only)
+     if (!m_ignoreCooldowns && !m_spellInfo->HasAttribute(SPELL_ATTR_PASSIVE)
+             && !m_trueCaster->IsSpellReady(*m_spellInfo, m_CastItem ? m_CastItem->GetProto() : nullptr))
+@@ -5107,7 +5166,12 @@ SpellCastResult Spell::CheckCast(bool strict)
      }
  
      // not let players cast spells at mount (and let do it to creatures)
@@ -13790,7 +14139,7 @@ index bf5c5c578..e542416da 100644
              !IsPassiveSpell(m_spellInfo) && !m_spellInfo->HasAttribute(SPELL_ATTR_ALLOW_WHILE_MOUNTED))
      {
          if (m_caster->IsTaxiFlying())
-@@ -5553,9 +5613,15 @@ SpellCastResult Spell::CheckCast(bool strict)
+@@ -5553,9 +5617,15 @@ SpellCastResult Spell::CheckCast(bool strict)
                          return SPELL_FAILED_TRY_AGAIN;
  
                      lockId = go->GetGOInfo()->GetLockId();
@@ -13807,7 +14156,7 @@ index bf5c5c578..e542416da 100644
                      // check if its in use only when cast is finished (called from spell::cast() with strict = false)
                      if (!strict && go->IsInUse())
                          return SPELL_FAILED_CHEST_IN_USE;
-@@ -5998,6 +6064,10 @@ SpellCastResult Spell::CheckCast(bool strict)
+@@ -5998,6 +6068,10 @@ SpellCastResult Spell::CheckCast(bool strict)
          }
      }
  
@@ -13818,7 +14167,7 @@ index bf5c5c578..e542416da 100644
      // all ok
      return OnCheckCast(strict);
  }
-@@ -6202,7 +6272,7 @@ std::pair<float, float> Spell::GetMinMaxRange(bool strict)
+@@ -6202,7 +6276,7 @@ std::pair<float, float> Spell::GetMinMaxRange(bool strict)
      {
          if (m_spellInfo->HasAttribute(SPELL_ATTR_USES_RANGED_SLOT) && caster->GetTypeId() == TYPEID_PLAYER)
              if (Item* ranged = static_cast<Player*>(caster)->GetWeaponForAttack(RANGED_ATTACK))
@@ -13827,7 +14176,7 @@ index bf5c5c578..e542416da 100644
  
          if (Player* modOwner = caster->GetSpellModOwner())
              modOwner->ApplySpellMod(m_spellInfo->Id, SPELLMOD_RANGE, maxRange);
-@@ -6499,6 +6569,12 @@ SpellCastResult Spell::CheckItems()
+@@ -6499,6 +6573,12 @@ SpellCastResult Spell::CheckItems()
                      }
  
                      Powers power = Powers(m_spellInfo->EffectMiscValue[i]);
@@ -13840,7 +14189,7 @@ index bf5c5c578..e542416da 100644
                      if (target->GetPower(power) == target->GetMaxPower(power))
                      {
                          failReason = SPELL_FAILED_ALREADY_AT_FULL_POWER;
-@@ -6565,6 +6641,9 @@ SpellCastResult Spell::CheckItems()
+@@ -6565,6 +6645,9 @@ SpellCastResult Spell::CheckItems()
              {
                  if (m_spellInfo->Reagent[i] <= 0)
                      continue;

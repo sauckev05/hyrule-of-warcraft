@@ -35,6 +35,18 @@ local bowDrawing = false       -- ".zbow draw" went out: the hero stands rooted 
 local ROLL_KINDS = { [".zroll f"] = 1, [".zroll l"] = 2, [".zroll r"] = 3, [".zflip"] = 4,
 	[".zroll l 5 j"] = 5, [".zroll r 5 j"] = 6, [".zjump"] = 7 }
 
+-- Dagger mode (the server's hidden "ZDAGGER:1" / "ZDAGGER:0"): no weapon in the main hand (levels 1-4) or
+-- disarmed, the hero fights with the dagger slot's dagger - sword swings and rolls only: no charged attacks, no
+-- key 2, no shield, no bow, no jump attack (key 5 locked on forward is a forward roll)
+ZeldaDaggerMode = false
+local daggerEvents = CreateFrame("Frame")
+daggerEvents:RegisterEvent("CHAT_MSG_SYSTEM")
+daggerEvents:SetScript("OnEvent", function()
+	if arg1 and string.sub(arg1, 1, 8) == "ZDAGGER:" then
+		ZeldaDaggerMode = string.sub(arg1, 9, 9) == "1"
+	end
+end)
+
 function ZeldaControls_Command(cmd)
 	local base, key5 = string.gsub(cmd, " 5$", "")  -- key 5's rolls carry a " 5" for the server
 	if ROLL_KINDS[cmd] then
@@ -91,6 +103,8 @@ function ZeldaControls_Roll()
 			cmd = ".zroll l 5 j"
 		elseif right and not left then
 			cmd = ".zroll r 5 j"
+		elseif ZeldaDaggerMode then
+			cmd = ".zroll f 5"
 		else
 			cmd = ".zjump"
 		end
@@ -262,6 +276,9 @@ local comboStep = 0
 local TWO_HANDED_SLOWER = 1.5   -- a two-handed weapon swings 50% slower
 
 local function MainHandTwoHanded()
+	if ZeldaDaggerMode then
+		return false
+	end
 	local link = GetInventoryItemLink("player", 16)
 	if not link then return false end
 	local _, _, id = string.find(link, "item:(%d+)")
@@ -357,7 +374,7 @@ function ZeldaControls_Attack(state)
 		-- no charged attack can even start charging without its rage (Earthbreaker a full bar, the Spin Attack and
 		-- Shield Slam's charge their share): the press is just a swing (no bar, no pose), so holding the key never
 		-- wastes time
-		if SpinRageShort() then
+		if SpinRageShort() or ZeldaDaggerMode then
 			attackDownAt = nil
 		else
 			attackDownAt = GetTime()
@@ -403,6 +420,10 @@ local function Riding()
 end
 
 function ZeldaControls_Bow(state)
+	if ZeldaDaggerMode then
+		bowDownAt = nil
+		return
+	end
 	-- in the saddle the bow only shoots, on the key's release: no draw, no Charged Shot
 	if Riding() then
 		if state ~= "down" and not bowDownAt and not attackDownAt then
@@ -494,6 +515,10 @@ end
 
 function ZeldaControls_Shield(state)
 	local wanted = (state == "down")
+	-- dagger mode: no shield, no key-2 move (a raised guard still comes down)
+	if ZeldaDaggerMode and wanted then
+		return
+	end
 	-- no guard in the air: the server refuses one mid-jump too, so the pose never starts there
 	if wanted and IsFalling and IsFalling() then
 		return
