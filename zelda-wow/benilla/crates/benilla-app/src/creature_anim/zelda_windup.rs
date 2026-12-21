@@ -25,8 +25,11 @@ use super::{CastHold, Casting};
 /// The biggest bosses' area slam (the server's FAIR_STOMP).
 pub(crate) const FAIR_STOMP: u32 = 40059;
 
+/// A boss string's quick hit (step 7, the server's QUICK_HIT): the heavy blow's look on a 0.5 s wind-up.
+pub(crate) const QUICK_HIT: u32 = 40072;
+
 /// The heavy blows told this way.
-pub(crate) const WINDUP_SPELLS: [u32; 2] = [40057, FAIR_STOMP];
+pub(crate) const WINDUP_SPELLS: [u32; 3] = [40057, FAIR_STOMP, QUICK_HIT];
 
 /// Whether `spell_id` is one of [`WINDUP_SPELLS`].
 pub(crate) fn is_windup(spell_id: u32) -> bool {
@@ -344,6 +347,7 @@ mod tests {
     #[test]
     fn only_the_fair_heavy_blow_winds_up() {
         assert!(is_windup(40057));
+        assert!(is_windup(QUICK_HIT));
         assert!(is_windup(FAIR_STOMP));
         assert!(!is_windup(40011));
     }

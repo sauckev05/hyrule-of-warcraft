@@ -2093,10 +2093,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..ad76cbee5 100644
+index ffa25ba3d..25b2c7318 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,28 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,29 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2116,6 +2116,7 @@ index ffa25ba3d..ad76cbee5 100644
 +        { "znaviuse",       SEC_PLAYER,         false, &ChatHandler::HandleZeldaNaviUseCommand,        "", nullptr },
 +        { "zshield",        SEC_PLAYER,         false, &ChatHandler::HandleZeldaShieldCommand,         "", nullptr },
 +        { "zmount",         SEC_PLAYER,         false, &ChatHandler::HandleZeldaMountCommand,          "", nullptr },
++        { "ztest",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaTestCommand,           "", nullptr },
 +        { "zbag",           SEC_PLAYER,         false, &ChatHandler::HandleZeldaBagCommand,            "", nullptr },
 +        { "zhook",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaHookCommand,           "", nullptr },
 +        { "zbow",           SEC_PLAYER,         false, &ChatHandler::HandleZeldaBowCommand,            "", nullptr },
@@ -2126,10 +2127,10 @@ index ffa25ba3d..ad76cbee5 100644
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..0305de208 100644
+index 00fde0a85..e12fa1ca6 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,29 @@ class ChatHandler
+@@ -679,6 +679,30 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2150,6 +2151,7 @@ index 00fde0a85..0305de208 100644
 +        bool HandleZeldaNaviUseCommand(char* args);
 +        bool HandleZeldaShieldCommand(char* args);
 +        bool HandleZeldaMountCommand(char* args);
++        bool HandleZeldaTestCommand(char* args);               // TEST (step 7): remove after it
 +        bool HandleZeldaBagCommand(char* args);
 +        bool HandleZeldaHookCommand(char* args);
 +        bool HandleZeldaBowCommand(char* args);
@@ -2202,10 +2204,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..d7d29a4ca
+index 000000000..b0dd35295
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,8929 @@
+@@ -0,0 +1,9140 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -6826,6 +6828,16 @@ index 000000000..d7d29a4ca
 +// back and turns it redder as the blow nears (no cast bar, no message), with a weapon-draw ring at its
 +// start - then it lunges. Rolls, jumps, the shield or stepping out of reach answer it.
 +static uint32 const FAIR_HEAVY_BLOW = 40057;           // build_mastery.py FAIR_HEAVY_BLOW
++// step 7, boss strings (user, 2026-12-20): a dungeon or world boss (Threat::Boss, a fair fight, not on a raid map)
++// fights in strings - two QUICK_HITs (a 0.5 s wind-up told on the boss like the heavy blow, then a fast slash for
++// QUICK_HIT_SHARE of the hero's health, no knockdown), then its heavy blow (or stomp); when that resolves, hit or
++// not, the boss is BOSS_WINDED for WINDED_MS: a stun with no look of its own (the Zelda client holds it bent
++// over, panting), no attacks, no turning - the hero's opening. A stagger or a broken wind-up ends the string there.
++static uint32 const QUICK_HIT = 40072;                 // build_mastery.py QUICK_HIT
++static uint32 const BOSS_WINDED = 40073;               // build_mastery.py BOSS_WINDED
++static uint32 const WINDED_MS = 2500;
++static uint32 const STRING_GAP_1_MS = 900;             // the first quick hit's cast (0.5 s) + a beat
++static uint32 const STRING_GAP_2_MS = 1100;            // the second's + a longer beat before the heavy blow
 +static uint32 const FAIR_WINDUP_GLOW = 40058;          // FAIR_WINDUP_GLOW: red glowing hands through the wind-up
 +// The biggest bosses' area slam (Zelda.BossStomp, on): a boss-rank dragon or giant fighting fair winds up a
 +// stomp instead of its heavy blow half the time - the same 1.6 s red wind-up (the Zelda client holds a dragon
@@ -6982,6 +6994,40 @@ index 000000000..d7d29a4ca
 +    }
 +}
 +
++// the bosses in a string, by raw guid: how far along (1-2 a quick hit cast, 3 the heavy blow cast) and when that
++// step was cast
++namespace
++{
++    struct ZeldaBossString { uint8 step; uint32 at; };
++    std::mutex s_stringsLock;
++    std::unordered_map<uint64, ZeldaBossString> s_strings;
++}
++
++static bool ZeldaStringBoss(Creature const* c, bool fair)
++{
++    return fair && ThreatOf(c) == Threat::Boss && c->IsInWorld() && !c->GetMap()->IsRaid();
++}
++
++static void ZeldaForceAura(Unit* target, Unit* caster, uint32 spellId, int32 durationMs);
++// the string's heavy blow (or stomp) has resolved: the boss is winded
++static void ZeldaStringEnds(Unit* caster, bool winded)
++{
++    if (!caster || caster->GetTypeId() != TYPEID_UNIT)
++        return;
++    {
++        std::lock_guard<std::mutex> lock(s_stringsLock);
++        auto itr = s_strings.find(caster->GetObjectGuid().GetRawValue());
++        if (itr == s_strings.end() || itr->second.step != 3)
++            return;
++        s_strings.erase(itr);
++    }
++    if (winded && caster->IsAlive())
++    {
++        caster->InterruptNonMeleeSpells(false);
++        ZeldaForceAura(caster, caster, BOSS_WINDED, int32(WINDED_MS));
++    }
++}
++
 +static void ZeldaEnemyMechanics(Player* player, ZeldaState& state)
 +{
 +    static bool const on = sConfig.GetBoolDefault("Zelda.HeavyBlows", true);
@@ -7009,7 +7055,8 @@ index 000000000..d7d29a4ca
 +    for (Unit* attacker : player->getAttackers())
 +        if (Spell const* spell = attacker->GetCurrentSpell(CURRENT_GENERIC_SPELL))
 +            if (spell->m_spellInfo->Id == HEAVY_BLOW || spell->m_spellInfo->Id == CHARGED_BOLT ||
-+                spell->m_spellInfo->Id == FAIR_HEAVY_BLOW || spell->m_spellInfo->Id == FAIR_STOMP)
++                spell->m_spellInfo->Id == FAIR_HEAVY_BLOW || spell->m_spellInfo->Id == FAIR_STOMP ||
++                spell->m_spellInfo->Id == QUICK_HIT)
 +                return;
 +
 +    for (Unit* attacker : player->getAttackers())
@@ -7028,6 +7075,22 @@ index 000000000..d7d29a4ca
 +        if (threat == Threat::Normal && info->Rank != CREATURE_ELITE_RARE)
 +            continue;
 +        uint64 const key = c->GetObjectGuid().GetRawValue();
++        // step 7: where this boss is in a string (0: not in one); a string broken off (staggered, its wind-up
++        // broken, the heavy blow's cast gone without landing) is forgotten
++        uint8 step = 0;
++        {
++            std::lock_guard<std::mutex> lock(s_stringsLock);
++            auto found = s_strings.find(key);
++            if (found != s_strings.end())
++            {
++                bool const busy = c->IsNonMeleeSpellCasted(false);
++                if ((!busy && c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL)) ||
++                    (found->second.step == 3 && !busy && now - found->second.at > 2500))
++                    s_strings.erase(found);
++                else
++                    step = found->second.step;
++            }
++        }
 +        auto itr = state.heavyReadyAt.find(key);
 +        if (itr == state.heavyReadyAt.end())
 +        {
@@ -7038,7 +7101,7 @@ index 000000000..d7d29a4ca
 +            continue;
 +        if (c->IsNonMeleeSpellCasted(false) || c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL))
 +        {
-+            itr->second = now + 1000;
++            itr->second = now + (step ? 200 : 1000);
 +            continue;
 +        }
 +        bool const melee = c->CanReachWithMeleeAttack(player);
@@ -7050,11 +7113,33 @@ index 000000000..d7d29a4ca
 +        }
 +        bool const fair = ZeldaFairFight(c);
 +        // a fair-fight enemy winds up only once its last swing has played out (about 0.8 s), so the
-+        // client shows the whole wind-up instead of finishing the swing first
-+        if (melee && fair && c->getAttackTimer(BASE_ATTACK) + 800 > c->GetAttackTime(BASE_ATTACK))
++        // client shows the whole wind-up instead of finishing the swing first (a string's later steps follow on)
++        if (melee && fair && step == 0 && c->getAttackTimer(BASE_ATTACK) + 800 > c->GetAttackTime(BASE_ATTACK))
 +        {
 +            itr->second = now + 200;
 +            continue;
++        }
++        // step 7: a boss's string - quick hit, quick hit, then the heavy blow below
++        bool const stringing = melee && ZeldaStringBoss(c, fair);
++        if (stringing && step < 2)
++        {
++            c->SetFacingToObject(player);
++            c->CastSpell(c, FAIR_WINDUP_GLOW, TRIGGERED_OLD_TRIGGERED);
++            if (c->CastSpell(player, QUICK_HIT, TRIGGERED_NONE) != SPELL_CAST_OK)
++            {
++                c->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
++                itr->second = now + 1000;
++                continue;
++            }
++            {
++                std::lock_guard<std::mutex> lock(s_stringsLock);
++                s_strings[key] = { uint8(step + 1), now };
++            }
++            // no chip swing cuts into the string
++            for (WeaponAttackType att : { BASE_ATTACK, OFF_ATTACK })
++                c->setAttackTimer(att, std::max<uint32>(c->getAttackTimer(att), 2500));
++            itr->second = now + (step == 0 ? STRING_GAP_1_MS : STRING_GAP_2_MS);
++            return;                                  // one at a time
 +        }
 +        uint32 spellId = melee ? (fair ? FAIR_HEAVY_BLOW : HEAVY_BLOW) : CHARGED_BOLT;
 +        // the biggest bosses (boss-rank dragons and giants) stomp instead, half the time
@@ -7074,6 +7159,13 @@ index 000000000..d7d29a4ca
 +            continue;
 +        }
 +        itr->second = now + HeavyInterval(threat);
++        if (stringing)
++        {
++            static auto const between = IntervalSetting("Zelda.BossStringInterval", 7500, 11500);
++            itr->second = now + urand(between.first, between.second);   // a string every 10-14 s, start to start
++            std::lock_guard<std::mutex> lock(s_stringsLock);
++            s_strings[key] = { 3, now };
++        }
 +        if (melee && fair)
 +        {
 +            if (ZeldaCharacterBody(c))
@@ -7117,7 +7209,7 @@ index 000000000..d7d29a4ca
 +    SpellEntry const* info = spell->m_spellInfo;
 +    if (!caster || !info || caster->GetTypeId() != TYPEID_UNIT || caster->IsPlayerControlled() || !caster->IsAlive())
 +        return castTime;
-+    if (info->Id == FAIR_HEAVY_BLOW || info->Id == FAIR_STOMP)
++    if (info->Id == FAIR_HEAVY_BLOW || info->Id == FAIR_STOMP || info->Id == QUICK_HIT)
 +        return castTime;                        // told on the enemy itself, with no cast bar
 +    if (IsChanneledSpell(info) || IsNextMeleeSwingSpell(info) || info->HasAttribute(SPELL_ATTR_PASSIVE) ||
 +        spell->IsAutoRepeat())
@@ -7168,7 +7260,7 @@ index 000000000..d7d29a4ca
 +    SpellEntry const* info = spell->m_spellInfo;
 +    Unit* caster = spell->GetCaster();
 +    if (!info || !caster || info->Id == HEAVY_BLOW || info->Id == CHARGED_BOLT || info->Id == FAIR_HEAVY_BLOW ||
-+        info->Id == FAIR_STOMP)
++        info->Id == FAIR_STOMP || info->Id == QUICK_HIT)
 +        return;                                 // these resolve themselves (ZeldaHeavyBlowLands)
 +    if (info->speed > 0.0f && caster->GetTypeId() == TYPEID_UNIT)
 +        caster->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);   // the cast is done: its hands stop glowing
@@ -7634,16 +7726,83 @@ index 000000000..d7d29a4ca
 +                                                          : "|cff66ccffFlurry Rush!|r", enemy->GetName());
 +}
 +
++// a quick hit lands (step 7): rolled through, out of reach, blocked by a raised shield (just blocked, the string goes
++// on) or parried (half) - else QUICK_HIT_SHARE of the hero's health, no knockdown
++static void ZeldaQuickHitLands(Unit* caster, Unit* target)
++{
++    if (!caster)
++        return;
++    caster->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
++    for (WeaponAttackType att : { BASE_ATTACK, OFF_ATTACK })
++        caster->setAttackTimer(att, std::max<uint32>(caster->getAttackTimer(att), 1500));
++    if (!target || !target->IsAlive() || target->GetTypeId() != TYPEID_PLAYER)
++        return;
++    Player* hero = static_cast<Player*>(target);
++    ZeldaState snapshot;
++    {
++        std::lock_guard<std::mutex> guard(s_statesLock);
++        auto itr = s_states.find(hero->GetGUIDLow());
++        if (itr != s_states.end())
++            snapshot = itr->second;
++    }
++    WorldSession* session = hero->GetSession();
++    bool const inFront = hero->HasInArc(caster, M_PI_F * 2.0f / 3.0f);
++    if (WorldTimer::getMSTime() < snapshot.invulnerableUntil || !caster->CanReachWithMeleeAttack(hero, 1.5f))
++    {
++        Unit::SendSpellMiss(caster, hero, QUICK_HIT, SPELL_MISS_DODGE);
++        session->SendAreaTriggerMessage("|cff66ff66Dodged!|r");
++        return;
++    }
++    if (snapshot.shield && inFront)
++    {
++        Unit::SendSpellMiss(caster, hero, QUICK_HIT, SPELL_MISS_BLOCK);
++        ZeldaShieldBlocked(hero);
++        hero->HandleEmoteCommand(EMOTE_ONESHOT_PARRYSHIELD);
++        GuardRage(hero);
++        session->SendAreaTriggerMessage("|cff66ccffBlocked!|r");
++        return;
++    }
++    bool const parried = snapshot.parry && inFront;
++    if (parried)
++        GuardRage(hero);
++    static float const share = std::max(0.0f, sConfig.GetFloatDefault("Zelda.QuickHitShare", 0.10f));
++    uint32 damage = std::max<uint32>(1, uint32(hero->GetMaxHealth() * share * (parried ? 0.5f : 1.0f)));
++    SpellNonMeleeDamage info(caster, hero, QUICK_HIT, SPELL_SCHOOL_NORMAL);
++    uint32 absorb = 0;
++    int32 resist = 0;
++    hero->CalculateDamageAbsorbAndResist(caster, SPELL_SCHOOL_MASK_NORMAL, SPELL_DIRECT_DAMAGE, damage, &absorb, &resist,
++                                         false, false);
++    info.absorb = absorb;
++    info.damage = damage > absorb ? damage - absorb : 0;
++    Unit::SendSpellNonMeleeDamageLog(&info);
++    Unit::DealSpellDamage(caster, &info, true, false);
++}
++
 +bool ZeldaHeavyBlowLands(Unit* caster, Unit* target, uint32 spellId)
 +{
 +    if (spellId == FAIR_STOMP)
 +    {
 +        if (caster)
++        {
 +            ZeldaStompLands(caster);
++            ZeldaStringEnds(caster, true);
++        }
++        return true;
++    }
++    if (spellId == QUICK_HIT)
++    {
++        ZeldaQuickHitLands(caster, target);
 +        return true;
 +    }
 +    if (spellId != HEAVY_BLOW && spellId != CHARGED_BOLT && spellId != FAIR_HEAVY_BLOW)
 +        return false;
++    // step 7: a boss's string ends with its heavy blow, hit or not: winded (after the blow resolves below)
++    struct WindAfter
++    {
++        Unit* boss;
++        bool on;
++        ~WindAfter() { if (on) ZeldaStringEnds(boss, true); }
++    } const windAfter{ caster, spellId == FAIR_HEAVY_BLOW };
 +    if (!caster || !target || !target->IsAlive() || target->GetTypeId() != TYPEID_PLAYER)
 +        return true;
 +    Player* hero = static_cast<Player*>(target);
@@ -9409,6 +9568,60 @@ index 000000000..d7d29a4ca
 +        state.dashOpen = open;
 +        ChatHandler(player).PSendSysMessage("ZDASH:%u", open ? 1u : 0u);  // hidden: ZeldaControls' prompt
 +    }
++}
++
++// TEST (step 7, remove after it): ".ztest vancleef" summons Edwin VanCleef (639, a boss wherever he stands, ThreatOf)
++// 8 yards in front of the hero, at the hero's level with five times that level's health; he leaves 5 minutes out of
++// combat or when he dies. ".ztest off" sends him away.
++namespace
++{
++    std::mutex s_zTestLock;
++    std::vector<uint64> s_zTestSpawns;
++}
++
++bool ChatHandler::HandleZeldaTestCommand(char* args)
++{
++    Player* player = m_session->GetPlayer();
++    std::string what = args ? args : "";
++    what.erase(std::remove_if(what.begin(), what.end(), ::isspace), what.end());
++    std::transform(what.begin(), what.end(), what.begin(), ::tolower);
++    if (what == "off")
++    {
++        std::vector<uint64> guids;
++        {
++            std::lock_guard<std::mutex> lock(s_zTestLock);
++            guids.swap(s_zTestSpawns);
++        }
++        for (uint64 raw : guids)
++            if (Creature* c = player->GetMap()->GetAnyTypeCreature(ObjectGuid(raw)))
++                c->ForcedDespawn();
++        SendSysMessage("Test enemies sent away.");
++        return true;
++    }
++    if (what != "vancleef")
++    {
++        SendSysMessage("Usage: .ztest vancleef - Edwin VanCleef, a boss with attack strings, 8 yards ahead. .ztest off sends him away.");
++        return true;
++    }
++    uint32 const VANCLEEF = 639;
++    float x, y, z;
++    player->GetClosePoint(x, y, z, 0.0f, 8.0f, 0.0f);
++    Creature* c = player->SummonCreature(VANCLEEF, x, y, z, MapManager::NormalizeOrientation(player->GetOrientation() + M_PI_F),
++                                         TEMPSPAWN_TIMED_OOC_OR_DEAD_DESPAWN, 5 * MINUTE * IN_MILLISECONDS);
++    if (!c)
++    {
++        SendSysMessage("VanCleef could not be summoned here.");
++        return true;
++    }
++    c->SelectLevel(player->GetLevel());
++    c->SetMaxHealth(c->GetMaxHealth() * 5);
++    c->SetHealth(c->GetMaxHealth());
++    {
++        std::lock_guard<std::mutex> lock(s_zTestLock);
++        s_zTestSpawns.push_back(c->GetObjectGuid().GetRawValue());
++    }
++    PSendSysMessage("Edwin VanCleef summoned, level %u. .ztest off sends him away.", player->GetLevel());
++    return true;
 +}
 +
 +// ".zmount <item>": the mount slot (ZeldaControls potion.lua, key 7). Mounted, it gets off;

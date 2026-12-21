@@ -7,7 +7,10 @@
 //! - staggered - [`STAGGER_DOWN`], the stagger broken (step 5): a character body down on one knee
 //!   (SpellKneelLoop), any other body its death fall held part-way;
 //! - a short stagger - [`HEAVY_STAGGER`] (guard broken, shield block, Flurry hold): its big flinch
-//!   (CombatCritical) held as a reel (approved render `solo-wow/tools/stagger_render/render_stagger.py`).
+//!   (CombatCritical) held as a reel (approved render `solo-wow/tools/stagger_render/render_stagger.py`);
+//! - winded - [`BOSS_WINDED`], a boss after its attack string (step 7): a character body bent over, panting
+//!   (EmoteBow held halfway), any other body its flinch held a little past the brace (render
+//!   `solo-wow/tools/step7_render/render_step7.py`).
 //!
 //! The order when several are on: staggered, guarding, the short stagger. Also here, [`reeling`]: a
 //! dungeon boss past half its stagger meter ([`STAGGER_REELING`]) flinches with CombatCritical at every
@@ -30,6 +33,8 @@ pub(crate) const STAGGER_DOWN: u32 = 40069;
 pub(crate) const STAGGER_REELING: u32 = 40070;
 /// The short stagger, Charge Stun (ZeldaCommands.cpp HEAVY_STAGGER).
 pub(crate) const HEAVY_STAGGER: u32 = 7922;
+/// A boss winded after its attack string (ZeldaCommands.cpp BOSS_WINDED, step 7).
+pub(crate) const BOSS_WINDED: u32 = 40073;
 
 const DEATH: u16 = 1;
 const COMBAT_CRITICAL: u16 = 10;
@@ -41,6 +46,11 @@ const DOWN_POSE: f32 = 0.3;
 const GOLEM_DOWN_POSE: f32 = 0.45;
 /// The reel: the big flinch at its furthest back.
 const REEL_POSE: f32 = 0.3;
+const EMOTE_BOW: u16 = 66;
+/// Bent over, hands toward the knees: EmoteBow a little past halfway.
+const WINDED_POSE: f32 = 0.55;
+/// Any other body winded: its flinch a little past the brace.
+const WINDED_FLINCH_POSE: f32 = 0.4;
 
 /// The poses a unit can be held in, in the order they win.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -48,6 +58,7 @@ pub(super) enum Hold {
     Down,
     Guard,
     Reel,
+    Winded,
 }
 
 /// Whether a unit wears [`STAGGER_REELING`]: its wound flinch is CombatCritical.
@@ -87,6 +98,14 @@ const BRACE_POSE: f32 = 0.25;
 /// The pose is reached this quickly when the guard goes up.
 const RAISE_SECS: f32 = 0.2;
 
+/// The winded pose of a body: (clip, where in it).
+fn winded_body(has: impl Fn(u16) -> bool) -> (u16, f32) {
+    if character(&has) && has(EMOTE_BOW) {
+        return (EMOTE_BOW, WINDED_POSE);
+    }
+    (COMBAT_WOUND, WINDED_FLINCH_POSE)
+}
+
 /// The guard pose of a body: (clip, where in it).
 pub(crate) fn guard_body(path: &str, has: impl Fn(u16) -> bool) -> (u16, f32) {
     // a character model: the parry
@@ -109,6 +128,7 @@ fn hold_aura(store: &ObjectStore) -> Option<(Hold, u32)> {
             STAGGER_DOWN => Hold::Down,
             ENEMY_GUARD | COUNTER_GUARD => Hold::Guard,
             HEAVY_STAGGER => Hold::Reel,
+            BOSS_WINDED => Hold::Winded,
             _ => continue,
         };
         if best.is_none_or(|(b, _)| (hold as u8) < (b as u8)) {
@@ -119,7 +139,7 @@ fn hold_aura(store: &ObjectStore) -> Option<(Hold, u32)> {
 }
 
 fn is_hold_spell(id: u32) -> bool {
-    matches!(id, STAGGER_DOWN | ENEMY_GUARD | COUNTER_GUARD | HEAVY_STAGGER)
+    matches!(id, STAGGER_DOWN | ENEMY_GUARD | COUNTER_GUARD | HEAVY_STAGGER | BOSS_WINDED)
 }
 
 /// Hold each guarding or staggered enemy in its pose, and let it go when the aura ends. After the
@@ -166,6 +186,7 @@ pub(super) fn zelda_guard_pose(
                 Hold::Down => down_body(&path, has),
                 Hold::Guard => guard_body(&path, has),
                 Hold::Reel => (COMBAT_CRITICAL, REEL_POSE),
+                Hold::Winded => winded_body(has),
             };
             info!("zelda hold: display {display_id} path {path:?} {kind:?} -> {body:?}");
             body
@@ -210,6 +231,12 @@ mod tests {
         );
         assert_eq!(guard_body("Creature\\Murloc\\Murloc.mdx", |_| true).0, PARRY_1H);
         assert_eq!(guard_body("Creature\\Kobold\\Kobold.mdx", |id| id == COMBAT_WOUND), (COMBAT_WOUND, BRACE_POSE));
+    }
+
+    #[test]
+    fn a_winded_character_bends_over_and_a_beast_flinches() {
+        assert_eq!(winded_body(|_| true), (EMOTE_BOW, WINDED_POSE));
+        assert_eq!(winded_body(|id| id == COMBAT_WOUND), (COMBAT_WOUND, WINDED_FLINCH_POSE));
     }
 
     #[test]

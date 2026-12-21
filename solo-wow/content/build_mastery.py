@@ -484,6 +484,20 @@ SPELLS += [
           tooltip='On guard: a charged attack from the front is countered.')),
 ]
 
+# Boss strings (step 7, ZeldaCommands.cpp QUICK_HIT / BOSS_WINDED): a dungeon or world boss's quick hit - the heavy
+# blow's look and dummy effect (SpellVisual 7900: the Zelda client holds the swing back and tints the boss red) on a
+# 0.5 s wind-up (SpellCastTimes 3) - twice, then its heavy blow; then BOSS_WINDED, a stun the server puts on directly
+# for 2.5 s with no look of its own (the Zelda client holds the boss bent over, panting)
+QUICK_HIT, BOSS_WINDED = 40072, 40073
+SPELLS += [
+    (QUICK_HIT, 1464, 'Quick Hit', 'A fast slash. Roll, jump, raise your shield or step away!',
+     dict(CastingTimeIndex=3, Effect1=3, EffectBasePoints1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
+          PowerType=0, InterruptFlags=0, EquippedItemClass=-1, SpellFamilyName=0, SpellFamilyFlags=0,
+          Attributes=16, AttributesEx=0, AttributesEx3=0, SpellVisual=7900, RangeIndex=6)),
+    (BOSS_WINDED, STEALTH, 'Winded', 'Winded: catching its breath after a string of attacks.',
+     dict(_GUARD_AURA, SpellVisual=0, tooltip='Winded: catching its breath after a string of attacks.')),
+]
+
 # stock items changed in place: {item entry: {item_template column: value}}
 ITEM_EDITS = {
     DIAMOND_FLASK: dict(spellid_1=DIAMOND_FLASK_WORN, spelltrigger_1=1, spellcharges_1=0, spellppmRate_1=0,
