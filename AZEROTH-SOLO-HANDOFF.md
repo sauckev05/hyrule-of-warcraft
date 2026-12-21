@@ -1971,3 +1971,35 @@ installed on the PC with models in `E:\.ollama` (unused).
     the level 1-5 rule (Battle Stance off playercreateinfo_spell/action, on the warrior trainers at 5; starting gear a
     dagger). Stage 2 = disarm triggers (dungeon boss / elite / normal, 10 s, safety rules). Stage 3 = raid disarm
     (80/60/40/20%, Heated Ancient Blade object 25 yd, 50% speed, 20-hit recovery stagger, pickup).
+
+## 2026-12-21 - disarm stage 1 installed (untested): dagger slot + dagger mode + level 1-4 rule - commits 4f29215c, af503cab
+  - Dagger slot = a warrior's keyring slot 0 (inventory slot 81, KEYRING_SLOT_START): Player::_CanStoreItem_InSpecificSlot
+    lets only a dagger in (ZeldaIsDaggerSlot / ZeldaIsDagger) and keeps daggers out of the other keyring slots' key rule;
+    keys auto-store from keyring slot 1 (ZeldaKeyringFirstKeySlot, both _CanStoreItem_InInventorySlots keyring calls).
+    ZeldaHUD daggerslot.lua (new, in ZeldaHUD.toc): a 26px slot right of CharacterAmmoSlot while PaperDollFrame shows;
+    PickupContainerItem(KEYRING_CONTAINER, 1) on click/drag/drop; tooltip from GetContainerItemLink; faint dagger icon
+    when empty.
+  - Equip rules (ZeldaStanceEquipBlocked, warriors): a dagger never in main/off hand; without Battle Stance (2457)
+    nothing in main/off/ranged; while m_zeldaDisarmedUntil (stage 2) nothing in the hands. Notices throttled.
+  - Dagger mode (Player::m_zeldaDaggerMode, set by ZeldaDaggerUpdate each ZeldaPlayerUpdate for warriors): on when the
+    main hand has no weapon or now < m_zeldaDisarmedUntil. Enter: stance form saved + removed, guard state cleared,
+    ZeldaDaggerTakeUp (Daggers skill to max, attack time = dagger delay or 2000, off-hand 2000, UpdateDamagePhysical,
+    visible main hand = dagger, off hand empty), "ZDAGGER:1". Each tick: re-takes the dagger if it changed or the
+    visible fields were rewritten; strips any stance. Exit: attack times/damage/visible from the real items, the saved
+    stance (else Battle Stance) cast again, "ZDAGGER:0". Player::GetWeaponForAttack returns the slot dagger for
+    BASE_ATTACK and nothing else in dagger mode; CalculateMinMaxDamage uses ZeldaDaggerWeaponDamage (dagger damage,
+    fists without one, off hand 0); ZeldaDualWieldFactor 1; Unit::CanBlockInCombat false; Spell::CheckCast refuses
+    stance (SHAPESHIFT) spells. Refused in dagger mode (ZeldaDaggerRefuses notice): .zspin, .zcharge (silent),
+    .zcrush, .zdash, .zshield on, .zbow, .zboomerang/.zhook, .zjump.
+  - Once per login (ZeldaDaggerLogin): learn Daggers (1180) if missing; daggers in the hands -> slot 81 (SwapItem) or
+    bags; an empty slot 81 takes the first dagger found in the backpack/bags.
+  - New warriors: Player::Create skips start-outfit weapons and shields (ZeldaSkipStartItem); learnSkillRewardedSpells
+    skips Battle Stance (ZeldaSkipSkillSpell). 032_daggers.sql: playercreateinfo_spell -2457 +1180, action bar 2457 out,
+    playercreateinfo_item Worn Dagger 2092 per warrior race, npc_trainer 2457 (100 copper, reqlevel 5) for every
+    TrainerType 0 / TrainerClass 1 creature. 099_weapon_speed.sql: daggers (subclass 15) 1.50 speed with DPS kept;
+    the 1.H rule skips subclass 15.
+  - ZeldaControls.lua: ZeldaDaggerMode from "ZDAGGER:"; no charge (attackDownAt nil), no bow, no shield / key 2, key 5
+    locked forward = ".zroll f 5", MainHandTwoHanded false.
+  - Installed (server off since 01:10; game closed): mangosd 2c564add (mangosd.before-dagger1.exe 91fa73f9), 099
+    8e453ef5 (server\099_weapon_speed.sql.before-dagger1 ebf78541), 032 416b7cf3 (new), ZeldaHUD.toc 31e89ac6
+    (.before-dagger1 69532362), daggerslot.lua f7a165d3 (new), ZeldaControls.lua e3a4a51d (.before-dagger1 997d3491).
