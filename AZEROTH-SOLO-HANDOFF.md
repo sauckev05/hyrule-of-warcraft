@@ -1789,3 +1789,17 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Checklist (rev 199-200): guard-key items ticked with "In game" notes (shield hold/flick, Shield Cleave swing,
     Guard Crush, Dash Step 10 s); perfect block and casters/spell bounce "Built 2026-12-20, not yet tested"; new
     ticked items: Spin Attack charge pose (shine, cape, rage rule) and Backpedal stab.
+
+## 2026-12-20 (evening) - .ztest caster (TEST, for step 6) - commit 743b2df4
+  - User: "give me a range enemy to test on". New .ztest body "caster" ([normal|elite|boss], default elite): the
+    Kobold Vermin test body (its own look) that fights as a caster. s_testCasters (guarded by s_testBodiesLock,
+    cleared by .ztest off); ZeldaTestCaster() makes IsCasterCreature and ZeldaCasterOutOfMana treat it as a mage.
+    On summon: SetPowerType(POWER_MANA), TEST_CASTER_MANA 2000. ZeldaTestCasterCast (called in ZeldaCasterSpacing
+    for every attacker): every TEST_CASTER_EVERY_MS 2500, when it has mana, is not casting/moving/stunned/down,
+    within 30 yd and in sight, it casts Frostbolt at the hero, the highest rank for the hero's level (116, 205, 837,
+    7322, 8406, 8407, 8408, 10179, 10180, 10181 at 4/8/14/20/26/32/38/44/50/56). Elite/boss ranks also get the
+    shadow ball (CHARGED_BOLT) wind-ups from the existing heavy-blow code, since it now counts as a caster. Boss
+    rank does not kite (the boss rule). Out of mana -> closes in for x0.5 melee.
+  - To be removed with the rest of .ztest after the step-6 test (removal record then).
+  - Installed: mangosd 2e769eda (mangosd.before-ztestcaster.exe 7b571cbe). Server closed by the user (mangosd.exe
+    not locked; Server.log last written 17:35, no "Halting process...").
