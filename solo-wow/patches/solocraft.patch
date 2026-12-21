@@ -2204,10 +2204,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..2b40b3b49
+index 000000000..2fa789dc6
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,8934 @@
+@@ -0,0 +1,8990 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2757,13 +2757,14 @@ index 000000000..2b40b3b49
 +// step 6: a caster (a mage's or paladin's body, ZeldaCommands' IsCasterCreature) out of mana fights in melee, weakly
 +static float const CASTER_OOM_PCT = 10.0f;               // below this share of its mana it is out
 +static float const CASTER_OOM_MELEE = 0.5f;              // its swings then hit this hard
++static bool ZeldaTestCaster(Unit const* unit);          // TEST (.ztest caster)
 +static bool ZeldaCasterOutOfMana(Unit const* unit)
 +{
 +    if (!unit || unit->GetTypeId() != TYPEID_UNIT || unit->IsPlayerControlled())
 +        return false;
 +    CreatureInfo const* info = static_cast<Creature const*>(unit)->GetCreatureInfo();
 +    if (unit->GetPowerType() != POWER_MANA || unit->GetMaxPower(POWER_MANA) == 0 ||
-+        (info->UnitClass != CLASS_MAGE && info->UnitClass != CLASS_PALADIN))
++        (info->UnitClass != CLASS_MAGE && info->UnitClass != CLASS_PALADIN && !ZeldaTestCaster(unit)))
 +        return false;
 +    return unit->GetPower(POWER_MANA) * 100.0f < unit->GetMaxPower(POWER_MANA) * CASTER_OOM_PCT;
 +}
@@ -6850,6 +6851,14 @@ index 000000000..2b40b3b49
 +// (0 normal, 1 elite, 3 boss) and the creature type it fights as (a dragon or giant boss stomps)
 +enum class ZeldaTestRank : uint8 { Normal = 0, Elite = 1, Boss = 3 };
 +static std::mutex s_testBodiesLock;
++static std::set<uint64> s_testCasters;                  // TEST (.ztest caster): these fight as casters
++static bool ZeldaTestCaster(Unit const* unit)
++{
++    if (!unit || unit->GetTypeId() != TYPEID_UNIT)
++        return false;
++    std::lock_guard<std::mutex> guard(s_testBodiesLock);
++    return s_testCasters.count(unit->GetObjectGuid().GetRawValue()) != 0;
++}
 +static std::map<uint64, std::pair<ZeldaTestRank, uint32>> s_testBodies;
 +
 +static bool ZeldaTestBody(Unit const* unit, ZeldaTestRank* rank = nullptr, uint32* type = nullptr)
@@ -7003,7 +7012,7 @@ index 000000000..2b40b3b49
 +    {
 +        CreatureInfo const* info = creature->GetCreatureInfo();
 +        return creature->GetPowerType() == POWER_MANA && creature->GetMaxPower(POWER_MANA) > 0 &&
-+               (info->UnitClass == CLASS_MAGE || info->UnitClass == CLASS_PALADIN);
++               (info->UnitClass == CLASS_MAGE || info->UnitClass == CLASS_PALADIN || ZeldaTestCaster(creature));
 +    }
 +
 +    void Stagger(Unit* hero, Unit* enemy, int32 ms)
@@ -7355,6 +7364,39 @@ index 000000000..2b40b3b49
 +    std::unordered_set<uint64> s_kiting;                // by raw guid: its combat movement is off (ours to put back)
 +}
 +
++// TEST (.ztest caster): the test caster has no spells of its own, so it casts Frostbolt (by the hero's level) every
++// TEST_CASTER_EVERY_MS while it can (mana, sight, 30 yd, not busy) - an elite also winds up shadow balls (the fair
++// fight's charged bolt, as any elite caster).
++// Frostbolt ranks 1-10 by the level each is learned, so the bolt fits the hero's level
++static std::pair<uint32, uint32> const TEST_CASTER_FROSTBOLTS[] = {
++    { 4, 116 }, { 8, 205 }, { 14, 837 }, { 20, 7322 }, { 26, 8406 }, { 32, 8407 }, { 38, 8408 }, { 44, 10179 },
++    { 50, 10180 }, { 56, 10181 } };
++static uint32 const TEST_CASTER_MANA = 2000;
++static uint32 const TEST_CASTER_EVERY_MS = 2500;
++static std::map<uint64, uint32> s_testCasterNext;
++
++static void ZeldaTestCasterCast(Player* player, Creature* c, uint32 now)
++{
++    if (!ZeldaTestCaster(c) || ZeldaCasterOutOfMana(c) || c->IsNonMeleeSpellCasted(false) ||
++        c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL) || c->HasAura(40069) || c->IsMoving() ||
++        !c->IsWithinDistInMap(player, 30.0f) || !c->IsWithinLOSInMap(player))
++        return;
++    uint64 const raw = c->GetObjectGuid().GetRawValue();
++    {
++        std::lock_guard<std::mutex> lock(s_kiteLock);
++        uint32& next = s_testCasterNext[raw];
++        if (next && int32(now - next) < 0)
++            return;
++        next = now + TEST_CASTER_EVERY_MS;
++    }
++    uint32 bolt = 116;
++    for (auto const& rank : TEST_CASTER_FROSTBOLTS)
++        if (player->GetLevel() >= rank.first)
++            bolt = rank.second;
++    c->SetFacingToObject(player);
++    c->CastSpell(player, bolt, TRIGGERED_NONE);
++}
++
 +static void ZeldaKiteRelease(Creature* c, char const* why)
 +{
 +    {
@@ -7399,6 +7441,8 @@ index 000000000..2b40b3b49
 +        if (!attacker || attacker->GetTypeId() != TYPEID_UNIT || attacker->IsPlayerControlled())
 +            continue;
 +        Creature* c = static_cast<Creature*>(attacker);
++        if (c->IsAlive())
++            ZeldaTestCasterCast(player, c, now);       // TEST (.ztest caster)
 +        if (!c->IsAlive() || !c->AI() || !IsCasterCreature(c) || ThreatOf(c) == Threat::Boss || ZeldaCasterOutOfMana(c))
 +            continue;
 +        if (c->IsNonMeleeSpellCasted(false) || c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL) ||
@@ -9354,6 +9398,7 @@ index 000000000..2b40b3b49
 +        { "scorpion", 2414,  CREATURE_TYPE_BEAST,     0 },      // Creature\Scorpion\Scorpion.m2
 +        { "spider",   336,   CREATURE_TYPE_BEAST,     0 },      // Creature\Tarantula\Tarantula.m2
 +        { "basic",    0,     CREATURE_TYPE_HUMANOID,  0 },      // the kobold's own body
++        { "caster",   0,     CREATURE_TYPE_HUMANOID,  0 },      // a kobold that fights as a caster (below)
 +    };
 +    uint32 const KOBOLD_VERMIN = 6;
 +    Player* player = m_session->GetPlayer();
@@ -9371,6 +9416,7 @@ index 000000000..2b40b3b49
 +            for (auto const& it : s_testBodies)
 +                guids.push_back(it.first);
 +            s_testBodies.clear();
++            s_testCasters.clear();
 +        }
 +        for (uint64 raw : guids)
 +            if (Creature* c = player->GetMap()->GetAnyTypeCreature(ObjectGuid(raw)))
@@ -9384,7 +9430,8 @@ index 000000000..2b40b3b49
 +            kind = &k;
 +    if (!kind)
 +    {
-+        SendSysMessage("Usage: .ztest <human|bear|wolf|raptor|giant|golem|dragon|scorpion|spider|basic> [normal|elite|boss]");
++        SendSysMessage("Usage: .ztest <human|bear|wolf|raptor|giant|golem|dragon|scorpion|spider|basic|caster> [normal|elite|boss]");
++        SendSysMessage("caster: backs off, casts Frostbolts (elite: shadow balls too) - for spell bounce and the perfect block.");
 +        SendSysMessage("normal: guards once at 30% health. elite (default): counter guard when you charge. boss: heavy blows often; a dragon or giant boss stomps. .ztest off sends them away.");
 +        return true;
 +    }
@@ -9413,6 +9460,15 @@ index 000000000..2b40b3b49
 +    c->SelectLevel(player->GetLevel());
 +    c->SetMaxHealth(c->GetMaxHealth() * (rank == ZeldaTestRank::Boss ? 40 : 15));   // x5 the first test bodies (user: they died too fast)
 +    c->SetHealth(c->GetMaxHealth());
++    if (std::string(kind->name) == "caster")
++    {
++        // a mana bar for several Frostbolts (ZeldaTestCasterCast), then out of mana: it closes in for weak melee
++        c->SetPowerType(POWER_MANA);
++        c->SetMaxPower(POWER_MANA, TEST_CASTER_MANA);
++        c->SetPower(POWER_MANA, TEST_CASTER_MANA);
++        std::lock_guard<std::mutex> guard(s_testBodiesLock);
++        s_testCasters.insert(c->GetObjectGuid().GetRawValue());
++    }
 +    sLog.outString("zelda test: %s %s summoned (guid %u, display %u)", kind->name, rankName, c->GetGUIDLow(), c->GetDisplayId());
 +    PSendSysMessage("Test %s (%s) summoned, level %u. .ztest off sends test enemies away.", kind->name, rankName, player->GetLevel());
 +    return true;
