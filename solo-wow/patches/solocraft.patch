@@ -2093,10 +2093,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..25b2c7318 100644
+index ffa25ba3d..ad76cbee5 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,29 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,28 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2116,7 +2116,6 @@ index ffa25ba3d..25b2c7318 100644
 +        { "znaviuse",       SEC_PLAYER,         false, &ChatHandler::HandleZeldaNaviUseCommand,        "", nullptr },
 +        { "zshield",        SEC_PLAYER,         false, &ChatHandler::HandleZeldaShieldCommand,         "", nullptr },
 +        { "zmount",         SEC_PLAYER,         false, &ChatHandler::HandleZeldaMountCommand,          "", nullptr },
-+        { "ztest",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaTestCommand,           "", nullptr },
 +        { "zbag",           SEC_PLAYER,         false, &ChatHandler::HandleZeldaBagCommand,            "", nullptr },
 +        { "zhook",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaHookCommand,           "", nullptr },
 +        { "zbow",           SEC_PLAYER,         false, &ChatHandler::HandleZeldaBowCommand,            "", nullptr },
@@ -2127,10 +2126,10 @@ index ffa25ba3d..25b2c7318 100644
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..e12fa1ca6 100644
+index 00fde0a85..0305de208 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,30 @@ class ChatHandler
+@@ -679,6 +679,29 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2151,7 +2150,6 @@ index 00fde0a85..e12fa1ca6 100644
 +        bool HandleZeldaNaviUseCommand(char* args);
 +        bool HandleZeldaShieldCommand(char* args);
 +        bool HandleZeldaMountCommand(char* args);
-+        bool HandleZeldaTestCommand(char* args);               // TEST (step 7): remove after it
 +        bool HandleZeldaBagCommand(char* args);
 +        bool HandleZeldaHookCommand(char* args);
 +        bool HandleZeldaBowCommand(char* args);
@@ -2204,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..c83775f31
+index 000000000..ab93db93b
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9165 @@
+@@ -0,0 +1,9111 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -9593,60 +9591,6 @@ index 000000000..c83775f31
 +        state.dashOpen = open;
 +        ChatHandler(player).PSendSysMessage("ZDASH:%u", open ? 1u : 0u);  // hidden: ZeldaControls' prompt
 +    }
-+}
-+
-+// TEST (step 7, remove after it): ".ztest vancleef" summons Edwin VanCleef (639, a boss wherever he stands, ThreatOf)
-+// 8 yards in front of the hero, at the hero's level with five times that level's health; he leaves 5 minutes out of
-+// combat or when he dies. ".ztest off" sends him away.
-+namespace
-+{
-+    std::mutex s_zTestLock;
-+    std::vector<uint64> s_zTestSpawns;
-+}
-+
-+bool ChatHandler::HandleZeldaTestCommand(char* args)
-+{
-+    Player* player = m_session->GetPlayer();
-+    std::string what = args ? args : "";
-+    what.erase(std::remove_if(what.begin(), what.end(), ::isspace), what.end());
-+    std::transform(what.begin(), what.end(), what.begin(), ::tolower);
-+    if (what == "off")
-+    {
-+        std::vector<uint64> guids;
-+        {
-+            std::lock_guard<std::mutex> lock(s_zTestLock);
-+            guids.swap(s_zTestSpawns);
-+        }
-+        for (uint64 raw : guids)
-+            if (Creature* c = player->GetMap()->GetAnyTypeCreature(ObjectGuid(raw)))
-+                c->ForcedDespawn();
-+        SendSysMessage("Test enemies sent away.");
-+        return true;
-+    }
-+    if (what != "vancleef")
-+    {
-+        SendSysMessage("Usage: .ztest vancleef - Edwin VanCleef, a boss with attack strings, 8 yards ahead. .ztest off sends him away.");
-+        return true;
-+    }
-+    uint32 const VANCLEEF = 639;
-+    float x, y, z;
-+    player->GetClosePoint(x, y, z, 0.0f, 8.0f, 0.0f);
-+    Creature* c = player->SummonCreature(VANCLEEF, x, y, z, MapManager::NormalizeOrientation(player->GetOrientation() + M_PI_F),
-+                                         TEMPSPAWN_TIMED_OOC_OR_DEAD_DESPAWN, 5 * MINUTE * IN_MILLISECONDS);
-+    if (!c)
-+    {
-+        SendSysMessage("VanCleef could not be summoned here.");
-+        return true;
-+    }
-+    c->SelectLevel(player->GetLevel());
-+    c->SetMaxHealth(c->GetMaxHealth() * 5);
-+    c->SetHealth(c->GetMaxHealth());
-+    {
-+        std::lock_guard<std::mutex> lock(s_zTestLock);
-+        s_zTestSpawns.push_back(c->GetObjectGuid().GetRawValue());
-+    }
-+    PSendSysMessage("Edwin VanCleef summoned, level %u. .ztest off sends him away.", player->GetLevel());
-+    return true;
 +}
 +
 +// ".zmount <item>": the mount slot (ZeldaControls potion.lua, key 7). Mounted, it gets off;
