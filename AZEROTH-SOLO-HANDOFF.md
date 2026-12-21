@@ -1816,3 +1816,18 @@ installed on the PC with models in `E:\.ollama` (unused).
     solocraft.patch before c8569e70).
   - Installed: mangosd 48f51a85 (mangosd.before-jumpmin.exe 2e769eda). Server not running (mangosd.exe not locked;
     Server.log still from 17:35, not started since the .ztest caster install).
+
+## 2026-12-20 (evening) - spell bounce: instant, no casting pose - commit 55867a9b
+  - User (tested): bounce works on regular spells, but the shadow ball (charged bolt) bounced back late, and the
+    hero played the cast animation after bouncing; "make it bounce after the swing of the sword".
+  - Cause: TRIGGERED_OLD_TRIGGERED does not skip cast time in this core (only TRIGGERED_INSTANT_CAST does), so the
+    hero's send-back CHARGED_BOLT (a 17393 clone with its cast time) waited, and every send-back was a real hero
+    cast (SMSG_SPELL_GO with the casting pose).
+  - ZeldaBounceBack: flags OLD_TRIGGERED | INSTANT_CAST | IGNORE_GCD | IGNORE_COSTS. New thread_local
+    g_zeldaQuietCast (declared in ZeldaCommands.h) set around the cast; Spell::SendSpellGo adds CAST_FLAG_UNKNOWN4
+    when it is set (the existing gear-proc mark) -> Benilla's quiet GO: the kit plays without the cast anim. No client
+    change. The charged bolt's damage and the ZeldaKey2Stagger (both kinds) now land on arrival: a UnitLambdaEvent
+    on the caster after distance / speed (speed from the spell, 20 if none); skipped if the hero is gone or the
+    caster died.
+  - Installed: mangosd 70c76ac9 (mangosd.before-quietbounce.exe 48f51a85). Server halted ("Halting process..."
+    18:25:57).
