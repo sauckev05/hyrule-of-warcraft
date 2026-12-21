@@ -1961,3 +1961,13 @@ installed on the PC with models in `E:\.ollama` (unused).
     enemy's crit 1%, once per fight; those last 10 s and the weapon comes back by itself.
   - Safety: never while disarmed; 30 s immune after the weapon comes back; in a boss string only the heavy blow can
     disarm; the weapon comes back on death or when the fight ends.
+  - 2026-12-21 02:57 follow-up (user): level 1 is dagger mode; Battle Stance is learned from the warrior trainer at
+    level 5, and only then can a sword (any main-hand weapon) be equipped - until then only a dagger can be equipped
+    and used. The thrown sword on the ground uses the Heated Ancient Blade object (Quel'Serrar quest, Onyxia) - look
+    up its gameobject_template entry / displayId in the server DB when building. Checklist rev 210. Render approved.
+  - Build plan (proposed): stage 1 = dagger slot (keyring slot 81 reserved for one dagger, shown on Benilla's
+    character screen as a small slot; daggers blocked from main/off hand; no item moves when disarmed - the server
+    swaps the weapon used for damage and the visible item to the dagger, hides shield, drops stance) + dagger mode +
+    the level 1-5 rule (Battle Stance off playercreateinfo_spell/action, on the warrior trainers at 5; starting gear a
+    dagger). Stage 2 = disarm triggers (dungeon boss / elite / normal, 10 s, safety rules). Stage 3 = raid disarm
+    (80/60/40/20%, Heated Ancient Blade object 25 yd, 50% speed, 20-hit recovery stagger, pickup).
