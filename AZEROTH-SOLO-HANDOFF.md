@@ -1878,3 +1878,31 @@ installed on the PC with models in `E:\.ollama` (unused).
     fast slash for 10% of the hero's health (x2, ~0.4 s apart); then the heavy blow as now (1.6 s, 40% + knockdown);
     then winded 2.5 s, bent over panting (HumanMale anim 66 EmoteBow held ~half); a string every 10-14 s, chip swings
     between; a stagger or key-2 break mid-string ends it.
+
+## 2026-12-21 - step 7 boss strings built and installed (untested) + .ztest vancleef - commit 78c44811
+  - User: "give me .ztest VanCleef" after the step 7 render - taken as approval of the render (said so in chat).
+  - Server (ZeldaCommands.cpp): QUICK_HIT 40072, BOSS_WINDED 40073, WINDED_MS 2500, STRING_GAP_1_MS 900,
+    STRING_GAP_2_MS 1100. s_strings (by boss raw guid: step 1-2 quick hit cast, 3 heavy blow cast; when) under
+    s_stringsLock. ZeldaStringBoss: fair fight + Threat::Boss + not a raid map (dungeon and world bosses).
+    ZeldaEnemyMechanics: a string boss in melee casts QUICK_HIT (with FAIR_WINDUP_GLOW) at step 0 and 1, attack
+    timers pushed to >= 2.5 s so no chip swing cuts in, then the heavy blow (or stomp) as before at step 2; after it,
+    the next string in Zelda.BossStringInterval (default 7500-11500 ms from the heavy cast = every 10-14 s start to
+    start). The swing-finished check only at step 0. A string boss stunned (staggered) or whose heavy cast is gone
+    2.5 s without landing is forgotten. QUICK_HIT counts in "one wind-up at a time", has no cast bar (ZeldaEnemyCharge)
+    and is not a key-2 wind-up (not in ZeldaWindingUp).
+    ZeldaQuickHitLands: glow off, attack timers >= 1.5 s; rolled/out of reach -> Dodged!; shield up in front ->
+    Blocked! (ZeldaShieldBlocked, no stun, string goes on); parry -> half; else Zelda.QuickHitShare (0.10) of the
+    hero's max health as a physical spell hit, absorbs counted, no knockdown.
+    ZeldaHeavyBlowLands: FAIR_HEAVY_BLOW -> ZeldaStringEnds on every return (a WindAfter guard); FAIR_STOMP too. A
+    step-3 boss: InterruptNonMeleeSpells + ZeldaForceAura BOSS_WINDED 2500 ms.
+  - TEST ".ztest vancleef" / ".ztest off" (HandleZeldaTestCommand, Chat.h/Chat.cpp "ztest"): Edwin VanCleef (639)
+    8 yd ahead, hero's level, x5 health, TEMPSPAWN_TIMED_OOC_OR_DEAD_DESPAWN 5 min; s_zTestSpawns. Remove after step 7.
+  - build_mastery.py: QUICK_HIT 40072 (icon 1464, CastingTimeIndex 3 = 500 ms per the server's SpellCastTimes.dbc,
+    dummy effect, SpellVisual 7900, range 6) and BOSS_WINDED 40073 (_GUARD_AURA stun, SpellVisual 0). patch-Z
+    rebuilt locally (rebuild_spells_local.py): only Spell.dbc rows 40072/40073 added (dbcdiff).
+  - Benilla: zelda_windup.rs QUICK_HIT in WINDUP_SPELLS (the hold + red tint over the 0.5 s cast);
+    zelda_guard.rs Hold::Winded for BOSS_WINDED: a character body EmoteBow (66) held at 0.55, any other body
+    CombatWound at 0.4 (+ test). benilla-galahad.exe untouched.
+  - Installed (server and game closed; mangosd.exe not locked): mangosd 3b708aae (mangosd.before-step7.exe 633732fd),
+    benilla 61cc8230 (benilla.before-step7.exe ee21d367), patch-Z b9a4144a (patch-Z.MPQ.before-step7 a08e4c2d,
+    written after the install), 006 1d7f9df8 (server\006_mastery.sql.before-step7 8962a18d).
