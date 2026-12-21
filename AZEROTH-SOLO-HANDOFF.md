@@ -1947,3 +1947,17 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Installed (server halted 01:10:52): mangosd 91fa73f9 (mangosd.before-untest3.exe e8d35551).
   - Offered next: Arrows & magic (unlocks raid weaknesses + raid stagger), dungeon bosses' weak moments, more combat
     moves (finishing blow, plunge bounce, charged bow, perfect spin release), or the AH / professions revamps.
+
+## 2026-12-21 - next: disarm and dagger mode (planned, concept render sent, NOT built)
+  - Design agreed with the user over several messages; written to the checklist (rev 208, "More for the fight",
+    unticked item "Disarm and dagger mode"). Render: disarm_concept.png (solo-wow/tools/disarm_render/render_disarm.py).
+  - Dagger mode: no stance, no shield, dagger swings and rolls only (no charge attacks, no key 2, no bow); fists if no
+    dagger; the stance comes back with the weapon. A small dagger-only slot like the ammo slot (any dagger in the
+    game); daggers can no longer be equipped in main or off hand (equipped ones go to the bags). Dagger weapon speed
+    1.50 with damage scaled to it. A new hero starts at level 1 with only a dagger (no sword, no shield).
+  - Raid boss: disarms at 80/60/40/20% health; the weapon(s) thrown up to 25 yd to a walkable spot; hero at 50% speed
+    until 20 dagger hits give the boss a recovery stagger; then he picks the weapon up. A separate weakness stagger
+    (special items) later. Dungeon boss: its landed heavy blow or shadow ball always disarms; elite's 25%; a normal
+    enemy's crit 1%, once per fight; those last 10 s and the weapon comes back by itself.
+  - Safety: never while disarmed; 30 s immune after the weapon comes back; in a boss string only the heavy blow can
+    disarm; the weapon comes back on death or when the fight ends.
