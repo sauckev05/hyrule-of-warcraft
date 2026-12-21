@@ -2204,10 +2204,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..54ac0a963
+index 000000000..553793a1c
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,8985 @@
+@@ -0,0 +1,9001 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -7276,6 +7276,10 @@ index 000000000..54ac0a963
 +    return hero->HasInArc(caster, M_PI_F * 2.0f / 3.0f);
 +}
 +
++// set while the hero sends a projectile back: SendSpellGo marks that cast like a gear proc (CAST_FLAG_UNKNOWN4), so
++// Benilla plays the projectile without the hero's casting pose - his sword swing goes on (user, 2026-12-20)
++thread_local bool g_zeldaQuietCast = false;
++
 +static uint32 ZeldaBounceDamage(Creature* caster)
 +{
 +    Threat const threat = ThreatOf(caster);
@@ -7285,39 +7289,51 @@ index 000000000..54ac0a963
 +}
 +
 +// sends the projectile back: `spell` (its own, damage set to the bounce's) or, for the charged bolt (nullptr), the
-+// bolt's look and the damage dealt straight
++// bolt's look with the damage dealt as it lands. Both leave at once (an instant triggered cast, no cast time - the
++// bolt's own cast time had held it back) and without the hero's casting pose (g_zeldaQuietCast); the stagger lands
++// with the projectile, after its flight (distance / speed).
 +static void ZeldaBounceBack(Player* hero, Creature* caster, SpellEntry const* spell)
 +{
 +    uint32 const damage = ZeldaBounceDamage(caster);
 +    hero->GetSession()->SendAreaTriggerMessage("|cff66ccffBounced it back!|r");
 +    sLog.outString("zelda bounce: %s's %s sent back for %u", caster->GetName(),
 +                   spell ? spell->SpellName[0] : "charged bolt", damage);
++    TriggerCastFlags const flags = TriggerCastFlags(TRIGGERED_OLD_TRIGGERED | TRIGGERED_INSTANT_CAST |
++                                                    TRIGGERED_IGNORE_GCD | TRIGGERED_IGNORE_COSTS);
++    SpellEntry const* shown = spell ? spell : sSpellTemplate.LookupEntry<SpellEntry>(CHARGED_BOLT);
++    g_zeldaQuietCast = true;
 +    if (spell)
 +    {
 +        int32 bp[MAX_EFFECT_INDEX] = { 0, 0, 0 };
-+        bool any = false;
 +        for (int i = 0; i < MAX_EFFECT_INDEX; ++i)
 +            if (spell->Effect[i] == SPELL_EFFECT_SCHOOL_DAMAGE)
-+            {
 +                bp[i] = int32(damage);
-+                any = true;
-+            }
-+        if (any)
-+            hero->CastCustomSpell(caster, spell, spell->Effect[0] == SPELL_EFFECT_SCHOOL_DAMAGE ? &bp[0] : nullptr,
-+                                  spell->Effect[1] == SPELL_EFFECT_SCHOOL_DAMAGE ? &bp[1] : nullptr,
-+                                  spell->Effect[2] == SPELL_EFFECT_SCHOOL_DAMAGE ? &bp[2] : nullptr,
-+                                  TRIGGERED_OLD_TRIGGERED);
++        hero->CastCustomSpell(caster, spell, spell->Effect[0] == SPELL_EFFECT_SCHOOL_DAMAGE ? &bp[0] : nullptr,
++                              spell->Effect[1] == SPELL_EFFECT_SCHOOL_DAMAGE ? &bp[1] : nullptr,
++                              spell->Effect[2] == SPELL_EFFECT_SCHOOL_DAMAGE ? &bp[2] : nullptr, flags);
 +    }
 +    else
++        hero->CastSpell(caster, CHARGED_BOLT, flags);         // only its look: it lands on no hero
++    g_zeldaQuietCast = false;
++    float const speed = shown && shown->speed > 0.0f ? shown->speed : 20.0f;
++    uint32 const flightMs = uint32(hero->GetDistance(caster) / speed * 1000.0f);
++    caster->m_events.AddEvent(new UnitLambdaEvent(*caster, [heroGuid = hero->GetObjectGuid(), damage, bolt = !spell](Unit& unit)
 +    {
-+        hero->CastSpell(caster, CHARGED_BOLT, TRIGGERED_OLD_TRIGGERED);     // only its look: it lands on no hero
-+        SpellNonMeleeDamage info(hero, caster, CHARGED_BOLT, SPELL_SCHOOL_ARCANE);
-+        info.damage = damage;
-+        Unit::SendSpellNonMeleeDamageLog(&info);
-+        Unit::DealSpellDamage(hero, &info, false, false);
-+    }
-+    if (ZeldaKey2Stagger(hero, caster, "spell bounce"))
-+        hero->GetSession()->SendAreaTriggerMessage("|cffffcc33%s is staggered!|r", caster->GetName());
++        Player* hero = unit.GetMap()->GetPlayer(heroGuid);
++        if (!hero || !unit.IsAlive())
++            return;
++        if (bolt)
++        {
++            SpellNonMeleeDamage info(hero, &unit, CHARGED_BOLT, SPELL_SCHOOL_ARCANE);
++            info.damage = damage;
++            Unit::SendSpellNonMeleeDamageLog(&info);
++            Unit::DealSpellDamage(hero, &info, false, false);
++            if (!unit.IsAlive())
++                return;
++        }
++        if (ZeldaKey2Stagger(hero, &unit, "spell bounce"))
++            hero->GetSession()->SendAreaTriggerMessage("|cffffcc33%s is staggered!|r", unit.GetName());
++    }), caster->m_events.CalculateTime(std::max<uint32>(flightMs, 1)));
 +}
 +
 +bool ZeldaSpellBounce(Spell* spell, Unit* target)
@@ -11195,10 +11211,10 @@ index 000000000..54ac0a963
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..4f06fc594
+index 000000000..f603dbbf8
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,372 @@
+@@ -0,0 +1,373 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -11247,6 +11263,7 @@ index 000000000..4f06fc594
 +// spell bounce (step 6): an enemy projectile reaching a hero who swung his sword just before goes back to its
 +// caster (Spell::DoAllEffectOnTarget): whether it did - the hero takes nothing
 +bool ZeldaSpellBounce(Spell* spell, Unit* target);
++extern thread_local bool g_zeldaQuietCast;              // ZeldaBounceBack: Spell::SendSpellGo hides the casting pose
 +uint32 ZeldaStaggerHit(Unit* dealer, Unit* victim, uint32 damage, SpellEntry const* spellInfo, WeaponAttackType attackType);
 +
 +// Zelda of Warcraft: the class whose stat formulas weapons scale with. Every hero fights like a
@@ -13476,7 +13493,7 @@ index 591908ab5..5cb585b23 100644
      if (!noSpillover)
      {
 diff --git a/src/game/Spells/Spell.cpp b/src/game/Spells/Spell.cpp
-index bf5c5c578..9b931d0c8 100644
+index bf5c5c578..579a834b1 100644
 --- a/src/game/Spells/Spell.cpp
 +++ b/src/game/Spells/Spell.cpp
 @@ -47,6 +47,7 @@
@@ -13582,7 +13599,7 @@ index bf5c5c578..9b931d0c8 100644
      InitializeDamageMultipliers();
  
      OnCast();
-@@ -3957,6 +3991,14 @@ void Spell::SendSpellGo()
+@@ -3957,6 +3991,16 @@ void Spell::SendSpellGo()
      if (m_CastItem)
          castFlags |= CAST_FLAG_UNKNOWN7;
  
@@ -13590,14 +13607,16 @@ index bf5c5c578..9b931d0c8 100644
 +    // item), or the proc of an aura he wears but never learned (an equipped item's, a set bonus) - is
 +    // marked with an unused flag, and Benilla plays its visual without the casting pose: the hero
 +    // swings on, nothing was cast. Talents and abilities, which he has learned, look as they always did.
++    // A projectile the hero's sword sent back (ZeldaBounceBack, g_zeldaQuietCast) is marked the same way.
 +    if (m_caster->IsPlayer() && m_IsTriggeredSpell &&
-+        (m_CastItem || (m_triggeredByAuraSpell && !static_cast<Player*>(m_caster)->HasSpell(m_triggeredByAuraSpell->Id))))
++        (m_CastItem || g_zeldaQuietCast ||
++         (m_triggeredByAuraSpell && !static_cast<Player*>(m_caster)->HasSpell(m_triggeredByAuraSpell->Id))))
 +        castFlags |= CAST_FLAG_UNKNOWN4;
 +
      WorldPacket data(SMSG_SPELL_GO, 53);                    // guess size
  
      if (m_CastItem)
-@@ -4450,6 +4492,9 @@ void Spell::TakeReagents()
+@@ -4450,6 +4494,9 @@ void Spell::TakeReagents()
      {
          if (m_spellInfo->Reagent[x] <= 0)
              continue;
@@ -13607,7 +13626,7 @@ index bf5c5c578..9b931d0c8 100644
  
          uint32 itemid = m_spellInfo->Reagent[x];
          uint32 itemcount = m_spellInfo->ReagentCount[x];
-@@ -5107,7 +5152,12 @@ SpellCastResult Spell::CheckCast(bool strict)
+@@ -5107,7 +5154,12 @@ SpellCastResult Spell::CheckCast(bool strict)
      }
  
      // not let players cast spells at mount (and let do it to creatures)
@@ -13621,7 +13640,7 @@ index bf5c5c578..9b931d0c8 100644
              !IsPassiveSpell(m_spellInfo) && !m_spellInfo->HasAttribute(SPELL_ATTR_ALLOW_WHILE_MOUNTED))
      {
          if (m_caster->IsTaxiFlying())
-@@ -5553,9 +5603,15 @@ SpellCastResult Spell::CheckCast(bool strict)
+@@ -5553,9 +5605,15 @@ SpellCastResult Spell::CheckCast(bool strict)
                          return SPELL_FAILED_TRY_AGAIN;
  
                      lockId = go->GetGOInfo()->GetLockId();
@@ -13638,7 +13657,7 @@ index bf5c5c578..9b931d0c8 100644
                      // check if its in use only when cast is finished (called from spell::cast() with strict = false)
                      if (!strict && go->IsInUse())
                          return SPELL_FAILED_CHEST_IN_USE;
-@@ -5998,6 +6054,10 @@ SpellCastResult Spell::CheckCast(bool strict)
+@@ -5998,6 +6056,10 @@ SpellCastResult Spell::CheckCast(bool strict)
          }
      }
  
@@ -13649,7 +13668,7 @@ index bf5c5c578..9b931d0c8 100644
      // all ok
      return OnCheckCast(strict);
  }
-@@ -6202,7 +6262,7 @@ std::pair<float, float> Spell::GetMinMaxRange(bool strict)
+@@ -6202,7 +6264,7 @@ std::pair<float, float> Spell::GetMinMaxRange(bool strict)
      {
          if (m_spellInfo->HasAttribute(SPELL_ATTR_USES_RANGED_SLOT) && caster->GetTypeId() == TYPEID_PLAYER)
              if (Item* ranged = static_cast<Player*>(caster)->GetWeaponForAttack(RANGED_ATTACK))
@@ -13658,7 +13677,7 @@ index bf5c5c578..9b931d0c8 100644
  
          if (Player* modOwner = caster->GetSpellModOwner())
              modOwner->ApplySpellMod(m_spellInfo->Id, SPELLMOD_RANGE, maxRange);
-@@ -6499,6 +6559,12 @@ SpellCastResult Spell::CheckItems()
+@@ -6499,6 +6561,12 @@ SpellCastResult Spell::CheckItems()
                      }
  
                      Powers power = Powers(m_spellInfo->EffectMiscValue[i]);
@@ -13671,7 +13690,7 @@ index bf5c5c578..9b931d0c8 100644
                      if (target->GetPower(power) == target->GetMaxPower(power))
                      {
                          failReason = SPELL_FAILED_ALREADY_AT_FULL_POWER;
-@@ -6565,6 +6631,9 @@ SpellCastResult Spell::CheckItems()
+@@ -6565,6 +6633,9 @@ SpellCastResult Spell::CheckItems()
              {
                  if (m_spellInfo->Reagent[i] <= 0)
                      continue;
