@@ -2093,10 +2093,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..135771000 100644
+index ffa25ba3d..ad76cbee5 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,29 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,28 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2112,7 +2112,6 @@ index ffa25ba3d..135771000 100644
 +        { "zdash",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaDashCommand,           "", nullptr },
 +        { "zcharge",        SEC_PLAYER,         false, &ChatHandler::HandleZeldaChargeStartCommand,    "", nullptr },
 +        { "zshine",         SEC_PLAYER,         false, &ChatHandler::HandleZeldaShineCommand,          "", nullptr },
-+        { "ztest",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaTestBodyCommand,       "", nullptr },
 +        { "znavisock",      SEC_PLAYER,         false, &ChatHandler::HandleZeldaNaviSocketCommand,     "", nullptr },
 +        { "znaviuse",       SEC_PLAYER,         false, &ChatHandler::HandleZeldaNaviUseCommand,        "", nullptr },
 +        { "zshield",        SEC_PLAYER,         false, &ChatHandler::HandleZeldaShieldCommand,         "", nullptr },
@@ -2127,10 +2126,10 @@ index ffa25ba3d..135771000 100644
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..36fc111e4 100644
+index 00fde0a85..0305de208 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,30 @@ class ChatHandler
+@@ -679,6 +679,29 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2147,7 +2146,6 @@ index 00fde0a85..36fc111e4 100644
 +        bool HandleZeldaDashCommand(char* args);
 +        bool HandleZeldaChargeStartCommand(char* args);
 +        bool HandleZeldaShineCommand(char* args);
-+        bool HandleZeldaTestBodyCommand(char* args);           // TEST: remove after the guard test
 +        bool HandleZeldaNaviSocketCommand(char* args);
 +        bool HandleZeldaNaviUseCommand(char* args);
 +        bool HandleZeldaShieldCommand(char* args);
@@ -2204,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..dbf41fc58
+index 000000000..d7d29a4ca
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9135 @@
+@@ -0,0 +1,8929 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2756,7 +2754,6 @@ index 000000000..dbf41fc58
 +// step 6: casters never run out of mana (user, 2026-12-20: "make any range caster doesn't run out of mana so they can
 +// keep casting") - ZeldaCasterSpacing keeps a fighting caster's mana full. The out-of-mana rule (below 10% mana: no
 +// backing off, melee at x0.5) is removed; this stays so its callers read as before.
-+static bool ZeldaTestCaster(Unit const* unit);          // TEST (.ztest caster)
 +static bool ZeldaCasterOutOfMana(Unit const* /*unit*/)
 +{
 +    return false;
@@ -6840,41 +6837,9 @@ index 000000000..dbf41fc58
 +static uint32 const STOMP_LANDING_VISUAL = 40056;      // the jump attack's landing: dust and a ground shake
 +static uint32 const WEAPON_DRAW_SOUND = 700;           // SoundEntries UnsheathMetal
 +
-+// TEST (".ztest", to be removed after the guard test): the test enemies, by raw guid - the rank each fights as
-+// (0 normal, 1 elite, 3 boss) and the creature type it fights as (a dragon or giant boss stomps)
-+enum class ZeldaTestRank : uint8 { Normal = 0, Elite = 1, Boss = 3 };
-+static std::mutex s_testBodiesLock;
-+static std::set<uint64> s_testCasters;                  // TEST (.ztest caster): these fight as casters
-+static bool ZeldaTestCaster(Unit const* unit)
-+{
-+    if (!unit || unit->GetTypeId() != TYPEID_UNIT)
-+        return false;
-+    std::lock_guard<std::mutex> guard(s_testBodiesLock);
-+    return s_testCasters.count(unit->GetObjectGuid().GetRawValue()) != 0;
-+}
-+static std::map<uint64, std::pair<ZeldaTestRank, uint32>> s_testBodies;
-+
-+static bool ZeldaTestBody(Unit const* unit, ZeldaTestRank* rank = nullptr, uint32* type = nullptr)
-+{
-+    if (!unit || unit->GetTypeId() != TYPEID_UNIT)
-+        return false;
-+    std::lock_guard<std::mutex> guard(s_testBodiesLock);
-+    auto itr = s_testBodies.find(unit->GetObjectGuid().GetRawValue());
-+    if (itr == s_testBodies.end())
-+        return false;
-+    if (rank)
-+        *rank = itr->second.first;
-+    if (type)
-+        *type = itr->second.second;
-+    return true;
-+}
-+
-+// the creature type an enemy fights as (a test body's own, else its template's)
++// the creature type an enemy fights as
 +static uint32 ZeldaTypeOf(Creature const* creature)
 +{
-+    uint32 type = 0;
-+    if (ZeldaTestBody(creature, nullptr, &type))
-+        return type;
 +    return creature->GetCreatureInfo()->CreatureType;
 +}
 +
@@ -6898,9 +6863,6 @@ index 000000000..dbf41fc58
 +    Creature const* creature = static_cast<Creature const*>(unit);
 +    if (entries.count(creature->GetEntry()) != 0)
 +        return true;
-+    ZeldaTestRank testRank = ZeldaTestRank::Normal;
-+    if (ZeldaTestBody(unit, &testRank))                 // TEST (.ztest)
-+        return testRank != ZeldaTestRank::Normal;
 +    // every elite, rare and boss drawn with a character-model body (a player race's skeleton: the
 +    // display has CreatureDisplayInfoExtra) fights fair too (Zelda.FairFightCharacterBodies, on), and so
 +    // does every other body - beasts, giants, dragons, spiders... (Zelda.FairFightCreatureBodies, on): the
@@ -6938,10 +6900,6 @@ index 000000000..dbf41fc58
 +    Threat ThreatOf(Creature const* creature)
 +    {
 +        CreatureInfo const* info = creature->GetCreatureInfo();
-+        ZeldaTestRank testRank = ZeldaTestRank::Normal;
-+        if (ZeldaTestBody(creature, &testRank))         // TEST (.ztest)
-+            return testRank == ZeldaTestRank::Boss ? Threat::Boss
-+                 : testRank == ZeldaTestRank::Elite ? Threat::Elite : Threat::Normal;
 +        if (creature->GetEntry() == 639)                // Edwin VanCleef: a boss wherever he stands
 +            return Threat::Boss;
 +        if (creature->IsWorldBoss() || info->Rank == CREATURE_ELITE_WORLDBOSS)
@@ -7005,7 +6963,7 @@ index 000000000..dbf41fc58
 +    {
 +        CreatureInfo const* info = creature->GetCreatureInfo();
 +        return creature->GetPowerType() == POWER_MANA && creature->GetMaxPower(POWER_MANA) > 0 &&
-+               (info->UnitClass == CLASS_MAGE || info->UnitClass == CLASS_PALADIN || ZeldaTestCaster(creature));
++               (info->UnitClass == CLASS_MAGE || info->UnitClass == CLASS_PALADIN);
 +    }
 +
 +    void Stagger(Unit* hero, Unit* enemy, int32 ms)
@@ -7290,8 +7248,6 @@ index 000000000..dbf41fc58
 +{
 +    uint32 const damage = ZeldaBounceDamage(caster);
 +    hero->GetSession()->SendAreaTriggerMessage("|cff66ccffBounced it back!|r");
-+    sLog.outString("zelda bounce: %s's %s sent back for %u", caster->GetName(),
-+                   spell ? spell->SpellName[0] : "charged bolt", damage);
 +    TriggerCastFlags const flags = TriggerCastFlags(TRIGGERED_OLD_TRIGGERED | TRIGGERED_INSTANT_CAST |
 +                                                    TRIGGERED_IGNORE_GCD | TRIGGERED_IGNORE_COSTS);
 +    SpellEntry const* shown = spell ? spell : sSpellTemplate.LookupEntry<SpellEntry>(CHARGED_BOLT);
@@ -7509,39 +7465,6 @@ index 000000000..dbf41fc58
 +    std::unordered_set<uint64> s_kiting;                // by raw guid: its combat movement is off (ours to put back)
 +}
 +
-+// TEST (.ztest caster): the test caster has no spells of its own, so it casts Frostbolt (by the hero's level) every
-+// TEST_CASTER_EVERY_MS while it can (mana, sight, 30 yd, not busy) - an elite also winds up shadow balls (the fair
-+// fight's charged bolt, as any elite caster).
-+// Frostbolt ranks 1-10 by the level each is learned, so the bolt fits the hero's level
-+static std::pair<uint32, uint32> const TEST_CASTER_FROSTBOLTS[] = {
-+    { 4, 116 }, { 8, 205 }, { 14, 837 }, { 20, 7322 }, { 26, 8406 }, { 32, 8407 }, { 38, 8408 }, { 44, 10179 },
-+    { 50, 10180 }, { 56, 10181 } };
-+static uint32 const TEST_CASTER_MANA = 2000;
-+static uint32 const TEST_CASTER_EVERY_MS = 2500;
-+static std::map<uint64, uint32> s_testCasterNext;
-+
-+static void ZeldaTestCasterCast(Player* player, Creature* c, uint32 now)
-+{
-+    if (!ZeldaTestCaster(c) || ZeldaCasterOutOfMana(c) || c->IsNonMeleeSpellCasted(false) ||
-+        c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL) || c->HasAura(40069) || c->IsMoving() ||
-+        !c->IsWithinDistInMap(player, 30.0f) || !c->IsWithinLOSInMap(player))
-+        return;
-+    uint64 const raw = c->GetObjectGuid().GetRawValue();
-+    {
-+        std::lock_guard<std::mutex> lock(s_kiteLock);
-+        uint32& next = s_testCasterNext[raw];
-+        if (next && int32(now - next) < 0)
-+            return;
-+        next = now + TEST_CASTER_EVERY_MS;
-+    }
-+    uint32 bolt = 116;
-+    for (auto const& rank : TEST_CASTER_FROSTBOLTS)
-+        if (player->GetLevel() >= rank.first)
-+            bolt = rank.second;
-+    c->SetFacingToObject(player);
-+    c->CastSpell(player, bolt, TRIGGERED_NONE);
-+}
-+
 +static void ZeldaKiteRelease(Creature* c, char const* why)
 +{
 +    {
@@ -7551,7 +7474,6 @@ index 000000000..dbf41fc58
 +    }
 +    if (c->AI())
 +        c->AI()->SetCombatMovement(true, c->IsAlive() && c->IsInCombat());
-+    sLog.outString("zelda kite: %s (%u) back to fighting (%s)", c->GetName(), c->GetGUIDLow(), why);
 +}
 +
 +static void ZeldaCasterSpacing(Player* player, ZeldaState& state)
@@ -7588,8 +7510,6 @@ index 000000000..dbf41fc58
 +        Creature* c = static_cast<Creature*>(attacker);
 +        if (c->IsAlive() && IsCasterCreature(c) && c->GetPower(POWER_MANA) < c->GetMaxPower(POWER_MANA))
 +            c->SetPower(POWER_MANA, c->GetMaxPower(POWER_MANA));   // casters never run dry
-+        if (c->IsAlive())
-+            ZeldaTestCasterCast(player, c, now);       // TEST (.ztest caster)
 +        if (!c->IsAlive() || !c->AI() || !IsCasterCreature(c) || ThreatOf(c) == Threat::Boss || ZeldaCasterOutOfMana(c))
 +            continue;
 +        if (c->IsNonMeleeSpellCasted(false) || c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL) ||
@@ -7641,8 +7561,6 @@ index 000000000..dbf41fc58
 +                s_kiting.insert(raw);
 +                s_kiteReady[raw] = now + KITE_COOLDOWN_MS;
 +            }
-+            sLog.outString("zelda kite: %s (%u) backs off %.1f yd from %s", c->GetName(), c->GetGUIDLow(),
-+                           c->GetDistance(pos.x, pos.y, pos.z), player->GetName());
 +            moved = true;
 +            break;
 +        }
@@ -7771,9 +7689,6 @@ index 000000000..dbf41fc58
 +        // dungeon boss's meter takes a big chunk; a charged bolt blocked so is just blocked (all of it, as any block)
 +        bool const perfect = melee && snapshot.shieldRaisedAt &&
 +                             WorldTimer::getMSTime() - snapshot.shieldRaisedAt <= PERFECT_BLOCK_MS;
-+        if (perfect)
-+            sLog.outString("zelda perfect block: %s's heavy blow, shield up %u ms before", caster->GetName(),
-+                           WorldTimer::getMSTime() - snapshot.shieldRaisedAt);
 +        if (melee && perfect && ZeldaKey2Stagger(hero, caster, "a perfect block"))
 +            session->SendAreaTriggerMessage("|cffffcc33Perfect block! %s is staggered!|r", caster->GetName());
 +        else if (melee)
@@ -8866,8 +8781,6 @@ index 000000000..dbf41fc58
 +    if (!guard && !counter)
 +        return false;
 +    bool const behind = !victim->HasInArc(hero, M_PI_F);
-+    sLog.outString("zelda guard: hit on %s (%u): %s guard, %s, pierce %u, charged %u", victim->GetName(),
-+                   victim->GetGUIDLow(), guard ? "normal" : "counter", behind ? "behind" : "front", pierce, charged);
 +    if (guard)
 +    {
 +        if (!behind && !pierce)
@@ -8954,7 +8867,6 @@ index 000000000..dbf41fc58
 +    }
 +    Unit::SendSpellNonMeleeDamageLog(&info);
 +    Unit::DealSpellDamage(enemy, &info, true, false);
-+    sLog.outString("zelda guard: %s (%u) counters for %u", enemy->GetName(), enemy->GetGUIDLow(), info.damage);
 +    if (hero->IsAlive())
 +        ZeldaForceAura(hero, enemy, HEAVY_STAGGER, COUNTER_STUN_MS);
 +    hero->GetSession()->SendAreaTriggerMessage("|cffff5533Countered! %s strikes back!|r", enemy->GetName());
@@ -9005,13 +8917,9 @@ index 000000000..dbf41fc58
 +        }
 +        if (step)
 +            c->GetMotionMaster()->MovePushedBack(*player, ENEMY_GUARD_STEP, 7.0f);
-+        if (step)
-+            sLog.outString("zelda guard: %s (%u) at %.0f%% steps back", c->GetName(), c->GetGUIDLow(), c->GetHealthPercent());
 +        if (raise && c->IsAlive() && !c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL))
 +        {
 +            ZeldaForceAura(c, c, ENEMY_GUARD, ENEMY_GUARD_MS);
-+            sLog.outString("zelda guard: %s (%u) guards %u ms (aura %s)", c->GetName(), c->GetGUIDLow(), ENEMY_GUARD_MS,
-+                           c->HasAura(ENEMY_GUARD) ? "on" : "MISSING");
 +        }
 +    }
 +}
@@ -9035,8 +8943,6 @@ index 000000000..dbf41fc58
 +        g.used = true;
 +        g.raiseAt = (WorldTimer::getMSTime() + ENEMY_GUARD_STEP_MS) | 1;
 +    }
-+    sLog.outString("zelda guard: %s (%u) holds at %u of %u health and steps back", c->GetName(), c->GetGUIDLow(), floor,
-+                   c->GetMaxHealth());
 +    if (!c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL))
 +        c->GetMotionMaster()->MovePushedBack(*dealer, ENEMY_GUARD_STEP, 7.0f);
 +    return health - floor;
@@ -9104,7 +9010,6 @@ index 000000000..dbf41fc58
 +        uint32& until = s_staggerImmuneUntil[c->GetObjectGuid().GetRawValue()];
 +        if (until && int32(now - until) < 0)
 +        {
-+            sLog.outString("zelda stagger: %s (%u) not staggered by %s (just back up)", c->GetName(), c->GetGUIDLow(), why);
 +            return false;
 +        }
 +        until = now + downMs + STAGGER_IMMUNE_MS;
@@ -9117,8 +9022,6 @@ index 000000000..dbf41fc58
 +    c->RemoveAurasDueToSpell(STAGGER_REELING);
 +    c->StopMoving();                                    // it stays facing where it was
 +    ZeldaForceAura(c, hero, STAGGER_DOWN, int32(downMs));
-+    sLog.outString("zelda stagger: %s (%u) staggered by %s for %u ms (aura %s)", c->GetName(), c->GetGUIDLow(), why,
-+                   downMs, c->HasAura(STAGGER_DOWN) ? "on" : "MISSING");
 +    return true;
 +}
 +
@@ -9176,8 +9079,6 @@ index 000000000..dbf41fc58
 +        meter = m.meter;
 +    }
 +    bool const full = meter >= STAGGER_BOSS_METER;
-+    sLog.outString("zelda stagger: %s (%u) +%.0f by %s -> %.0f / %.0f%s", c->GetName(), c->GetGUIDLow(), points, why,
-+                   meter, STAGGER_BOSS_METER, full ? " full" : meter >= STAGGER_BOSS_METER / 2.0f ? " reeling" : "");
 +    if (full && damage < c->GetHealth() && ZeldaStaggerDown(hero, c, why))
 +        return true;
 +    if (meter >= STAGGER_BOSS_METER / 2.0f)
@@ -9234,7 +9135,6 @@ index 000000000..dbf41fc58
 +    if (!player->IsAlive())
 +        return true;
 +    uint32 const now = WorldTimer::getMSTime();
-+    sLog.outString("zelda guard: .zcharge, %u attackers", uint32(player->getAttackers().size()));
 +    for (Unit* attacker : player->getAttackers())
 +    {
 +        if (!ZeldaGuardEnemy(attacker))
@@ -9242,14 +9142,10 @@ index 000000000..dbf41fc58
 +        Creature* c = static_cast<Creature*>(attacker);
 +        if (!ZeldaEliteGuarder(c) || !player->IsWithinDistInMap(c, COUNTER_GUARD_RANGE + c->GetCombatReach()))
 +        {
-+            sLog.outString("zelda guard:   %s (%u) skipped: %s", c->GetName(), c->GetGUIDLow(),
-+                           ZeldaEliteGuarder(c) ? "too far" : "not an elite");
 +            continue;
 +        }
 +        if (c->IsNonMeleeSpellCasted(false) || c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL))
 +        {
-+            sLog.outString("zelda guard:   %s (%u) skipped: %s", c->GetName(), c->GetGUIDLow(),
-+                           c->IsNonMeleeSpellCasted(false) ? "casting" : "stunned");
 +            continue;                                   // winding up, staggered, already guarding
 +        }
 +        {
@@ -9261,8 +9157,6 @@ index 000000000..dbf41fc58
 +            g.countered = false;
 +        }
 +        ZeldaForceAura(c, c, COUNTER_GUARD, COUNTER_GUARD_MS);
-+        sLog.outString("zelda guard: %s (%u) counter guard (aura %s)", c->GetName(), c->GetGUIDLow(),
-+                       c->HasAura(COUNTER_GUARD) ? "on" : "MISSING");
 +    }
 +    return true;
 +}
@@ -9338,7 +9232,6 @@ index 000000000..dbf41fc58
 +    state.crushLength = std::max(0.5f, player->GetDistance2d(end.x, end.y));
 +    state.crushHit.clear();
 +    state.crushStart = now | 1;
-+    sLog.outString("zelda crush: charge %.1f yd", state.crushLength);
 +    player->SetOrientation(angle);
 +    PlaySpellVisual(player, GUARD_CRUSH_LOOK, {});
 +    player->GetMotionMaster()->MoveCharge(end.x, end.y, end.z, GUARD_CRUSH_SPEED, EVENT_CHARGE);
@@ -9372,8 +9265,6 @@ index 000000000..dbf41fc58
 +            std::fabs(unit->GetPositionZ() - player->GetPositionZ()) > 4.0f)
 +            continue;
 +        state.crushHit.push_back(unit->GetObjectGuid());
-+        sLog.outString("zelda crush: hits %s (%u)%s", unit->GetName(), unit->GetGUIDLow(),
-+                       ZeldaWindingUp(unit) ? " winding up" : "");
 +        ZeldaCrushHit(player, unit);
 +    }
 +}
@@ -9487,7 +9378,6 @@ index 000000000..dbf41fc58
 +        target->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
 +        ZeldaForceAura(target, player, HEAVY_STAGGER, int32(dashMs) + 400);
 +    }
-+    sLog.outString("zelda dash: round %s (%u), %.1f yd at %.1f", target->GetName(), target->GetGUIDLow(), length, speed);
 +    PlaySpellVisual(player, DASH_STEP_SPELL, {});
 +    // facing its back: the way it faces
 +    player->GetMotionMaster()->MoveChargePath(path, speed, target->GetOrientation(), EVENT_CHARGE);
@@ -9502,7 +9392,6 @@ index 000000000..dbf41fc58
 +        state.dashArriveAt = 0;
 +        Unit* target = state.dashTarget.IsEmpty() ? nullptr : player->GetMap()->GetUnit(state.dashTarget);
 +        state.dashTarget = ObjectGuid();
-+        sLog.outString("zelda dash: landed, %s", target ? (player->IsWithinDistInMap(target, 6.0f) ? "flurry" : "too far") : "no target");
 +        if (target && target->IsAlive() && player->IsAlive() && player->IsWithinDistInMap(target, 6.0f))
 +        {
 +            player->SetOrientation(player->GetAngle(target));
@@ -9520,103 +9409,6 @@ index 000000000..dbf41fc58
 +        state.dashOpen = open;
 +        ChatHandler(player).PSendSysMessage("ZDASH:%u", open ? 1u : 0u);  // hidden: ZeldaControls' prompt
 +    }
-+}
-+
-+// TEST, to be removed after the guard test: ".ztest <body> [normal|elite|boss]" summons a test enemy 8 yards in
-+// front of the hero (14 for a dragon or a giant), at the hero's level, drawn with that body. "normal" fights as a
-+// common enemy (it guards once at 30% health), "elite" (the default) as an elite (heavy blows, the counter
-+// guard when you charge), "boss" as a boss (heavy blows often; a dragon or giant boss also stomps). Bodies:
-+// human (a character body with a sword), bear, wolf, raptor, giant, golem, dragon, scorpion, spider, and
-+// "basic" (a kobold). It is a Kobold Vermin underneath (name and AI) with three (boss eight) times its health; it
-+// despawns 5 minutes out of combat or when it dies. ".ztest off" sends every test enemy away; ".ztest" lists them.
-+bool ChatHandler::HandleZeldaTestBodyCommand(char* args)
-+{
-+    struct TestBodyKind { char const* name; uint32 display; uint32 type; uint32 weapon; };
-+    static TestBodyKind const kinds[] = {
-+        { "human",    1276,  CREATURE_TYPE_HUMANOID,  25 },     // a human character body, Worn Shortsword
-+        { "bear",     706,   CREATURE_TYPE_BEAST,     0 },      // Creature\bear\Bear.m2
-+        { "wolf",     165,   CREATURE_TYPE_BEAST,     0 },      // Creature\Wolf\Wolf.m2
-+        { "raptor",   322,   CREATURE_TYPE_BEAST,     0 },      // Creature\Raptor\Raptor.m2
-+        { "giant",    1918,  CREATURE_TYPE_GIANT,     0 },      // Creature\MountainGiant\MountainGiant.m2
-+        { "golem",    473,   CREATURE_TYPE_ELEMENTAL, 0 },      // Creature\GolemStone\GolemStone.m2
-+        { "dragon",   17251, CREATURE_TYPE_DRAGONKIN, 0 },      // Creature\Dragon\DragonOnyxia.m2, the small Onyxia
-+        { "scorpion", 2414,  CREATURE_TYPE_BEAST,     0 },      // Creature\Scorpion\Scorpion.m2
-+        { "spider",   336,   CREATURE_TYPE_BEAST,     0 },      // Creature\Tarantula\Tarantula.m2
-+        { "basic",    0,     CREATURE_TYPE_HUMANOID,  0 },      // the kobold's own body
-+        { "caster",   0,     CREATURE_TYPE_HUMANOID,  0 },      // a kobold that fights as a caster (below)
-+    };
-+    uint32 const KOBOLD_VERMIN = 6;
-+    Player* player = m_session->GetPlayer();
-+    std::string const text = args ? args : "";
-+    std::istringstream in(text);
-+    std::string body, mode;
-+    in >> body >> mode;
-+    std::transform(body.begin(), body.end(), body.begin(), ::tolower);
-+    std::transform(mode.begin(), mode.end(), mode.begin(), ::tolower);
-+    if (body == "off")
-+    {
-+        std::vector<uint64> guids;
-+        {
-+            std::lock_guard<std::mutex> guard(s_testBodiesLock);
-+            for (auto const& it : s_testBodies)
-+                guids.push_back(it.first);
-+            s_testBodies.clear();
-+            s_testCasters.clear();
-+        }
-+        for (uint64 raw : guids)
-+            if (Creature* c = player->GetMap()->GetAnyTypeCreature(ObjectGuid(raw)))
-+                c->ForcedDespawn();
-+        SendSysMessage("Test enemies sent away.");
-+        return true;
-+    }
-+    TestBodyKind const* kind = nullptr;
-+    for (TestBodyKind const& k : kinds)
-+        if (body == k.name)
-+            kind = &k;
-+    if (!kind)
-+    {
-+        SendSysMessage("Usage: .ztest <human|bear|wolf|raptor|giant|golem|dragon|scorpion|spider|basic|caster> [normal|elite|boss]");
-+        SendSysMessage("caster: backs off, casts Frostbolts (elite: shadow balls too) - for spell bounce and the perfect block.");
-+        SendSysMessage("normal: guards once at 30% health. elite (default): counter guard when you charge. boss: heavy blows often; a dragon or giant boss stomps. .ztest off sends them away.");
-+        return true;
-+    }
-+    ZeldaTestRank const rank = mode == "boss" ? ZeldaTestRank::Boss : mode == "normal" ? ZeldaTestRank::Normal : ZeldaTestRank::Elite;
-+    char const* rankName = rank == ZeldaTestRank::Boss ? "boss" : rank == ZeldaTestRank::Normal ? "normal" : "elite";
-+    float x, y, z;
-+    player->GetClosePoint(x, y, z, 0.0f, kind->type == CREATURE_TYPE_DRAGONKIN || kind->type == CREATURE_TYPE_GIANT ? 14.0f : 8.0f, 0.0f);
-+    Creature* c = player->SummonCreature(KOBOLD_VERMIN, x, y, z, MapManager::NormalizeOrientation(player->GetOrientation() + M_PI_F),
-+                                         TEMPSPAWN_TIMED_OOC_OR_DEAD_DESPAWN, 5 * MINUTE * IN_MILLISECONDS);
-+    if (!c)
-+    {
-+        SendSysMessage("The test enemy could not be summoned here.");
-+        return true;
-+    }
-+    {
-+        std::lock_guard<std::mutex> guard(s_testBodiesLock);
-+        s_testBodies[c->GetObjectGuid().GetRawValue()] = { rank, kind->type };
-+    }
-+    if (kind->display)
-+    {
-+        c->SetNativeDisplayId(kind->display);
-+        c->SetDisplayId(kind->display);
-+    }
-+    for (uint8 slot = 0; slot < 3; ++slot)
-+        c->SetVirtualItem(VirtualItemSlot(slot), slot == 0 ? kind->weapon : 0);   // no candle or pick in a bear's paw
-+    c->SelectLevel(player->GetLevel());
-+    c->SetMaxHealth(c->GetMaxHealth() * (rank == ZeldaTestRank::Boss ? 40 : 15));   // x5 the first test bodies (user: they died too fast)
-+    c->SetHealth(c->GetMaxHealth());
-+    if (std::string(kind->name) == "caster")
-+    {
-+        // a mana bar for several Frostbolts (ZeldaTestCasterCast), then out of mana: it closes in for weak melee
-+        c->SetPowerType(POWER_MANA);
-+        c->SetMaxPower(POWER_MANA, TEST_CASTER_MANA);
-+        c->SetPower(POWER_MANA, TEST_CASTER_MANA);
-+        std::lock_guard<std::mutex> guard(s_testBodiesLock);
-+        s_testCasters.insert(c->GetObjectGuid().GetRawValue());
-+    }
-+    sLog.outString("zelda test: %s %s summoned (guid %u, display %u)", kind->name, rankName, c->GetGUIDLow(), c->GetDisplayId());
-+    PSendSysMessage("Test %s (%s) summoned, level %u. .ztest off sends test enemies away.", kind->name, rankName, player->GetLevel());
-+    return true;
 +}
 +
 +// ".zmount <item>": the mount slot (ZeldaControls potion.lua, key 7). Mounted, it gets off;
