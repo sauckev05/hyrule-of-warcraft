@@ -1803,3 +1803,16 @@ installed on the PC with models in `E:\.ollama` (unused).
   - To be removed with the rest of .ztest after the step-6 test (removal record then).
   - Installed: mangosd 2e769eda (mangosd.before-ztestcaster.exe 7b571cbe). Server closed by the user (mangosd.exe
     not locked; Server.log last written 17:35, no "Halting process...").
+
+## 2026-12-20 (evening) - jump attack: no cooldown, a minimum leap - commit c8569e70
+  - User: "remove the cooldown of jump attack instead make it [so] i cant use jump attack to[o] close to the
+    enemies". Answers: a 3 yd minimum leap; too close does nothing, silently.
+  - HandleZeldaJumpAttackCommand: JUMP_ATTACK_COOLDOWN_MS (3000) and ZeldaState.jumpAttackReadyAt (and its
+    "The jump attack is not ready (N s)" notice) removed. New JUMP_ATTACK_MIN_LEAP 3.0: if centre distance -
+    (enemy bounding radius + 1.5) < 3 yd, return before anything is spent (no push, so the client's armed kind-7
+    leap is dropped after ARM_SECS; no message). Still shares the rolls' DODGE_COOLDOWN_MS 900 and the once-in-the-
+    air rule. Max leap stays JUMP_ATTACK_RANGE 8. Server only; client/Lua untouched.
+  - Removal record: the 3 s jump attack cooldown and its notice (restore from mangosd.before-jumpmin.exe /
+    solocraft.patch before c8569e70).
+  - Installed: mangosd 48f51a85 (mangosd.before-jumpmin.exe 2e769eda). Server not running (mangosd.exe not locked;
+    Server.log still from 17:35, not started since the .ztest caster install).
