@@ -1922,3 +1922,16 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Installed (server halted "Halting process..." 00:10:22): mangosd f1bd5fa6 (mangosd.before-step7b.exe 3b708aae),
     patch-Z c7ed24a2 (patch-Z.MPQ.before-step7b b9a4144a, written after), 006 ba19798c
     (server\006_mastery.sql.before-step7b 1d7f9df8). Benilla unchanged (61cc8230).
+
+## 2026-12-21 - bosses immune to the hero's stuns - commit 60cae5b2
+  - Second VanCleef test (trace): quick hits 0.9 s apart, the heavy blow ~1.1 s after, ~2.5 s winded after a
+    landed heavy blow; three heavy wind-ups broken by Dash Step (string ends, as designed); Mace Stun Effect (5530)
+    procced 12 times and twice broke a string right after its first quick hit.
+  - User: "dungeons bosses and raid boss are immune to my stunts so it doesn't mess with the mechanics".
+  - ZeldaStunImmuneBoss (ZeldaCommands.h/.cpp): Threat::Boss, not player-controlled, unless t_zeldaMechanicStun.
+    Creature::IsImmuneToSpellEffect: not cast on self + SPELL_EFFECT_APPLY_AURA + SPELL_AURA_MOD_STUN on such a boss
+    -> immune (so the mace's 5530, Charge's 7922, the set-bonus 7922, the shield charge's 7922 stun, companions'
+    stuns show Immune on every dungeon, world and raid boss; their damage still lands). Stagger() (the short stagger:
+    shield block, guard break, key-2 break) sets t_zeldaMechanicStun around its HEAVY_STAGGER cast so it still
+    lands; ZeldaForceAura (stagger down, winded, guards, Shield Slam's silence) bypasses spell hits anyway.
+  - Installed (server halted 00:39:50): mangosd e8d35551 (mangosd.before-stunimmune.exe f1bd5fa6).
