@@ -1906,3 +1906,19 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Installed (server and game closed; mangosd.exe not locked): mangosd 3b708aae (mangosd.before-step7.exe 633732fd),
     benilla 61cc8230 (benilla.before-step7.exe ee21d367), patch-Z b9a4144a (patch-Z.MPQ.before-step7 a08e4c2d,
     written after the install), 006 1d7f9df8 (server\006_mastery.sql.before-step7 8962a18d).
+
+## 2026-12-21 - step 7 fixes after the first VanCleef test - commit a9b7c3c4
+  - Trace (zelda-trace.txt, first test): quick hits ~1.9 s apart instead of 0.9, failed casts (extra 40058 glows
+    with no 40072), one string with 3 quick hits, one with 1 then a 4 s gap. Cause: QUICK_HIT (and 40057) are Slam
+    clones carrying Slam's global cooldown (StartRecoveryCategory 133, StartRecoveryTime 1500), so the 2nd quick hit
+    and the heavy blow failed and retried. Winded showed (EmoteBow hold at 192.9 after the heavy blow hit at 191.3)
+    but not when the heavy blow was rolled through (SPELL_GO misses=1: the dummy effect, ZeldaHeavyBlowLands, never
+    ran).
+  - build_mastery.py: QUICK_HIT StartRecoveryCategory/StartRecoveryTime/RecoveryTime/CategoryRecoveryTime/Category
+    = 0; DBC_FIELD gained StartRecoveryCategory 157 and StartRecoveryTime 158 (patch-Z: only 40072 fields 157/158
+    changed, per dbcdiff). 40057's own GCD left as is (it no longer follows a GCD-starting quick hit).
+  - Server: the string scan winds a step-3 boss whose heavy cast is over without landing (missed); a broken string
+    (boss stunned, not casting) puts the next string Zelda.BossStringInterval away instead of straight after.
+  - Installed (server halted "Halting process..." 00:10:22): mangosd f1bd5fa6 (mangosd.before-step7b.exe 3b708aae),
+    patch-Z c7ed24a2 (patch-Z.MPQ.before-step7b b9a4144a, written after), 006 ba19798c
+    (server\006_mastery.sql.before-step7b 1d7f9df8). Benilla unchanged (61cc8230).
