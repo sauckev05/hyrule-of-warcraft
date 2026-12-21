@@ -2202,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..c0dbb9f72
+index 000000000..96735c3db
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9339 @@
+@@ -0,0 +1,9342 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -4039,6 +4039,9 @@ index 000000000..c0dbb9f72
 +
 +static void ZeldaDaggerTakeUp(Player* player, ZeldaState& state, Item* dagger)
 +{
++    // the dagger is a backup, not a weapon to train: its skill is always full for the hero's level
++    if (player->HasSkill(SKILL_DAGGERS) && player->GetSkillValuePure(SKILL_DAGGERS) < player->GetSkillMaxPure(SKILL_DAGGERS))
++        player->SetSkill(SKILL_DAGGERS, player->GetSkillMaxPure(SKILL_DAGGERS), player->GetSkillMaxPure(SKILL_DAGGERS));
 +    state.daggerEntry = dagger ? dagger->GetEntry() : 0;
 +    player->SetAttackTime(BASE_ATTACK, dagger && dagger->GetProto()->Delay ? dagger->GetProto()->Delay : BASE_ATTACK_TIME);
 +    player->SetAttackTime(OFF_ATTACK, BASE_ATTACK_TIME);
