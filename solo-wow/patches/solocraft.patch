@@ -2204,10 +2204,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..2fa789dc6
+index 000000000..54ac0a963
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,8990 @@
+@@ -0,0 +1,8985 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2393,7 +2393,6 @@ index 000000000..2fa789dc6
 +        ObjectGuid lockMarked;                          // the enemy wearing lock-on's marker (.zlock)
 +        uint32 bigHitUntil = 0;                         // untouchable after a big hit until then (getMSTime)
 +        uint32 jumpAttackAt = 0;                        // the jump attack lands then (getMSTime), 0: none
-+        uint32 jumpAttackReadyAt = 0;                   // the next jump attack after (getMSTime)
 +        uint32 jumpAttackGiveUpAt = 0;                  // a landing not seen by then strikes nothing
 +        // Earthbreaker (Berserker Stance's charged attack): the mound running out from the smash
 +        uint32 ebStartAt = 0;                           // the smash lands then (0: none running)
@@ -8553,14 +8552,15 @@ index 000000000..2fa789dc6
 +// lands again, the strike then waiting for the touchdown): the hero leaps at the selected enemy, up to
 +// JUMP_ATTACK_RANGE yards, landing at sword reach (the client plays the leaping strike, Special2H),
 +// and the landing strikes it for twice the weapon's damage (Jump Attack, a melee-class strike that
-+// crits like a hit). It shares the rolls' cooldown.
++// crits like a hit). It shares the rolls' short cooldown and has none of its own (user, 2026-12-20); instead it
++// needs room: at least JUMP_ATTACK_MIN_LEAP yards between the hero and sword reach, else the press does nothing.
 +static float const JUMP_ATTACK_RANGE = 8.0f;
 +static float const JUMP_ATTACK_LIFT = 5.0f;             // 0.52 s in the air, about 0.65 yd up (the clip hops too)
 +static float const JUMP_GRAVITY = 19.29f;
 +static uint32 const JUMP_ATTACK_SPELL = 40054;          // build_mastery.py JUMP_ATTACK
 +static uint32 const JUMP_DAZE_SPELL = 40055;            // JUMP_DAZE: the enemy dazed 1 sec (Charge Stun)
 +static uint32 const JUMP_LAND_SPELL = 40056;            // JUMP_LAND: dust at the feet and a small shake
-+static uint32 const JUMP_ATTACK_COOLDOWN_MS = 3000;
++static float const JUMP_ATTACK_MIN_LEAP = 3.0f;        // too close: no leap, no message (user)
 +
 +bool ChatHandler::HandleZeldaJumpAttackCommand(char* /*args*/)
 +{
@@ -8584,20 +8584,15 @@ index 000000000..2fa789dc6
 +    uint32 const now = WorldTimer::getMSTime();
 +    if (now < state.dodgeReadyAt)
 +        return true;
-+    if (now < state.jumpAttackReadyAt)
-+    {
-+        player->GetSession()->SendNotification("The jump attack is not ready (%u s)",
-+                                               (state.jumpAttackReadyAt - now + 999) / 1000);
-+        return true;
-+    }
++    float const centre = player->GetDistance2d(target->GetPositionX(), target->GetPositionY());
++    float const stop = target->GetObjectBoundingRadius() + 1.5f;
++    if (centre - stop < JUMP_ATTACK_MIN_LEAP)
++        return true;                                    // too close: the client's leap is never armed by a push
 +    state.dodgeReadyAt = now + DODGE_COOLDOWN_MS;
-+    state.jumpAttackReadyAt = now + JUMP_ATTACK_COOLDOWN_MS;
 +    if (airborne)
 +        state.jumpAttackAirUsed = true;
 +
-+    float const centre = player->GetDistance2d(target->GetPositionX(), target->GetPositionY());
-+    float const stop = target->GetObjectBoundingRadius() + 1.5f;
-+    float const leap = std::min(JUMP_ATTACK_RANGE, std::max(0.0f, centre - stop));
++    float const leap = std::min(JUMP_ATTACK_RANGE, centre - stop);
 +    // the time in the air: the arc back down to the enemy's height (from the ground 0.52 s; from up in
 +    // the air longer), so the leap's speed still lands it at sword reach
 +    float const drop = std::max(0.0f, player->GetPositionZ() - target->GetPositionZ());
