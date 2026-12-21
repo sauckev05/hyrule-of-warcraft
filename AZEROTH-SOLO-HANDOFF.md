@@ -1935,3 +1935,15 @@ installed on the PC with models in `E:\.ollama` (unused).
     shield block, guard break, key-2 break) sets t_zeldaMechanicStun around its HEAVY_STAGGER cast so it still
     lands; ZeldaForceAura (stagger down, winded, guards, Shield Slam's silence) bypasses spell hits anyway.
   - Installed (server halted 00:39:50): mangosd e8d35551 (mangosd.before-stunimmune.exe f1bd5fa6).
+
+## 2026-12-21 - step 7 approved; the fair-fight plan done; .ztest removed - commit 070002ba
+  - Third VanCleef test (trace): mace stun now Immune (11 procs, all misses), strings clean, winded after both
+    landed heavy blows, nine heavy wind-ups broken with Dash Step. User: "perfect we are done, what is next? also
+    add this actionhouse revamp and professions revamp in the checklist".
+  - Checklist rev 204: step 7 item ticked with the final rules; "More to plan" gained two unticked items, Auction
+    house revamp and Professions revamp (details still to plan with the user).
+  - Removal record: ".ztest vancleef" / ".ztest off" (HandleZeldaTestCommand, its comment, s_zTestLock,
+    s_zTestSpawns; Chat.h declaration; Chat.cpp "ztest" row). To bring it back: solocraft.patch before 070002ba.
+  - Installed (server halted 01:10:52): mangosd 91fa73f9 (mangosd.before-untest3.exe e8d35551).
+  - Offered next: Arrows & magic (unlocks raid weaknesses + raid stagger), dungeon bosses' weak moments, more combat
+    moves (finishing blow, plunge bounce, charged bow, perfect spin release), or the AH / professions revamps.
