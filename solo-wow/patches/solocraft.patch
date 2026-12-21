@@ -2204,10 +2204,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..b0dd35295
+index 000000000..c706aaf5d
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9140 @@
+@@ -0,0 +1,9150 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -7075,28 +7075,39 @@ index 000000000..b0dd35295
 +        if (threat == Threat::Normal && info->Rank != CREATURE_ELITE_RARE)
 +            continue;
 +        uint64 const key = c->GetObjectGuid().GetRawValue();
-+        // step 7: where this boss is in a string (0: not in one); a string broken off (staggered, its wind-up
-+        // broken, the heavy blow's cast gone without landing) is forgotten
++        // step 7: where this boss is in a string (0: not in one). A string broken off (staggered, its wind-up
++        // broken) is forgotten and the next one waits its interval; a heavy blow that played out without landing
++        // (rolled through, the spell missed - ZeldaHeavyBlowLands never ran) still leaves the boss winded.
++        static auto const between = IntervalSetting("Zelda.BossStringInterval", 7500, 11500);
 +        uint8 step = 0;
++        bool broken = false, missed = false;
 +        {
 +            std::lock_guard<std::mutex> lock(s_stringsLock);
 +            auto found = s_strings.find(key);
 +            if (found != s_strings.end())
 +            {
 +                bool const busy = c->IsNonMeleeSpellCasted(false);
-+                if ((!busy && c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL)) ||
-+                    (found->second.step == 3 && !busy && now - found->second.at > 2500))
++                if (!busy && c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL))
++                {
 +                    s_strings.erase(found);
++                    broken = true;
++                }
++                else if (found->second.step == 3 && !busy)
++                    missed = true;
 +                else
 +                    step = found->second.step;
 +            }
 +        }
++        if (missed)
++            ZeldaStringEnds(c, true);
 +        auto itr = state.heavyReadyAt.find(key);
 +        if (itr == state.heavyReadyAt.end())
 +        {
 +            state.heavyReadyAt[key] = now + FirstHeavy(threat);
 +            continue;
 +        }
++        if (broken)
++            itr->second = now + urand(between.first, between.second);
 +        if (now < itr->second)
 +            continue;
 +        if (c->IsNonMeleeSpellCasted(false) || c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL))
@@ -7161,7 +7172,6 @@ index 000000000..b0dd35295
 +        itr->second = now + HeavyInterval(threat);
 +        if (stringing)
 +        {
-+            static auto const between = IntervalSetting("Zelda.BossStringInterval", 7500, 11500);
 +            itr->second = now + urand(between.first, between.second);   // a string every 10-14 s, start to start
 +            std::lock_guard<std::mutex> lock(s_stringsLock);
 +            s_strings[key] = { 3, now };

@@ -493,7 +493,9 @@ SPELLS += [
     (QUICK_HIT, 1464, 'Quick Hit', 'A fast slash. Roll, jump, raise your shield or step away!',
      dict(CastingTimeIndex=3, Effect1=3, EffectBasePoints1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
           PowerType=0, InterruptFlags=0, EquippedItemClass=-1, SpellFamilyName=0, SpellFamilyFlags=0,
-          Attributes=16, AttributesEx=0, AttributesEx3=0, SpellVisual=7900, RangeIndex=6)),
+          Attributes=16, AttributesEx=0, AttributesEx3=0, SpellVisual=7900, RangeIndex=6,
+          # no global cooldown (Slam's 1.5 s held the second quick hit and the heavy blow back - tested 2026-12-21)
+          StartRecoveryCategory=0, StartRecoveryTime=0, RecoveryTime=0, CategoryRecoveryTime=0, Category=0)),
     (BOSS_WINDED, STEALTH, 'Winded', 'Winded: catching its breath after a string of attacks.',
      dict(_GUARD_AURA, SpellVisual=0, tooltip='Winded: catching its breath after a string of attacks.')),
 ]
@@ -802,7 +804,7 @@ DBC_FIELD = {'AuraInterruptFlags': 22, 'Dispel': 4, 'Mechanic': 5, 'Category': 2
              'SpellIconID': 117, 'School': 1, 'Attributes': 6, 'AttributesEx': 7, 'AttributesEx3': 9, 'CastingTimeIndex': 18, 'InterruptFlags': 21, 'PowerType': 31,
              'ManaCost': 32, 'RangeIndex': 36, 'EquippedItemClass': 58, 'EquippedItemSubClassMask': 59,
              'EquippedItemInventoryTypeMask': 60, 'SpellFamilyName': 160,
-             'SpellFamilyFlags': 161, 'DmgClass': 164}
+             'SpellFamilyFlags': 161, 'DmgClass': 164, 'StartRecoveryCategory': 157, 'StartRecoveryTime': 158}
 SQL_ONLY = ('copy_effect1_to_2', 'tooltip')
 for _i, _g in enumerate(EFFECT_GROUPS[:-1]):
     for _k in (1, 2, 3):
