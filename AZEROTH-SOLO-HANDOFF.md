@@ -1854,3 +1854,27 @@ installed on the PC with models in `E:\.ollama` (unused).
     Its arrival: Spell::DoAllEffectOnTarget asks ZeldaSpellCaught first (any miss result) -> swallowed. The arrival
     check ZeldaSpellBounce stays as the fallback.
   - Installed: mangosd 6ab72fcf (mangosd.before-casters2.exe 70c76ac9). Server halted ("Halting process..." 20:33:10).
+
+## 2026-12-20 (night) - step 6 approved; test cleanup - commit 44693305
+  - User: "i tested it and its perfect" (step 6 with the tuning), then "do the cleanup then do 7". Checklist rev 203:
+    perfect block and casters ticked with the final numbers; the jump attack entry updated (no cooldown, 3 yd).
+  - Removal record (server only):
+    - .ztest: HandleZeldaTestBodyCommand and its comment, Chat.h declaration, Chat.cpp "ztest" row; s_testBodiesLock,
+      s_testBodies, ZeldaTestRank, ZeldaTestBody, s_testCasters, ZeldaTestCaster (and its forward declaration);
+      ZeldaFairFight's and ThreatOf's test-rank lines; IsCasterCreature's ZeldaTestCaster term; the test caster's
+      TEST_CASTER_FROSTBOLTS / _MANA / _EVERY_MS, s_testCasterNext, ZeldaTestCasterCast and its call in
+      ZeldaCasterSpacing. ZeldaTypeOf now just returns the template's CreatureType.
+    - The 21 Server.log test lines: "zelda test:", "zelda guard:" (x10: hits on a guard, counters, step back,
+      guards, holds, .zcharge list/skips, counter guard), "zelda stagger:" (x3), "zelda crush:" (x2), "zelda dash:"
+      (x2), "zelda kite:" (x2), "zelda bounce:", "zelda perfect block:" (with its `if (perfect)` / `if (step)`).
+    - Kept: Benilla's once-per-body "zelda guard: display" / "zelda windup: display" lines and PLAY-ZELDA-DEBUG.bat
+      (zroll,fct,use,zmark), client-side and quiet. To bring .ztest back: solocraft.patch before 44693305.
+  - Installed: mangosd 633732fd (mangosd.before-untest2.exe 6ab72fcf). Server halted ("Halting process..." 21:38:55).
+
+## Step 7 boss strings: concept render (sent 2026-12-20, NOT built, waiting for approval)
+  - User answers: 2 quick hits + the heavy blow; 2.5 s winded (no attacks, doesn't turn, no extra damage); dungeon +
+    world bosses (raid bosses wait for weaknesses); no group-fight limit now.
+  - Render step7_concept.png (solo-wow/tools/step7_render/render_step7.py): quick hit = 0.5 s red hand flash then a
+    fast slash for 10% of the hero's health (x2, ~0.4 s apart); then the heavy blow as now (1.6 s, 40% + knockdown);
+    then winded 2.5 s, bent over panting (HumanMale anim 66 EmoteBow held ~half); a string every 10-14 s, chip swings
+    between; a stagger or key-2 break mid-string ends it.
