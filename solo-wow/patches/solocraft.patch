@@ -2204,10 +2204,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..c706aaf5d
+index 000000000..c83775f31
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9150 @@
+@@ -0,0 +1,9165 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -6978,13 +6978,18 @@ index 000000000..c706aaf5d
 +               (info->UnitClass == CLASS_MAGE || info->UnitClass == CLASS_PALADIN);
 +    }
 +
++    // set while the fight's own stun is cast (the short stagger): bosses take it (ZeldaStunImmuneBoss)
++    thread_local bool t_zeldaMechanicStun = false;
++
 +    void Stagger(Unit* hero, Unit* enemy, int32 ms)
 +    {
 +        if (!enemy->IsAlive())
 +            return;
 +        enemy->InterruptNonMeleeSpells(false);
 +        enemy->RemoveAurasDueToSpell(40058);    // FAIR_WINDUP_GLOW: the wind-up is broken off
++        t_zeldaMechanicStun = true;
 +        hero->CastSpell(enemy, HEAVY_STAGGER, TRIGGERED_OLD_TRIGGERED);
++        t_zeldaMechanicStun = false;
 +        if (SpellAuraHolder* holder = enemy->GetSpellAuraHolder(HEAVY_STAGGER, hero->GetObjectGuid()))
 +        {
 +            holder->SetAuraMaxDuration(ms);
@@ -6992,6 +6997,16 @@ index 000000000..c706aaf5d
 +            holder->UpdateAuraDuration();
 +        }
 +    }
++}
++
++// User, 2026-12-21: "dungeons bosses and raid boss are immune to my stunts so it doesn't mess with the mechanics" -
++// every boss (Threat::Boss: dungeon, world and raid bosses) is immune to stun auras put on it by spells (the mace's
++// stun, Charge, the set bonus, the shield charge, a companion's stun); the fight's own - the short stagger
++// (Stagger, t_zeldaMechanicStun), and everything ZeldaForceAura puts on directly (the stagger meter's down, winded,
++// guards) - still land.
++bool ZeldaStunImmuneBoss(Creature const* creature)
++{
++    return creature && !t_zeldaMechanicStun && !creature->IsPlayerControlled() && ThreatOf(creature) == Threat::Boss;
 +}
 +
 +// the bosses in a string, by raw guid: how far along (1-2 a quick hit cast, 3 the heavy blow cast) and when that
@@ -11360,10 +11375,10 @@ index 000000000..c706aaf5d
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..54a8447ef
+index 000000000..781c85167
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,376 @@
+@@ -0,0 +1,377 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -11412,7 +11427,8 @@ index 000000000..54a8447ef
 +// spell bounce (step 6): an enemy projectile reaching a hero who swung his sword just before goes back to its
 +// caster (Spell::DoAllEffectOnTarget): whether it did - the hero takes nothing
 +bool ZeldaSpellBounce(Spell* spell, Unit* target);
-+bool ZeldaSpellCaught(Spell const* spell, Unit* target);  // sent back by the sword's hitbox already: swallow it
++bool ZeldaSpellCaught(Spell const* spell, Unit* target);
++bool ZeldaStunImmuneBoss(Creature const* creature); // bosses shrug off the hero's stuns (not the fight's own)  // sent back by the sword's hitbox already: swallow it
 +void ZeldaProjectileLaunched(Spell const* spell, Unit* caster, Unit* target, uint32 flightMs);
 +uint32 ZeldaCasterSpellDamage(Unit const* attacker, Unit const* victim, SpellEntry const* info, uint32 damage);
 +extern thread_local bool g_zeldaQuietCast;              // ZeldaBounceBack: Spell::SendSpellGo hides the casting pose
@@ -11765,7 +11781,7 @@ index 06567441e..40ccbe604 100644
      uint8 gender, skin, face, hairStyle, hairColor, facialHair, outfitId;
      recv_data >> gender >> skin >> face;
 diff --git a/src/game/Entities/Creature.cpp b/src/game/Entities/Creature.cpp
-index a10fdbb08..736d4a687 100644
+index a10fdbb08..f33e33650 100644
 --- a/src/game/Entities/Creature.cpp
 +++ b/src/game/Entities/Creature.cpp
 @@ -17,6 +17,7 @@
@@ -11962,7 +11978,20 @@ index a10fdbb08..736d4a687 100644
          if (m_settings.HasFlag(CreatureStaticFlags3::FOREVER_CORPSE_DURATION))
              m_corpseExpirationTime = GetMap()->GetCurrentClockTime() + std::chrono::hours(24*7);
          else
-@@ -2125,6 +2232,10 @@ bool Creature::IsVisibleInGridForPlayer(Player* pl) const
+@@ -2010,6 +2117,12 @@ bool Creature::IsImmuneToSpellEffect(SpellEntry const* spellInfo, SpellEffectInd
+     if (!castOnSelf && GetCreatureInfo()->MechanicImmuneMask & convertEnumToFlag(spellInfo->EffectMechanic[index]))
+         return true;
+ 
++    // Zelda of Warcraft: a boss shrugs off the hero's stuns (procs, Charge, set bonuses, the shield charge); the
++    // fight's own staggers and stuns go on past this (ZeldaStunImmuneBoss)
++    if (!castOnSelf && spellInfo->Effect[index] == SPELL_EFFECT_APPLY_AURA &&
++        spellInfo->EffectApplyAuraName[index] == SPELL_AURA_MOD_STUN && ZeldaStunImmuneBoss(this))
++        return true;
++
+     return Unit::IsImmuneToSpellEffect(spellInfo, index, castOnSelf);
+ }
+ 
+@@ -2125,6 +2238,10 @@ bool Creature::IsVisibleInGridForPlayer(Player* pl) const
      if (IsInvisible())
          return false;
  
