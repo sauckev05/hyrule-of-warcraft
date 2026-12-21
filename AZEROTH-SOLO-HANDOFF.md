@@ -1831,3 +1831,26 @@ installed on the PC with models in `E:\.ollama` (unused).
     caster died.
   - Installed: mangosd 70c76ac9 (mangosd.before-quietbounce.exe 48f51a85). Server halted ("Halting process..."
     18:25:57).
+
+## 2026-12-20 (night) - step 6 tuning: casters hold range, never run dry, harder spells, sword hitbox - commit 82023fe1
+  - User (tested, all working): "make every caster run away from me in a casting range", "any range caster doesn't
+    run out of mana", "normal abilities take more damage but not as much as heavy blows or shadow ball" (answer: the
+    damage the caster's spells do to the HERO), "the instant the ability ball hits the swing hitbox it will bounce
+    back". Answers: hold ~20 yd; bosses stand; reach 4 yd, front 120 deg.
+  - ZeldaCasterSpacing: KITE_TRIGGER 7 -> 15; KITE_DIST 12 replaced by KITE_HOLD 20 (step = max(KITE_MIN_STEP 5,
+    20 - distance)); KITE_COOLDOWN_MS 5000 -> 3000. A fighting caster's mana is set full every scan (250 ms).
+  - Removal record: the out-of-mana rule (CASTER_OOM_PCT 10%, CASTER_OOM_MELEE x0.5 melee, kite release "out of
+    mana") - ZeldaCasterOutOfMana now returns false; ZeldaEnemyMeleeMultiplier just returns the base.
+  - ZeldaCasterSpellDamage (new, ZeldaCommands.h), called at the end of Unit::SpellDamageBonusDone for
+    SPELL_DIRECT_DAMAGE: a caster creature's (IsCasterCreature) projectile spell (speed > 0, not positive, not Heavy
+    Blow / Charged Bolt) on a hero: clamp to [0.40, 0.75] x HeavyShare(threat) x hero max HP = 8-15% normal,
+    12-22.5% elite, 16-30% boss; not on raid maps, not army-vs-boss.
+  - Sword hitbox: Spell::SendSpellGo calls ZeldaProjectileLaunched for each delayed player target of a creature's
+    spell (bounceable: speed > 0 and school damage, or the charged bolt) -> s_incoming per hero (Spell* compared
+    only, spell id, caster, launch ms, flight ms, launch distance = flight x speed). ZeldaSwingCatch (every
+    ZeldaPlayerUpdate and right after a combo slash's lastSlash): within BOUNCE_WINDOW_MS 400 of the press, a
+    projectile whose remaining distance launchDist x (1 - elapsed/flight) <= BOUNCE_REACH 4 yd, caster passing
+    ZeldaBounceReady (front 120, main-hand weapon) -> marked caught, SendSpellMiss DEFLECT, ZeldaBounceBack at once.
+    Its arrival: Spell::DoAllEffectOnTarget asks ZeldaSpellCaught first (any miss result) -> swallowed. The arrival
+    check ZeldaSpellBounce stays as the fallback.
+  - Installed: mangosd 6ab72fcf (mangosd.before-casters2.exe 70c76ac9). Server halted ("Halting process..." 20:33:10).
