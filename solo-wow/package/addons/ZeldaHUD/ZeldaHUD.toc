@@ -20,3 +20,4 @@ navisock.lua
 spur.lua
 bgleave.lua
 daggerslot.lua
+belthangs.lua

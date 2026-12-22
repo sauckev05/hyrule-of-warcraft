@@ -366,7 +366,7 @@ pub(in crate::entities) fn resolve_equipment(
         };
         // Pass 2, the models.
         for slot in 0..HELD_SLOTS {
-            let Some((display, inv_type, item_sheath, _, _, _)) = resolved[slot] else {
+            let Some((display, inv_type, item_sheath, class, subclass, _)) = resolved[slot] else {
                 continue;
             };
             if !char_component {
@@ -381,6 +381,12 @@ pub(in crate::entities) fn resolve_equipment(
             // enchant raises a model event drawn or not and `visual` exists only for a placed slot.
             worn[slot] = Some((display, kind, enchant_fold(s, net_entity.kind, slot)));
             let live = placement(slot, inv_type, item_sheath, sheath_of(slot, inv_type));
+            // Zelda of Warcraft (dagger mode, user 2026-12-21): a player's dagger is tucked in the belt out of
+            // sight while sheathed; it shows only in the hand, drawn to attack
+            let live = live.filter(|a| {
+                !(net_entity.kind == EntityKind::Player && slot == 0 && class == 2 && subclass == 15)
+                    || matches!(*a, attach_id::HAND_RIGHT | attach_id::HAND_LEFT)
+            });
             // The hidden hand's weapon stays where the disarm reflex left it (`0x5ff580`).
             let attach = if hidden == Some(slot) {
                 if disarm_edge {
