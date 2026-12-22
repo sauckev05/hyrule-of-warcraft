@@ -2015,3 +2015,20 @@ installed on the PC with models in `E:\.ollama` (unused).
     from the mail; it goes in the keyring's other slots.
   - Installed (mangosd.exe not locked): mangosd 521cfb2c (mangosd.before-dagger1b.exe 2c564add), 032 9121297c
     (server\032_daggers.sql.before-dagger1b 416b7cf3), daggerslot.lua 8213a5fe (.before-dagger1b f7a165d3).
+
+## 2026-12-21 (evening) - Belt Hangs, hidden sheathed dagger, daggers 1.80 - commit e5239c9c
+  - User: rename the key chain "Belt Hangs", dagger slot on top of the keys, symmetric rows 1 / 3 / 4 / 4; the dagger
+    showed on the back - hide it until attacking; daggers too fast - 1.80 speed.
+  - ZeldaHUD belthangs.lua (new, last in ZeldaHUD.toc): window ZeldaBeltFrame "Belt Hangs", holder id
+    KEYRING_CONTAINER, ContainerFrameItemButtonTemplate buttons: keyring slot 1 (the dagger slot, faint dagger icon
+    when empty) alone and centred, then 2-4, 5-8, 9-12; slots 13-16 get a fifth row only while one holds something.
+    ToggleKeyRing, ToggleBag/OpenBag/CloseBag(KEYRING) open it; KeyRingButton tooltip "Belt Hangs". The character
+    sheet's small dagger slot (daggerslot.lua) kept - offered to remove it.
+  - Benilla entities/equipment/resolve.rs: a player's main-hand dagger (class 2 subclass 15) is placed only in a hand -
+    any sheathed placement is dropped, so it is out of sight until drawn.
+  - 099_weapon_speed.sql: daggers 1.80 (DPS kept: x1800/delay; 1500 -> 1800 on the PC DB at the next start).
+    Checklist text still says 1.50 - update when the disarm item is next edited.
+  - Installed (server halted 18:39:25; game closed): benilla b984bc92 (backup benilla.before-belthangs.exe 61cc8230 -
+    benilla.before-belt.exe already existed from 2026-11 and was left alone), 099 6b33c491
+    (server\099_weapon_speed.sql.before-belt 8e453ef5), ZeldaHUD.toc 18d6111b (.before-belt 31e89ac6),
+    belthangs.lua 14c42e4f (new). mangosd unchanged (521cfb2c).
