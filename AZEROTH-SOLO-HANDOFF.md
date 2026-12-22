@@ -2003,3 +2003,15 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Installed (server off since 01:10; game closed): mangosd 2c564add (mangosd.before-dagger1.exe 91fa73f9), 099
     8e453ef5 (server\099_weapon_speed.sql.before-dagger1 ebf78541), 032 416b7cf3 (new), ZeldaHUD.toc 31e89ac6
     (.before-dagger1 69532362), daggerslot.lua f7a165d3 (new), ZeldaControls.lua e3a4a51d (.before-dagger1 997d3491).
+
+## 2026-12-21 (evening) - dagger slot moved; Battle Stance by itself at 5 - commit 25ecf15e
+  - User (screenshot of the weapon row): put the dagger slot left of the main hand like the red box, no "Dagger"
+    text; Battle Stance learned by itself at level 5. daggerslot.lua: BOTTOMRIGHT to CharacterMainHandSlot's
+    BOTTOMLEFT, -10 px; label removed. Server: BATTLE_STANCE_LEVEL 5 - ZeldaSkipSkillSpell only below 5;
+    ZeldaDaggerUpdate learns 2457 at level >= 5 if missing (area message); the equip notice says level 5.
+    032_daggers.sql: the npc_trainer 2457 INSERT removed (its DELETE kept, clearing the rows the first version added).
+  - User got a Workshop Key (Gnomeregan) in the mail: most likely it sat in keyring slot 0, now the dagger slot, so
+    the inventory load could not place it and mailed it (not seen in Server.log/Char.log). Told the user to take it
+    from the mail; it goes in the keyring's other slots.
+  - Installed (mangosd.exe not locked): mangosd 521cfb2c (mangosd.before-dagger1b.exe 2c564add), 032 9121297c
+    (server\032_daggers.sql.before-dagger1b 416b7cf3), daggerslot.lua 8213a5fe (.before-dagger1b f7a165d3).
