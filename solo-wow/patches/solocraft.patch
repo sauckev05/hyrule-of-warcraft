@@ -2202,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..96735c3db
+index 000000000..404d6f42a
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9342 @@
+@@ -0,0 +1,9350 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -3827,7 +3827,7 @@ index 000000000..96735c3db
 +        if (ZeldaIsDagger(proto) && slot != EQUIPMENT_SLOT_RANGED)
 +            why = "Daggers go in the dagger slot, beside your weapons";
 +        else if (!player->HasSpell(2457 /* Battle Stance */))
-+            why = "Learn Battle Stance from a warrior trainer at level 5 to wield this - until then, your dagger";
++            why = "At level 5 you learn Battle Stance and can wield this - until then, your dagger";
 +        else if (WorldTimer::getMSTime() < player->m_zeldaDisarmedUntil && slot != EQUIPMENT_SLOT_RANGED)
 +            why = "Disarmed - get your weapon back first";
 +        if (why)
@@ -3969,6 +3969,7 @@ index 000000000..96735c3db
 +static uint32 const DEFENSIVE_STANCE_SPELL = 71;
 +static uint32 const BERSERKER_STANCE_SPELL = 2458;
 +static uint32 const DAGGERS_SKILL_SPELL = 1180;
++static uint32 const BATTLE_STANCE_LEVEL = 5;            // user, 2026-12-21: learned by itself at level 5
 +
 +bool ZeldaIsDagger(ItemPrototype const* proto)
 +{
@@ -4013,7 +4014,8 @@ index 000000000..96735c3db
 +
 +bool ZeldaSkipSkillSpell(Player const* player, uint32 spellId)
 +{
-+    return spellId == BATTLE_STANCE_SPELL && player && player->getClass() == CLASS_WARRIOR;
++    return spellId == BATTLE_STANCE_SPELL && player && player->getClass() == CLASS_WARRIOR &&
++           player->GetLevel() < BATTLE_STANCE_LEVEL;
 +}
 +
 +bool ZeldaSkipStartItem(uint8 classId, ItemPrototype const* proto)
@@ -4092,6 +4094,12 @@ index 000000000..96735c3db
 +    {
 +        state.daggerLoginFor = player;
 +        ZeldaDaggerLogin(player);
++    }
++    // level 5: Battle Stance comes by itself, and with it the sword
++    if (player->GetLevel() >= BATTLE_STANCE_LEVEL && !player->HasSpell(BATTLE_STANCE_SPELL))
++    {
++        player->learnSpell(BATTLE_STANCE_SPELL, false);
++        player->GetSession()->SendAreaTriggerMessage("|cffffd100You learned Battle Stance - you can wield a sword now!|r");
 +    }
 +    uint32 const now = WorldTimer::getMSTime();
 +    Item* main = player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);

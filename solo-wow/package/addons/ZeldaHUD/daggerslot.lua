@@ -1,5 +1,5 @@
 -- Zelda HUD: the dagger slot on the character sheet (disarm and dagger mode, 2026-12-21). A small slot like
--- the ammo slot, beside the weapons: any dagger in the game goes here and nowhere else in the hands. It is the
+-- the ammo slot, left of the main hand (user, 2026-12-21, with a screenshot; no label): any dagger in the game goes here and nowhere else in the hands. It is the
 -- keyring's first slot on the server (KEYRING_CONTAINER, slot 1), so a dagger is dropped on it, dragged off it,
 -- and shown from there. With no weapon in the main hand (levels 1-4) or disarmed, the hero fights with it.
 
@@ -23,10 +23,6 @@ border:SetPoint("CENTER", slot, "CENTER", 0, 0)
 local icon = slot:CreateTexture(nil, "ARTWORK")
 icon:SetAllPoints(slot)
 
-local label = slot:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-label:SetPoint("TOP", slot, "BOTTOM", 0, -2)
-label:SetText("Dagger")
-
 local function Refresh()
 	local texture = GetContainerItemInfo(KEYRING, 1)
 	if texture then
@@ -40,15 +36,15 @@ local function Refresh()
 	end
 end
 
--- beside the weapons: right of the ammo slot when the sheet has one, else right of the ranged slot
+-- left of the main-hand slot, its bottom edge level with it
 local function Place()
-	local anchor = getglobal("CharacterAmmoSlot") or getglobal("CharacterRangedSlot")
+	local anchor = getglobal("CharacterMainHandSlot")
 	if not anchor then
 		return false
 	end
 	slot:SetParent(anchor:GetParent() or PaperDollFrame)
 	slot:ClearAllPoints()
-	slot:SetPoint("LEFT", anchor, "RIGHT", 10, 0)
+	slot:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMLEFT", -10, 0)
 	return true
 end
 
