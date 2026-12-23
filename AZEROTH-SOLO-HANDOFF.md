@@ -2032,3 +2032,16 @@ installed on the PC with models in `E:\.ollama` (unused).
     benilla.before-belt.exe already existed from 2026-11 and was left alone), 099 6b33c491
     (server\099_weapon_speed.sql.before-belt 8e453ef5), ZeldaHUD.toc 18d6111b (.before-belt 31e89ac6),
     belthangs.lua 14c42e4f (new). mangosd unchanged (521cfb2c).
+
+## 2026-12-22 - dagger mode only stabs; third swing 1.5x damage - commit 50fede9b - BUILT, NOT YET INSTALLED
+  - User: "in dagger mod make the swing attacks pattern by only stab ... make the 3 swing make x1.5 more damage ...
+    only for the normal weapons not the dagger mod".
+  - Dagger mode: ZeldaControls_Slash cycles steps 1-2 only (a dagger's swing clip is Attack1HPierce 85, one variation);
+    HandleZeldaSlash turns a step 3 into 1 in dagger mode. So no Special1H, no finisher lock, no double hit, no x1.5
+    stagger: every stab is one normal hit. No Benilla change.
+  - Third swing (one-hander, dual wield, two-hander): t_finisherScale in ZeldaMeleeMultiplier, conf Zelda.FinisherDamage
+    (code default 1.5, not in mangosd.conf). NOTE the third swing already hit TWICE with the main hand (ZeldaSwing 2);
+    kept, each hit now x1.5, so about 3x a normal swing in all (was 2x); dual wield's off-hand hit x1.5 too. User told,
+    asked which he wants; Zelda.FinisherDamage = 0.75 makes it 1.5x in all.
+  - To install (CI solo 51219961734 green): mangosd 9899bfec (now 521cfb2c), ZeldaControls.lua d153e48a (now e3a4a51d);
+    prepared in the session's outputs/stab. Waiting for the user to close the server and game.
