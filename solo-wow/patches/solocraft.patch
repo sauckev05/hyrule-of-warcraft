@@ -2202,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..404d6f42a
+index 000000000..029f94a3a
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9350 @@
+@@ -0,0 +1,9359 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2485,6 +2485,8 @@ index 000000000..404d6f42a
 +    // Zelda of Warcraft: the stagger a swing adds to a dungeon boss's meter is scaled by this (the combo's third
 +    // slash: 1.5)
 +    thread_local float t_staggerScale = 1.0f;
++    // Zelda of Warcraft: the damage of the combo's third slash, its finishing blow (Zelda.FinisherDamage)
++    thread_local float t_finisherScale = 1.0f;
 +    thread_local bool t_mountedShot = false;      // the bow fired from the saddle (ZeldaMountedShot)
 +
 +    // The sword combo: right slash, left slash, then a special strike. Each swing locks the sword
@@ -4681,7 +4683,7 @@ index 000000000..404d6f42a
 +
 +float ZeldaMeleeMultiplier(Unit const* attacker)
 +{
-+    return t_meleeMultiplier * (1.0f + SetBonusOf(attacker, SET_BONUS_WEAPON_DAMAGE) / 100.0f);
++    return t_meleeMultiplier * t_finisherScale * (1.0f + SetBonusOf(attacker, SET_BONUS_WEAPON_DAMAGE) / 100.0f);
 +}
 +
 +float ZeldaCritDamageFactor(Unit const* attacker)
@@ -8314,6 +8316,9 @@ index 000000000..404d6f42a
 +        bool const chained = state.slashReadyAt && now <= state.slashReadyAt + COMBO_WINDOW_MS;
 +        step = chained ? state.comboCount % COMBO_STEPS + 1 : 1;
 +    }
++    // the dagger only stabs, one like the other: no finishing blow in dagger mode
++    if (player->m_zeldaDaggerMode && step >= COMBO_STEPS)
++        step = 1;
 +    state.comboCount = step;
 +    state.lastSlash = now;
 +    ZeldaSwingCatch(player, state);                 // a projectile already in reach goes back at once
@@ -8334,6 +8339,9 @@ index 000000000..404d6f42a
 +    uint32 hit = 0;
 +    t_noSwingAnim = clientAnimates != 0;
 +    t_staggerScale = finisher ? 1.5f : 1.0f;
++    // the finishing blow: each of its hits (two of the main hand, one of the off hand) 1.5x a normal swing's damage
++    static float const finisherDamage = std::max(0.0f, sConfig.GetFloatDefault("Zelda.FinisherDamage", 1.5f));
++    t_finisherScale = finisher ? finisherDamage : 1.0f;
 +    for (Unit* unit : enemies)
 +    {
 +        bool inReach = player->IsWithinDistInMap(unit, stats.slashRange + unit->GetCombatReach());
@@ -8346,6 +8354,7 @@ index 000000000..404d6f42a
 +        ++hit;
 +    }
 +    t_staggerScale = 1.0f;
++    t_finisherScale = 1.0f;
 +    t_noSwingAnim = false;
 +
 +    if (hit == 0 && !clientAnimates)

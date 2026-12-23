@@ -350,7 +350,9 @@ function ZeldaControls_Slash()
 	if now < swingReadyAt then
 		return
 	end
-	if now > swingReadyAt + COMBO_CHAIN or comboStep >= COMBO_STEPS then
+	-- dagger mode only stabs: the first two swings in turn, never the finishing blow
+	local steps = ZeldaDaggerMode and 2 or COMBO_STEPS
+	if now > swingReadyAt + COMBO_CHAIN or comboStep >= steps then
 		comboStep = 0
 	end
 	comboStep = comboStep + 1
