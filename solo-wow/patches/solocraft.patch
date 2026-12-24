@@ -2202,7 +2202,7 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..240d22fb1
+index 000000000..972c66394
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
 @@ -0,0 +1,9438 @@
@@ -8060,7 +8060,7 @@ index 000000000..240d22fb1
 +
 +// Disarm, stage 2 (user, 2026-12-21): the hero loses his weapon for Zelda.DisarmTime (10 s) and fights with the dagger
 +// (dagger mode, ZeldaDaggerUpdate). A boss's landed heavy blow or shadow ball always disarms, an elite's 25% of the
-+// time, a normal enemy's critical swing 1%, once a fight. Never while his hands are already without a weapon, nor for
++// time, a normal enemy's critical swing 10% (user, 2026-12-24; first 1%), once a fight. Never while his hands are already without a weapon, nor for
 +// 30 s after it came back. Raid bosses disarm their own way (stage 3).
 +static void ZeldaTryDisarm(Player* hero, Unit* enemy, bool crit)
 +{
@@ -8076,7 +8076,7 @@ index 000000000..240d22fb1
 +    Threat const threat = ThreatOf(static_cast<Creature*>(enemy));
 +    static float const bossChance = sConfig.GetFloatDefault("Zelda.DisarmBossHeavy", 100.0f);
 +    static float const eliteChance = sConfig.GetFloatDefault("Zelda.DisarmEliteHeavy", 25.0f);
-+    static float const critChance = sConfig.GetFloatDefault("Zelda.DisarmNormalCrit", 1.0f);
++    static float const critChance = sConfig.GetFloatDefault("Zelda.DisarmNormalCrit", 10.0f);
 +    float chance = 0.0f;
 +    if (crit)
 +        chance = threat == Threat::Normal ? critChance : 0.0f;
