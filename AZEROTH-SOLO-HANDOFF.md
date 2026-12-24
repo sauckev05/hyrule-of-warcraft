@@ -2107,3 +2107,5 @@ installed on the PC with models in `E:\.ollama` (unused).
   - To install: mangosd 06c11f73 over e0d7a5da (backup mangosd.before-disarm2.exe); in the session's outputs/disarm2.
   - User asked whether the world is too big for one player and whether to keep only the Eastern Kingdoms: discussed, not
     decided. Kalimdor holds Linken, Faelin (Zora Scale chapters), Durza, and the reworked WC, BFD, RFD and Sul'thraze.
+  - 2026-12-24 00:38, user: "Raising it 10 % is perfect" - Zelda.DisarmNormalCrit default 10 (commit 08aedb95). Install
+    mangosd 2d794043 instead of 06c11f73. "We can leave the map as it is": both continents stay, nothing cut.
