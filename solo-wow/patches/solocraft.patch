@@ -2202,10 +2202,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..d3680b9a4
+index 000000000..240d22fb1
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9377 @@
+@@ -0,0 +1,9438 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2286,6 +2286,8 @@ index 000000000..d3680b9a4
 +    {
 +        uint32 lastSlash = 0;
 +        uint32 comboCount = 0;
++        uint32 disarmSafeUntil = 0;                     // no new disarm before this (30 s after the weapon came back)
++        bool disarmedByCrit = false;                    // a normal enemy's crit disarmed him already in this fight
 +        uint32 slashReadyAt = 0;                        // the sword swing playing now ends here
 +        uint32 plungeAt = 0;                            // the sword press in the air: the plunge falls, its slam lands with the hero
 +        float plungeZ = 0.0f;                           // and the height it fell from
@@ -4118,6 +4120,17 @@ index 000000000..d3680b9a4
 +        player->GetSession()->SendAreaTriggerMessage("|cffffd100You learned Battle Stance - you can wield a sword now!|r");
 +    }
 +    uint32 const now = WorldTimer::getMSTime();
++    // a disarm ends by its time, on death or with the fight: the weapon is back, and safe for a while
++    if (!player->IsInCombat())
++        state.disarmedByCrit = false;
++    if (player->m_zeldaDisarmedUntil && (now >= player->m_zeldaDisarmedUntil || !player->IsAlive() || !player->IsInCombat()))
++    {
++        static uint32 const safe = uint32(std::max(0, sConfig.GetIntDefault("Zelda.DisarmSafeTime", 30000)));
++        player->m_zeldaDisarmedUntil = 0;
++        state.disarmSafeUntil = now + safe;
++        if (player->IsAlive())
++            player->GetSession()->SendAreaTriggerMessage("|cff66ff66Your weapon is back in your hand!|r");
++    }
 +    Item* main = player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);
 +    bool const want = now < player->m_zeldaDisarmedUntil || !main || main->GetProto()->Class != ITEM_CLASS_WEAPON;
 +    Item* dagger = ZeldaDaggerItem(player);
@@ -8045,6 +8058,52 @@ index 000000000..d3680b9a4
 +    Unit::DealSpellDamage(caster, &info, true, false);
 +}
 +
++// Disarm, stage 2 (user, 2026-12-21): the hero loses his weapon for Zelda.DisarmTime (10 s) and fights with the dagger
++// (dagger mode, ZeldaDaggerUpdate). A boss's landed heavy blow or shadow ball always disarms, an elite's 25% of the
++// time, a normal enemy's critical swing 1%, once a fight. Never while his hands are already without a weapon, nor for
++// 30 s after it came back. Raid bosses disarm their own way (stage 3).
++static void ZeldaTryDisarm(Player* hero, Unit* enemy, bool crit)
++{
++    static bool const on = sConfig.GetBoolDefault("Zelda.Disarm", true);
++    if (!on || !hero || !enemy || !hero->IsAlive() || !hero->IsInWorld() || hero->getClass() != CLASS_WARRIOR ||
++        enemy->GetTypeId() != TYPEID_UNIT || enemy->IsPlayerControlled())
++        return;
++    if (hero->m_zeldaDaggerMode || hero->m_zeldaDisarmedUntil)
++        return;
++    Item* main = hero->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);
++    if (!main || main->GetProto()->Class != ITEM_CLASS_WEAPON)
++        return;
++    Threat const threat = ThreatOf(static_cast<Creature*>(enemy));
++    static float const bossChance = sConfig.GetFloatDefault("Zelda.DisarmBossHeavy", 100.0f);
++    static float const eliteChance = sConfig.GetFloatDefault("Zelda.DisarmEliteHeavy", 25.0f);
++    static float const critChance = sConfig.GetFloatDefault("Zelda.DisarmNormalCrit", 1.0f);
++    float chance = 0.0f;
++    if (crit)
++        chance = threat == Threat::Normal ? critChance : 0.0f;
++    else if (threat == Threat::Boss)
++        chance = enemy->GetMap()->IsRaid() ? 0.0f : bossChance;
++    else if (threat == Threat::Elite)
++        chance = eliteChance;
++    if (chance <= 0.0f)
++        return;
++    uint32 const now = WorldTimer::getMSTime();
++    ZeldaState& state = StateFor(hero);
++    if (now < state.disarmSafeUntil || (crit && state.disarmedByCrit) || !roll_chance_f(chance))
++        return;
++    static uint32 const time = uint32(std::max(1000, sConfig.GetIntDefault("Zelda.DisarmTime", 10000)));
++    if (crit)
++        state.disarmedByCrit = true;
++    hero->m_zeldaDisarmedUntil = now + time;
++    hero->GetSession()->SendAreaTriggerMessage("|cffff5050Disarmed!|r Fight on with your dagger!");
++    sLog.outString("zelda disarm: %s by %s (%s) for %u ms", hero->GetName(), enemy->GetName(), crit ? "crit" : "heavy", time);
++}
++
++void ZeldaEnemyCritLands(Unit* attacker, Unit* victim)
++{
++    if (attacker && victim && victim->GetTypeId() == TYPEID_PLAYER)
++        ZeldaTryDisarm(static_cast<Player*>(victim), attacker, true);
++}
++
 +bool ZeldaHeavyBlowLands(Unit* caster, Unit* target, uint32 spellId)
 +{
 +    if (spellId == FAIR_STOMP)
@@ -8173,6 +8232,8 @@ index 000000000..d3680b9a4
 +    Unit::DealSpellDamage(caster, &info, true, false);
 +    if (melee && !parried && !freed && hero->IsAlive())
 +        caster->CastSpell(hero, HEAVY_KNOCKDOWN, TRIGGERED_OLD_TRIGGERED);
++    if (!parried)
++        ZeldaTryDisarm(hero, caster, false);
 +    return true;
 +}
 +
@@ -11585,10 +11646,10 @@ index 000000000..d3680b9a4
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..115382ac0
+index 000000000..d8cd9147f
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,385 @@
+@@ -0,0 +1,387 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -11768,6 +11829,8 @@ index 000000000..115382ac0
 +float ZeldaEnemyDamageMultiplier(Unit const* attacker, Unit const* victim, SpellEntry const* spellInfo);
 +// a crushing blow's damage against a hero: 20% of his maximum health, a boss's 30% (0: not a hero's)
 +uint32 ZeldaCrushingDamage(Unit const* attacker, Unit const* victim);
++// disarm, stage 2: an enemy's critical swing landed on a hero
++void ZeldaEnemyCritLands(Unit* attacker, Unit* victim);
 +// Zelda of Warcraft: extra SMSG_ATTACKERSTATEUPDATE hit-info bits for the swing being sent now
 +// (HITINFO_NOACTION while the client plays the sword combo's animation itself).
 +uint32 ZeldaSwingHitInfoFlags();
@@ -13258,7 +13321,7 @@ index 70b4e7d00..b5c5112fc 100644
      crit += GetTotalAuraModifier(SPELL_AURA_MOD_SPELL_CRIT_CHANCE);
      // Increase crit by school from SPELL_AURA_MOD_SPELL_CRIT_CHANCE_SCHOOL
 diff --git a/src/game/Entities/Unit.cpp b/src/game/Entities/Unit.cpp
-index 00986af9e..02647ff73 100644
+index 00986af9e..812d01aa3 100644
 --- a/src/game/Entities/Unit.cpp
 +++ b/src/game/Entities/Unit.cpp
 @@ -17,6 +17,7 @@
@@ -13394,7 +13457,18 @@ index 00986af9e..02647ff73 100644
              calcDamageInfo->totalDamage += calcDamageInfo->totalDamage / 2;
  
              for (uint8 i = 0; i < m_weaponDamageInfo.weapon[calcDamageInfo->attackType].lines; i++)
-@@ -2656,10 +2719,35 @@ void Unit::AttackerStateUpdate(Unit* pVictim, WeaponAttackType attType, bool ext
+@@ -2213,6 +2276,10 @@ void Unit::DealMeleeDamage(CalcDamageInfo* calcDamageInfo, bool durabilityLoss)
+     CleanDamage cleanDamage(calcDamageInfo->cleanDamage, calcDamageInfo->attackType, calcDamageInfo->hitOutCome, calcDamageInfo->totalDamage || calcDamageInfo->absorb);
+     DealDamage(this, victim, calcDamageInfo->totalDamage, &cleanDamage, DIRECT_DAMAGE, SpellSchoolMask(calcDamageInfo->subDamage[0].damageSchoolMask), nullptr, durabilityLoss);
+ 
++    // Zelda of Warcraft: a normal enemy's critical swing may disarm the hero
++    if (calcDamageInfo->hitOutCome == MELEE_HIT_CRIT && calcDamageInfo->totalDamage && calcDamageInfo->attackType != RANGED_ATTACK)
++        ZeldaEnemyCritLands(this, victim);
++
+     // If not immune
+     if (calcDamageInfo->TargetState != VICTIMSTATE_IS_IMMUNE && calcDamageInfo->TargetState != VICTIMSTATE_EVADES)
+     {
+@@ -2656,10 +2723,35 @@ void Unit::AttackerStateUpdate(Unit* pVictim, WeaponAttackType attType, bool ext
          meleeDamageInfo.absorb += meleeDamageInfo.subDamage[i].absorb;
      }
  
@@ -13430,7 +13504,7 @@ index 00986af9e..02647ff73 100644
      uint32 totalAbsorb = 0;
      uint32 totalResist = 0;
  
-@@ -2711,6 +2799,19 @@ MeleeHitOutcome Unit::RollMeleeOutcomeAgainst(const Unit* pVictim, WeaponAttackT
+@@ -2711,6 +2803,19 @@ MeleeHitOutcome Unit::RollMeleeOutcomeAgainst(const Unit* pVictim, WeaponAttackT
      if (pVictim->GetCombatManager().IsInEvadeMode())
          return MELEE_HIT_EVADE;
  
@@ -13450,7 +13524,7 @@ index 00986af9e..02647ff73 100644
      Die<UnitCombatDieSide, UNIT_COMBAT_DIE_HIT, NUM_UNIT_COMBAT_DIE_SIDES> die;
      die.set(UNIT_COMBAT_DIE_MISS, CalculateEffectiveMissChance(pVictim, attType));
      if (pVictim->GetTypeId() == TYPEID_PLAYER && !pVictim->IsStandState() && CanCrit(attType))
-@@ -2829,6 +2930,13 @@ void Unit::SendMeleeAttackStop(const Unit& victim) const
+@@ -2829,6 +2934,13 @@ void Unit::SendMeleeAttackStop(const Unit& victim) const
  
  SpellMissInfo Unit::MeleeSpellHitResult(Unit* pVictim, SpellEntry const* spellInfo, uint32* heartbeatResistChance/* = nullptr*/)
  {
@@ -13464,7 +13538,7 @@ index 00986af9e..02647ff73 100644
      Die<UnitCombatDieSide, UNIT_COMBAT_DIE_HIT, NUM_UNIT_COMBAT_DIE_SIDES> die;
      die.set(UNIT_COMBAT_DIE_MISS, CalculateSpellMissChance(pVictim, SPELL_SCHOOL_MASK_NORMAL, spellInfo));
      die.set(UNIT_COMBAT_DIE_RESIST, CalculateSpellResistChance(pVictim, SPELL_SCHOOL_MASK_NORMAL, spellInfo));
-@@ -2924,6 +3032,25 @@ SpellMissInfo Unit::SpellHitResult(WorldObject* caster, Unit* pVictim, SpellEntr
+@@ -2924,6 +3036,25 @@ SpellMissInfo Unit::SpellHitResult(WorldObject* caster, Unit* pVictim, SpellEntr
  
          return SPELL_MISS_NONE;
      }
@@ -13490,7 +13564,7 @@ index 00986af9e..02647ff73 100644
      // !!!UNHACKME: Self-resists suppression hack for channeled spells until spellInfo execution is modernized with effectmasks: Drain Soul, Blizzard, RoF
      if (pVictim == caster && IsChanneledSpell(spellInfo))
      {
-@@ -2942,7 +3069,8 @@ SpellMissInfo Unit::SpellHitResult(WorldObject* caster, Unit* pVictim, SpellEntr
+@@ -2942,7 +3073,8 @@ SpellMissInfo Unit::SpellHitResult(WorldObject* caster, Unit* pVictim, SpellEntr
      // Reflect (when available)
      if (reflectable)
      {
@@ -13500,7 +13574,7 @@ index 00986af9e..02647ff73 100644
          if (roll_chance_combat(chance))
              return SPELL_MISS_REFLECT;
      }
-@@ -3101,6 +3229,8 @@ bool Unit::CanBlockInCombat(SpellSchoolMask weaponSchoolMask) const
+@@ -3101,6 +3233,8 @@ bool Unit::CanBlockInCombat(SpellSchoolMask weaponSchoolMask) const
      if (GetTypeId() == TYPEID_PLAYER)
      {
          const Player* player = (const Player*)this;
@@ -13509,7 +13583,7 @@ index 00986af9e..02647ff73 100644
          if (player->CanUseEquippedWeapon(OFF_ATTACK))
          {
              const Item* offhand = player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND);
-@@ -3574,6 +3704,8 @@ float Unit::GetCritMultiplier(SpellSchoolMask dmgSchoolMask, uint32 creatureType
+@@ -3574,6 +3708,8 @@ float Unit::GetCritMultiplier(SpellSchoolMask dmgSchoolMask, uint32 creatureType
          if (creatureTypeMask)
              bonus += GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_CRIT_PERCENT_VERSUS, creatureTypeMask); // Creature slaying
          multiplier *= (1.0f + (bonus * pct));
@@ -13518,7 +13592,7 @@ index 00986af9e..02647ff73 100644
      }
      // Apply spellInfo mods
      if (spell)
-@@ -3603,7 +3735,16 @@ uint32 Unit::CalculateCritAmount(const Unit *victim, uint32 amount, const SpellE
+@@ -3603,7 +3739,16 @@ uint32 Unit::CalculateCritAmount(const Unit *victim, uint32 amount, const SpellE
          return 0;
      const SpellSchoolMask schoolMask = GetSpellSchoolMask(entry);
      const uint32 creatureTypeMask = (victim ? victim->GetCreatureTypeMask() : 0);
@@ -13536,7 +13610,7 @@ index 00986af9e..02647ff73 100644
      const SpellDmgClass dmgClass = SpellDmgClass(entry->DmgClass);
      const float ignoreReduction = 0.0f;
      const float taken = (victim ? victim->GetCritTakenMultiplier(schoolMask, dmgClass, ignoreReduction, heal) : 1.0f);
-@@ -3628,7 +3769,12 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
+@@ -3628,7 +3773,12 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
          SubDamageInfo& subDamage = meleeInfo->subDamage[i];
          const uint32 amount = subDamage.damage;
          const SpellSchoolMask schoolMask = subDamage.damageSchoolMask;
@@ -13550,7 +13624,7 @@ index 00986af9e..02647ff73 100644
          const float taken = (victim ? victim->GetCritTakenMultiplier(schoolMask, dmgClass, ignoreReduction) : 1.0f);
          const uint32 outgoing = uint32(amount * multiplier);
          // Crit amount can't be less than normal hit
-@@ -3643,7 +3789,7 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
+@@ -3643,7 +3793,7 @@ uint32 Unit::CalculateCritAmount(CalcDamageInfo* meleeInfo) const
  
  float Unit::GetHitChance(WeaponAttackType attackType) const
  {
@@ -13559,7 +13633,7 @@ index 00986af9e..02647ff73 100644
  }
  
  float Unit::GetHitChance(SpellSchoolMask schoolMask) const
-@@ -3923,6 +4069,9 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
+@@ -3923,6 +4073,9 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
          {
              int32 amount = GetResistance(SpellSchools(school));
              int32 penetration = attacker ? attacker->GetResistancePenetration(SpellSchools(school)) : 0;
@@ -13569,7 +13643,7 @@ index 00986af9e..02647ff73 100644
  
              // Modify by penetration, but can't go negative with it
              int32 result = (amount - penetration);
-@@ -3945,6 +4094,21 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
+@@ -3945,6 +4098,21 @@ float Unit::CalculateEffectiveMagicResistancePercent(const Unit* attacker, Spell
          percent += (float(resistance) / skill) * 100;
          // Pre-3.0: multiplied by 0.75
          percent *= 0.75f;
@@ -13591,7 +13665,7 @@ index 00986af9e..02647ff73 100644
          // Bonus resistance percent by positive level difference when calculating damage hit for NPCs only
          if (!binary && GetTypeId() == TYPEID_UNIT && !HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_PLAYER_CONTROLLED))
              percent += (0.4f * std::max(int32(GetSkillMaxForLevel(attacker) - skill), 0));
-@@ -4976,6 +5140,11 @@ bool Unit::RemoveNoStackAurasDueToAuraHolder(SpellAuraHolder* holder)
+@@ -4976,6 +5144,11 @@ bool Unit::RemoveNoStackAurasDueToAuraHolder(SpellAuraHolder* holder)
                  || (holder->GetTriggeredBy() && holder->GetTriggeredBy()->Id == existingSpellId))
              continue;
  
@@ -13603,7 +13677,7 @@ index 00986af9e..02647ff73 100644
          bool unique = false;
          bool personal = false;
          if (spellId == existingSpellId)
-@@ -6097,7 +6266,7 @@ void Unit::SendAttackStateUpdate(CalcDamageInfo* calcDamageInfo) const
+@@ -6097,7 +6270,7 @@ void Unit::SendAttackStateUpdate(CalcDamageInfo* calcDamageInfo) const
  
      WorldPacket data(SMSG_ATTACKERSTATEUPDATE, (4 + 8 + 8 + 4) + 1 + (lines * (4 + 4 + 4 + 4 + 4)) + (4 + 4 + 4 + 4));
  
@@ -13612,7 +13686,7 @@ index 00986af9e..02647ff73 100644
      data << calcDamageInfo->attacker->GetPackGUID();
      data << calcDamageInfo->target->GetPackGUID();
      data << uint32(calcDamageInfo->totalDamage);                // Total damage
-@@ -7002,6 +7171,15 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, SpellEffectIndex
+@@ -7002,6 +7175,15 @@ int32 Unit::SpellBonusWithCoeffs(SpellEntry const* spellProto, SpellEffectIndex
              total += int32(ap_bonus * (GetTotalAttackPowerValue(IsSpellRequiresRangedAP(spellProto) ? RANGED_ATTACK : BASE_ATTACK) + ap_benefit));
          }
      }
@@ -13628,7 +13702,7 @@ index 00986af9e..02647ff73 100644
  
      if (benefit)
      {
-@@ -7050,7 +7228,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
+@@ -7050,7 +7232,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
  
      // Creature damage
      if (GetTypeId() == TYPEID_UNIT && !((Creature*)this)->IsPet())
@@ -13639,7 +13713,7 @@ index 00986af9e..02647ff73 100644
  
      AuraList const& mModDamagePercentDone = GetAurasByType(SPELL_AURA_MOD_DAMAGE_PERCENT_DONE);
      for (auto i : mModDamagePercentDone)
-@@ -7102,6 +7282,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
+@@ -7102,6 +7286,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellSchoolMask schoolMask, Spel
      if (Player* modOwner = GetSpellModOwner())
          modOwner->ApplySpellMod(spellInfo->Id, damagetype == DOT ? SPELLMOD_DOT : SPELLMOD_DAMAGE, tmpDamage);
  
@@ -13649,7 +13723,7 @@ index 00986af9e..02647ff73 100644
      return tmpDamage > 0 ? uint32(tmpDamage) : 0;
  }
  
-@@ -7167,6 +7350,13 @@ int32 Unit::SpellBaseDamageBonusDone(SpellSchoolMask schoolMask)
+@@ -7167,6 +7354,13 @@ int32 Unit::SpellBaseDamageBonusDone(SpellSchoolMask schoolMask)
                  DoneAdvertisedBenefit += int32(GetStat(usedStat) * i->GetModifier()->m_amount / 100.0f);
              }
          }
@@ -13663,7 +13737,7 @@ index 00986af9e..02647ff73 100644
      }
      return DoneAdvertisedBenefit;
  }
-@@ -7309,6 +7499,13 @@ int32 Unit::SpellBaseHealingBonusDone(SpellSchoolMask schoolMask)
+@@ -7309,6 +7503,13 @@ int32 Unit::SpellBaseHealingBonusDone(SpellSchoolMask schoolMask)
              AdvertisedBenefit += int32(GetStat(usedStat) * i->GetModifier()->m_amount / 100.0f);
          }
      }
@@ -13677,7 +13751,7 @@ index 00986af9e..02647ff73 100644
      return AdvertisedBenefit;
  }
  
-@@ -7598,6 +7795,9 @@ uint32 Unit::MeleeDamageBonusDone(Unit* victim, uint32 pdamage, WeaponAttackType
+@@ -7598,6 +7799,9 @@ uint32 Unit::MeleeDamageBonusDone(Unit* victim, uint32 pdamage, WeaponAttackType
      {
          if (Player* modOwner = GetSpellModOwner())
              modOwner->ApplySpellMod(spellInfo->Id, damagetype == DOT ? SPELLMOD_DOT : SPELLMOD_DAMAGE, tmpDamage);
@@ -13687,7 +13761,7 @@ index 00986af9e..02647ff73 100644
      }
  
      // bonus result can be negative
-@@ -8095,6 +8295,13 @@ int32 Unit::ModifyPower(Powers power, int32 dVal)
+@@ -8095,6 +8299,13 @@ int32 Unit::ModifyPower(Powers power, int32 dVal)
      if (dVal == 0)
          return 0;
  
@@ -13701,7 +13775,7 @@ index 00986af9e..02647ff73 100644
      int32 curPower = (int32)GetPower(power);
  
      int32 val = dVal + curPower;
-@@ -8404,6 +8611,9 @@ void Unit::UpdateSpeed(UnitMoveType mtype, bool forced, float ratio)
+@@ -8404,6 +8615,9 @@ void Unit::UpdateSpeed(UnitMoveType mtype, bool forced, float ratio)
      // for player case, we look for some custom rates
      if (GetTypeId() == TYPEID_PLAYER)
      {
