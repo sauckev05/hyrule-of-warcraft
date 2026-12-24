@@ -2063,3 +2063,11 @@ installed on the PC with models in `E:\.ollama` (unused).
     b984bc92), ZeldaControls.lua d153e48a (now e3a4a51d); prepared in the session's outputs/dstats. Backups to be
     mangosd.before-stab.exe, benilla.before-daggerstab.exe, ZeldaControls.lua.before-daggerstab (.before-stab taken).
     Supersedes the 50fede9b build. Third-swing total (3x or 1.5x a normal swing) still unanswered; default as built.
+
+## 2026-12-23 (evening) - INSTALLED: dagger stabs, dagger stats, third swing 1.5x a hit - commits 50fede9b, e6be8f84 (untested)
+  - User: "install it so i test it". mangosd.exe was unlocked (Server.log's last line 19:25:15, no "Halting process..."
+    line and no new crash dump: the window was probably just closed).
+  - mangosd e0d7a5da (backup mangosd.before-stab.exe 521cfb2c), benilla 03f806aa (benilla.before-daggerstab.exe
+    b984bc92), ZeldaControls.lua d153e48a (ZeldaControls.lua.before-daggerstab e3a4a51d). All md5-checked.
+  - Third swing left at the code default (each hit x1.5, about 3x a normal swing in all); Zelda.FinisherDamage = 0.75 in
+    mangosd.conf would make it 1.5x in all.
