@@ -2071,3 +2071,16 @@ installed on the PC with models in `E:\.ollama` (unused).
     b984bc92), ZeldaControls.lua d153e48a (ZeldaControls.lua.before-daggerstab e3a4a51d). All md5-checked.
   - Third swing left at the code default (each hit x1.5, about 3x a normal swing in all); Zelda.FinisherDamage = 0.75 in
     mangosd.conf would make it 1.5x in all.
+
+## 2026-12-23 (night) - PLANNED, nothing built: enemy damage by level + stamina / armor / resistance; enemy movement
+  - User: percentage heavy blows and shadow balls make armor and stamina useless, rework; wants easy at the start, harder
+    by level; "Your curve is perfect but also add your preview suggestions having less health and armor under the level
+    range will hit harder, try to mix both"; also resistances, the enemies' normal spells and normal attacks.
+  - Checklist section "Enemy damage by level, stamina, armor and resistance" (before "Balance for the action combat"),
+    with the table. hit = share(level, rank) x typical health(level) x (1 - his reduction) / (1 - the typical one),
+    held to 0.5-1.5x the share of HIS max health, never over 60%. Swing = 1/6 of the heavy blow per 2.0 s, quick hit
+    1/4, spells 40-75%, a DoT 40% in all. Shadow ball Arcane -> Shadow. Raids expect 100 of their element.
+  - Typical values: solo-wow/tools/typical_gear.py (green/blue mail to 40, plate after; blues at 60; raid epics).
+  - Today's plain swings (enemy_swing_share.py, estimates): normal world enemies about 7% of a typical hero's health at
+    level 5 but 3% at 60 - backwards from what he wants.
+  - Enemy movement in combat: also on the checklist, before the disarm. PC was off: this entry is not on the PC copy yet.
