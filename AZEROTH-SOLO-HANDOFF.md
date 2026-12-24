@@ -2093,3 +2093,17 @@ installed on the PC with models in `E:\.ollama` (unused).
     Outfitting (bags, cloaks, quivers, armor kits, shirts); Skinning free, no profession slot; cloth and leather stay as
     materials; auction house gets one Armor category. User: "Add it to the action House and professions revamp".
     Agreed build order still to confirm: one armor type, enemy damage, enemy movement, disarm.
+
+## 2026-12-24 - disarm stage 2 - commit 882847a3 - BUILT, NOT YET INSTALLED (user's PC off)
+  - User: "We can build it now but we still need to finish the dagger mod and the disarm rules into the game first" -
+    order now: dagger test, disarm (2, 3), one armor type, enemy damage, enemy movement. Cloth and leather stay out;
+    their looks are kept for NPCs.
+  - ZeldaTryDisarm (ZeldaCommands.cpp): from ZeldaHeavyBlowLands when the blow landed and was not parried (heavy blow or
+    shadow ball; not stomps, quick hits or counterattacks): boss outside raids 100% (Zelda.DisarmBossHeavy), elite 25%
+    (Zelda.DisarmEliteHeavy); from Unit::DealMeleeDamage (ZeldaEnemyCritLands) a normal enemy's crit 1%
+    (Zelda.DisarmNormalCrit), once a fight. Sets m_zeldaDisarmedUntil for Zelda.DisarmTime (10000); dagger mode does the
+    rest. Ends by time, death or leaving combat; then Zelda.DisarmSafeTime (30000) with no new disarm. Zelda.Disarm = 0
+    turns it off. Raid bosses: stage 3. Log "zelda disarm:".
+  - To install: mangosd 06c11f73 over e0d7a5da (backup mangosd.before-disarm2.exe); in the session's outputs/disarm2.
+  - User asked whether the world is too big for one player and whether to keep only the Eastern Kingdoms: discussed, not
+    decided. Kalimdor holds Linken, Faelin (Zora Scale chapters), Durza, and the reworked WC, BFD, RFD and Sul'thraze.
