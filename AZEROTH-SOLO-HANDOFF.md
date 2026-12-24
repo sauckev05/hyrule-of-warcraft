@@ -2089,3 +2089,7 @@ installed on the PC with models in `E:\.ollama` (unused).
     545 / 686 at level 10 / 20 / 30 / 40 / 50 / 60; whole hero 670 / 1,210 / 1,810 / 2,530 / 3,300 / 4,150, now the
     damage table's typical armor. Cloth and leather are already removed by 007 (only 753 mail pieces under 40 and 619
     plate in use). Open: bring back cloth/leather with warrior stats (about 400 fixed-stat pieces, 700 with random stats).
+  - 2026-12-24, PLANNED (checklist, auction house and professions revamps): Tailoring + Leatherworking -> one profession,
+    Outfitting (bags, cloaks, quivers, armor kits, shirts); Skinning free, no profession slot; cloth and leather stay as
+    materials; auction house gets one Armor category. User: "Add it to the action House and professions revamp".
+    Agreed build order still to confirm: one armor type, enemy damage, enemy movement, disarm.
