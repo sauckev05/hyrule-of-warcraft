@@ -2084,3 +2084,8 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Today's plain swings (enemy_swing_share.py, estimates): normal world enemies about 7% of a typical hero's health at
     level 5 but 3% at 60 - backwards from what he wants.
   - Enemy movement in combat: also on the checklist, before the disarm. PC was off: this entry is not on the PC copy yet.
+  - Same night, PLANNED: one armor type (user: "remove the armor types cloth, leather, mail and plate ... all of those into
+    one category and scale the armor"). Armor by item level, slot, quality only; green chest about 107 / 195 / 295 / 417 /
+    545 / 686 at level 10 / 20 / 30 / 40 / 50 / 60; whole hero 670 / 1,210 / 1,810 / 2,530 / 3,300 / 4,150, now the
+    damage table's typical armor. Cloth and leather are already removed by 007 (only 753 mail pieces under 40 and 619
+    plate in use). Open: bring back cloth/leather with warrior stats (about 400 fixed-stat pieces, 700 with random stats).
