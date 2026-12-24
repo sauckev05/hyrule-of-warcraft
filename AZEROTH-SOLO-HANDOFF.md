@@ -2045,3 +2045,21 @@ installed on the PC with models in `E:\.ollama` (unused).
     asked which he wants; Zelda.FinisherDamage = 0.75 makes it 1.5x in all.
   - To install (CI solo 51219961734 green): mangosd 9899bfec (now 521cfb2c), ZeldaControls.lua d153e48a (now e3a4a51d);
     prepared in the session's outputs/stab. Waiting for the user to close the server and game.
+
+## 2026-12-23 - the dagger's stats count in dagger mode; dagger third swing in Benilla too - commit e6be8f84 - BUILT, NOT YET INSTALLED
+  - User: "the dagger mod still does the 3rd animation as spin instead of stab only, also make the dagger state be
+    counted" (read as: the dagger's stats). He tested the OLD build: mangosd 521cfb2c and ZeldaControls e3a4a51d were
+    still on the PC, 50fede9b had never been installed (server not closed).
+  - Player::ZeldaUpdateDaggerStats / ZeldaApplyDaggerStats (Player.cpp, m_zeldaDaggerStats in Player.h), called each
+    ZeldaPlayerUpdate: in dagger mode the slot dagger's stats, armor, resistances, on-equip effects and permanent
+    enchants go on; off again with the mode, the dagger, a new enchant or the dagger breaking. Removed by the recorded
+    entry / guid / enchants. _RemoveAllItemMods takes them off first. Conf Zelda.DaggerStatsAlways (code default 0): 1 =
+    also with a sword in hand. Temporary enchants (sharpening stones) not counted: their time only runs on equipped items.
+  - ZeldaDaggerWeaponDamage: all the dagger's damage lines + its weapon-damage enchants. The put-away sword's weapon-
+    damage enchant and its second damage line no longer count in dagger mode. The sword's other stats stay on while
+    disarmed. Chance-on-hit effects already worked (GetWeaponForAttack).
+  - Benilla combo_clip: main hand (2,15) -> Attack1HPierce 85 for steps 1-3, whatever the addon sends.
+  - To install (CI solo 51484611922, zelda 51484611873 green): mangosd e0d7a5da (now 521cfb2c), benilla 03f806aa (now
+    b984bc92), ZeldaControls.lua d153e48a (now e3a4a51d); prepared in the session's outputs/dstats. Backups to be
+    mangosd.before-stab.exe, benilla.before-daggerstab.exe, ZeldaControls.lua.before-daggerstab (.before-stab taken).
+    Supersedes the 50fede9b build. Third-swing total (3x or 1.5x a normal swing) still unanswered; default as built.
