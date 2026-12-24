@@ -281,6 +281,10 @@ pub(super) fn combo_clip(step: u8, main: Option<(u8, u8)>, race: u8, gender: u8)
         s if s >= 4 => return (58, 0), // the leaping two-handed strike, even with a one-hander
         _ => {}
     }
+    // a dagger only stabs, the third swing too (dagger mode, user 2026-12-22)
+    if main == Some((2, 15)) {
+        return (STAB_MAIN, 0);
+    }
     if step == 3 {
         // Heroic Strike's special strike; the play seam turns it unarmed with empty hands
         let special = if matches!(swing, 18 | 19) { 58 } else { 57 };
@@ -315,6 +319,9 @@ mod tests {
         assert_eq!(combo_clip(2, sword, 1, 0), (17, 1));
         assert_eq!(combo_clip(3, sword, 1, 0), (57, 0));
         assert_eq!(combo_clip(3, Some((2, 8)), 1, 0), (58, 0)); // two-handed sword
+        for step in 1..=3 {
+            assert_eq!(combo_clip(step, Some((2, 15)), 1, 0), (STAB_MAIN, 0)); // a dagger
+        }
         assert_eq!(combo_clip(1, sword, 2, 0), (17, 1)); // an orc's arcs are the other way round
         assert_eq!(combo_clip(4, sword, 1, 0), (58, 0)); // the leap, one-hander or not
         assert_eq!(combo_clip(11, sword, 1, 0), (KNEEL_SMASH_CLIP, 0)); // Earthbreaker's Kneel Smash
