@@ -2235,3 +2235,18 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Open: Cross Cut at about x1.9 for dual wield (offered twice, not answered).
   - patch-Z a13bb4e5 (.before-macespin d2838496), benilla d16d4c3e (benilla.before-macespin.exe b45e8576), 006 a7f3f3bf
     (server\006_mastery.sql.before-macespin 8a832b14). mangosd dde25804 unchanged.
+
+## 2026-12-25 (04:45) - Cross Cut x1.9, Shield Slam 100% of the shield's armor - commit 9ee9233e, INSTALLED (untested)
+  - User: "Yes cross cut increase it too 1.9, also make sure the right-left do the normal damage 1.0 from the four combo before
+    cross cut. Also make the shield charge attack scale back the shield 100% armor also adding the talent shield increase."
+  - HandleZeldaSlashCommand: the finisher of a dual wielder x1.9 (Zelda.CrossCutDamage), of the rest x1.5
+    (Zelda.FinisherDamage, as before); swings 1-4 x1.0: main hand half + off hand half (Zelda.DualWieldDamage 0.5) = one
+    normal hit. The Cross Cut = main twice + off once, all halves, x1.9 = about 2.85 normal hits with two alike weapons.
+    (Correction: the off hand is about equal to the halved main hand, not half of it; the 5-swing combo at x1.5 cost about 7%,
+    at x1.9 it is about 2% over the old 3-swing one.)
+  - ZeldaShieldSlam: 100% of the shield's armor (Zelda.ShieldSlamArmor 1.0; was 75%), Toughness's +5% a point included as before
+    (125% at 5 points); the enemy's own armor still lowers it.
+  - None of the three settings is in the PC's mangosd.conf: the code's defaults apply. Navi's guide (023) says 100%, and five
+    swings with two weapons.
+  - mangosd 1779a2f0 (mangosd.before-crosscut19.exe dde25804), 023 0bcf2e48 (server\023_navi_guide.sql.before-crosscut19
+    9acd0075). Client, patch-Z, 006 unchanged.
