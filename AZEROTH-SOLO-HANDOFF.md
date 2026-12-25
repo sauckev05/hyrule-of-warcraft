@@ -2154,3 +2154,21 @@ installed on the PC with models in `E:\.ollama` (unused).
   - mangosd ca87accb (backup mangosd.before-ranged.exe de717688).
   - NOT built, concept sent for approval: solo-wow/tools/trail_render/render_trails.py (trails; shadow arrow, stock
     SpellVisual 3222 of Shadow Shot is a candidate; shadow knife). Benilla's weapon_trail.rs already draws WoW's trail.
+
+## 2026-12-24 (night) - weapon trails, shadow arrow, shadow knife - commits 9b8d3f0f, 539ae695, INSTALLED (untested)
+  - User: "concept looks fine continue. One-handed and two-handed reach leave as it is."
+  - Trails (Benilla weapon_trail.rs, creature_anim/driver.rs, zelda_swing.rs trail_hands): every blow of the hero's
+    (combo swings and stabs, the charged leaps, Guard Crush, the jump attack / plunge / Earthbreaker let go) arms the
+    weapon's own trail: axes (subclass 0, 1) red, maces (4, 5) brown, the rest white; brightest at the blade, not dimmed
+    at night. Spell trails (Whirlwind's spin, Heroic Strike's red) take the same colours on the hero, 0.9 s at most.
+    A weapon model without the $WTT/$WTB markers draws none. Other units keep WoW's own trails.
+  - Shadow arrow 40074 / knife 40075: clones of 40012 with Attributes + 2, SpellVisuals 7906 / 7907 (build_mastery
+    MISSILE_VISUALS), missiles from solo-wow/tools/shadow_shots.py: BlackShot_Missile's glow + our own arrow / knife
+    mesh, SpellVisualEffectName 2603 / 2604 (that DBC is now in patch-Z). Server: IsChargedShot, ZeldaChargedShotOf
+    (ZeldaShooter 2 = knife, 1 = arrow); red hands through the wind-up; same damage, block, roll, bounce and disarm as the
+    ball. Elites and bosses that shoot now make them at range (before, only those with mana made a ball).
+  - patch-Z rebuild order from now on: rebuild_spells_local.py, then shadow_shots.py only if the models change.
+  - mangosd c8edb794 (mangosd.before-shots.exe ca87accb), benilla c075dd9b (benilla.before-trails.exe 03f806aa), patch-Z
+    4f24b26a (.before-shots 5a83d706), 006 8a832b14 (server\006_mastery.sql.before-shots 66fc13ae).
+  - benilla-app's unit tests do not fit this workspace's memory (the linker is killed); the new models were read with
+    benilla-formats instead. 7da9fb65 (narrow stab, blink, nets) has not been played yet either.
