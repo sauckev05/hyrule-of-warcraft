@@ -922,6 +922,18 @@ pub(super) fn drive_animations(
             if drv.base_lock.refuses() {
                 continue;
             }
+            // Zelda of Warcraft: nothing the server sends hurries or follows the hero's own combo swing - a
+            // proc's strike, a dodge, a parry or a flinch would double its rate and then play after it. A
+            // leap or a shield bash (58, 59) still does.
+            if is_self
+                && forced.is_none()
+                && drv.zelda_swing
+                && super::zelda_swing::yields_to_combo(id)
+                && live_oneshot(&drv, &player, &tr, anims, catalog)
+                    .is_some_and(|(cur, _)| super::zelda_swing::is_combo_clip(cur))
+            {
+                continue;
+            }
             // The combat fast path (`0x5fe43c`–`0x5fe48b`): a combat clip over a live combat clip
             // is not armed; the current clip's rate doubles (op6 2.0) and the request parks in
             // `+0xd60`.

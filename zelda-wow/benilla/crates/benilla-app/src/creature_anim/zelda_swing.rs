@@ -262,6 +262,17 @@ pub(super) fn trail_hands(step: u8, id: u16) -> Option<u8> {
     }
 }
 
+/// The combo's own clips ([`combo_clip`], [`backpedal_stab`]).
+pub(super) fn is_combo_clip(id: u16) -> bool {
+    matches!(id, 16..=19 | 57 | 58 | 85 | 87 | 88 | 117 | CROSS_CUT_CLIP)
+}
+
+/// What the server may ask of the hero that must not touch a combo swing under way: a flinch, a swing, a
+/// parry or a block, a dodge, a proc's special strike.
+pub(super) fn yields_to_combo(id: u16) -> bool {
+    matches!(id, 10 | 16..=24 | 30 | 57 | 85..=88 | 117)
+}
+
 /// How long a held blow (the plunge, the jump attack, Earthbreaker) trails once it is let go.
 pub(super) const RELEASE_TRAIL_SECS: f32 = 0.5;
 

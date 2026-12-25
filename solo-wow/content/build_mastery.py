@@ -284,8 +284,10 @@ SPELLS = [
     # Mace Specialization's armor crush (ZeldaAfterMeleeHit): each mace hit lowers the enemy's armor by
     # the talent's points in percent, stacking up to five times - one spell per rank (40013 = rank 1
     # ... 40017 = rank 5), so every stack counts its full amount
+    # look 3362: Sunder Armor's mark on the enemy alone - its own (39) has the hero play Special1H, a spin after
+    # every mace hit (user, 2026-12-25)
     (40012 + rank, 11971, 'Crushing Blows', 'Lowers armor by $s1% per stack, up to 5 stacks.',
-     dict(EffectApplyAuraName1=101, EffectBasePoints1=-(rank + 1), EffectDieSides1=1, EffectMiscValue1=1, DmgClass=0,
+     dict(SpellVisual=3362, EffectApplyAuraName1=101, EffectBasePoints1=-(rank + 1), EffectDieSides1=1, EffectMiscValue1=1, DmgClass=0,
           PowerType=0, ManaCost=0, EquippedItemClass=-1, SpellFamilyName=0, SpellFamilyFlags=0,
           tooltip='Armor reduced by $s1% per stack.'))
     for rank in range(1, 6)
