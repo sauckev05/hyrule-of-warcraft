@@ -249,6 +249,21 @@ const VARIATIONS: [(u8, u8, [(u8, u8); 4]); 16] = [
 
 /// The combo swing `step` for a hero of `race`/`gender` holding `main` (`(class, subclass)` of the
 /// armed main hand): the animation id and the variation index among that id's clips.
+/// The hands whose weapon trails the combo's `step`, playing clip `id`: bit 0 the main hand, bit 1 the
+/// off hand (the off-hand stab alone; the third strike and the leaps, both). `None`: no blow (rolls,
+/// the rider's fist, Dash Step).
+pub(super) fn trail_hands(step: u8, id: u16) -> Option<u8> {
+    match step {
+        _ if id == STAB_OFF => Some(0b10),
+        1 | 2 => Some(0b01),
+        3 | 4 | 9 | 11 | 12 => Some(0b11),
+        _ => None,
+    }
+}
+
+/// How long a held blow (the plunge, the jump attack, Earthbreaker) trails once it is let go.
+pub(super) const RELEASE_TRAIL_SECS: f32 = 0.5;
+
 /// Zelda of Warcraft: walking backwards while facing the enemy (the locked target included), the combo's
 /// two slashes become stabs - the hero's own Attack1HPierce (85), whatever the weapon, and with two
 /// one-handers the second slash the off hand's AttackOffPierce (88). The third strike stays the special
@@ -311,6 +326,16 @@ pub(super) fn combo_clip(step: u8, main: Option<(u8, u8)>, race: u8, gender: u8)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blows_trail_and_dodges_do_not() {
+        assert_eq!(trail_hands(1, 17), Some(1));
+        assert_eq!(trail_hands(2, STAB_OFF), Some(2));
+        assert_eq!(trail_hands(3, 57), Some(3));
+        for dodge in [5, 6, 7, 8, 10, 13] {
+            assert_eq!(trail_hands(dodge, 0), None);
+        }
+    }
 
     #[test]
     fn the_combo_is_right_left_then_special() {

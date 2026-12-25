@@ -2251,10 +2251,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..3ffd5381b
+index 000000000..1d092d391
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9671 @@
+@@ -0,0 +1,9688 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2815,13 +2815,14 @@ index 000000000..3ffd5381b
 +    float const armyVsBoss = ZeldaArmyVsBoss(attacker, victim);
 +    if (armyVsBoss != 1.0f)
 +        return armyVsBoss;
-+    const uint32 HEAVY_BLOW = 40011, CHARGED_BOLT = 40012, FAIR_HEAVY_BLOW = 40057, FAIR_STOMP = 40059;
++    const uint32 HEAVY_BLOW = 40011, CHARGED_BOLT = 40012, FAIR_HEAVY_BLOW = 40057, FAIR_STOMP = 40059,
++                 SHADOW_ARROW = 40074, SHADOW_KNIFE = 40075;
 +    static float const rate = std::max(0.0f, sConfig.GetFloatDefault("Zelda.EnemyDamageRate", 1.0f));
 +    if (!attacker || !victim || attacker->GetTypeId() != TYPEID_UNIT || attacker->IsPlayerControlled())
 +        return 1.0f;
 +    if (victim->GetTypeId() != TYPEID_PLAYER && !victim->IsPlayerControlled())
 +        return 1.0f;
-+    if (spellInfo && (spellInfo->Id == HEAVY_BLOW || spellInfo->Id == CHARGED_BOLT || spellInfo->Id == FAIR_HEAVY_BLOW ||
++    if (spellInfo && (spellInfo->Id == HEAVY_BLOW || spellInfo->Id == CHARGED_BOLT || spellInfo->Id == SHADOW_ARROW || spellInfo->Id == SHADOW_KNIFE || spellInfo->Id == FAIR_HEAVY_BLOW ||
 +                      spellInfo->Id == FAIR_STOMP))
 +        return 1.0f;
 +    return rate;
@@ -7145,6 +7146,19 @@ index 000000000..3ffd5381b
 +// lands for a share of the hero's health and a blow knocks the hero down (Zelda.HeavyBlows).
 +static uint32 const HEAVY_BLOW = 40011;
 +static uint32 const CHARGED_BOLT = 40012;
++// the same charged shot for an enemy that shoots or throws (user, 2026-12-24): a shadow arrow, a shadow knife
++static uint32 const SHADOW_ARROW = 40074;
++static uint32 const SHADOW_KNIFE = 40075;
++static bool IsChargedShot(uint32 spellId)
++{
++    return spellId == CHARGED_BOLT || spellId == SHADOW_ARROW || spellId == SHADOW_KNIFE;
++}
++static uint8 ZeldaShooter(Creature const* c);
++static uint32 ZeldaChargedShotOf(Creature const* c)
++{
++    uint8 const shooter = ZeldaShooter(c);
++    return shooter == 2 ? SHADOW_KNIFE : shooter ? SHADOW_ARROW : CHARGED_BOLT;
++}
 +// Step 4 of the combat build order ("fair fights"), on the enemies Zelda.FairFightEntries names (Van
 +// Cleef, 639, first): their swings only chip (Zelda.LightSwingDamageRate) and their heavy blow is
 +// 40057, a 1.6 s wind-up told on the enemy itself - the Zelda client holds Heroic Strike's swing drawn
@@ -7411,7 +7425,7 @@ index 000000000..3ffd5381b
 +    // one windup at a time: none starts while another enemy is still winding one up at this hero
 +    for (Unit* attacker : player->getAttackers())
 +        if (Spell const* spell = attacker->GetCurrentSpell(CURRENT_GENERIC_SPELL))
-+            if (spell->m_spellInfo->Id == HEAVY_BLOW || spell->m_spellInfo->Id == CHARGED_BOLT ||
++            if (spell->m_spellInfo->Id == HEAVY_BLOW || IsChargedShot(spell->m_spellInfo->Id) ||
 +                spell->m_spellInfo->Id == FAIR_HEAVY_BLOW || spell->m_spellInfo->Id == FAIR_STOMP ||
 +                spell->m_spellInfo->Id == QUICK_HIT)
 +                return;
@@ -7473,7 +7487,7 @@ index 000000000..3ffd5381b
 +            continue;
 +        }
 +        bool const melee = c->CanReachWithMeleeAttack(player);
-+        bool const bolt = !melee && IsCasterCreature(c) && c->IsWithinDistInMap(player, 30.0f) && c->IsWithinLOSInMap(player);
++        bool const bolt = !melee && (IsCasterCreature(c) || ZeldaShooter(c)) && c->IsWithinDistInMap(player, 30.0f) && c->IsWithinLOSInMap(player);
 +        if (!melee && !bolt)
 +        {
 +            itr->second = now + 1000;
@@ -7509,14 +7523,14 @@ index 000000000..3ffd5381b
 +            itr->second = now + (step == 0 ? STRING_GAP_1_MS : STRING_GAP_2_MS);
 +            return;                                  // one at a time
 +        }
-+        uint32 spellId = melee ? (fair ? FAIR_HEAVY_BLOW : HEAVY_BLOW) : CHARGED_BOLT;
++        uint32 spellId = melee ? (fair ? FAIR_HEAVY_BLOW : HEAVY_BLOW) : ZeldaChargedShotOf(c);
 +        // the biggest bosses (boss-rank dragons and giants) stomp instead, half the time
 +        static bool const stomps = sConfig.GetBoolDefault("Zelda.BossStomp", true);
 +        if (spellId == FAIR_HEAVY_BLOW && stomps && threat == Threat::Boss &&
 +            (ZeldaTypeOf(c) == CREATURE_TYPE_DRAGONKIN || ZeldaTypeOf(c) == CREATURE_TYPE_GIANT) && urand(0, 1))
 +            spellId = FAIR_STOMP;
 +        c->SetFacingToObject(player);
-+        if (melee && fair)
++        if ((melee && fair) || spellId == SHADOW_ARROW || spellId == SHADOW_KNIFE)
 +            c->CastSpell(c, FAIR_WINDUP_GLOW, TRIGGERED_OLD_TRIGGERED);   // the hands glow red through the wind-up
 +        SpellCastResult const cast = c->CastSpell(player, spellId, TRIGGERED_NONE);
 +        if (melee && fair && cast != SPELL_CAST_OK)
@@ -7544,7 +7558,8 @@ index 000000000..3ffd5381b
 +        if (melee)
 +            player->GetSession()->SendAreaTriggerMessage("|cffff4040%s winds up a heavy blow - raise your shield!|r", c->GetName());
 +        else
-+            player->GetSession()->SendAreaTriggerMessage("|cffff4040%s charges a bolt - shield up or roll!|r", c->GetName());
++            player->GetSession()->SendAreaTriggerMessage("|cffff4040%s %s - shield up or roll!|r", c->GetName(),
++                spellId == SHADOW_ARROW ? "aims a shadow arrow" : spellId == SHADOW_KNIFE ? "readies a shadow knife" : "charges a shadow ball");
 +        return;                                  // one at a time
 +    }
 +}
@@ -7628,7 +7643,7 @@ index 000000000..3ffd5381b
 +    spell->m_zeldaChargeAlert = ObjectGuid();
 +    SpellEntry const* info = spell->m_spellInfo;
 +    Unit* caster = spell->GetCaster();
-+    if (!info || !caster || info->Id == HEAVY_BLOW || info->Id == CHARGED_BOLT || info->Id == FAIR_HEAVY_BLOW ||
++    if (!info || !caster || info->Id == HEAVY_BLOW || IsChargedShot(info->Id) || info->Id == FAIR_HEAVY_BLOW ||
 +        info->Id == FAIR_STOMP || info->Id == QUICK_HIT)
 +        return;                                 // these resolve themselves (ZeldaHeavyBlowLands)
 +    if (info->speed > 0.0f && caster->GetTypeId() == TYPEID_UNIT)
@@ -7705,13 +7720,13 @@ index 000000000..3ffd5381b
 +// bolt's look with the damage dealt as it lands. Both leave at once (an instant triggered cast, no cast time - the
 +// bolt's own cast time had held it back) and without the hero's casting pose (g_zeldaQuietCast); the stagger lands
 +// with the projectile, after its flight (distance / speed).
-+static void ZeldaBounceBack(Player* hero, Creature* caster, SpellEntry const* spell)
++static void ZeldaBounceBack(Player* hero, Creature* caster, SpellEntry const* spell, uint32 shot = CHARGED_BOLT)
 +{
 +    uint32 const damage = ZeldaBounceDamage(caster);
 +    hero->GetSession()->SendAreaTriggerMessage("|cff66ccffBounced it back!|r");
 +    TriggerCastFlags const flags = TriggerCastFlags(TRIGGERED_OLD_TRIGGERED | TRIGGERED_INSTANT_CAST |
 +                                                    TRIGGERED_IGNORE_GCD | TRIGGERED_IGNORE_COSTS);
-+    SpellEntry const* shown = spell ? spell : sSpellTemplate.LookupEntry<SpellEntry>(CHARGED_BOLT);
++    SpellEntry const* shown = spell ? spell : sSpellTemplate.LookupEntry<SpellEntry>(shot);
 +    g_zeldaQuietCast = true;
 +    if (spell)
 +    {
@@ -7724,18 +7739,18 @@ index 000000000..3ffd5381b
 +                              spell->Effect[2] == SPELL_EFFECT_SCHOOL_DAMAGE ? &bp[2] : nullptr, flags);
 +    }
 +    else
-+        hero->CastSpell(caster, CHARGED_BOLT, flags);         // only its look: it lands on no hero
++        hero->CastSpell(caster, shot, flags);         // only its look: it lands on no hero
 +    g_zeldaQuietCast = false;
 +    float const speed = shown && shown->speed > 0.0f ? shown->speed : 20.0f;
 +    uint32 const flightMs = uint32(hero->GetDistance(caster) / speed * 1000.0f);
-+    caster->m_events.AddEvent(new UnitLambdaEvent(*caster, [heroGuid = hero->GetObjectGuid(), damage, bolt = !spell](Unit& unit)
++    caster->m_events.AddEvent(new UnitLambdaEvent(*caster, [heroGuid = hero->GetObjectGuid(), damage, shot, bolt = !spell](Unit& unit)
 +    {
 +        Player* hero = unit.GetMap()->GetPlayer(heroGuid);
 +        if (!hero || !unit.IsAlive())
 +            return;
 +        if (bolt)
 +        {
-+            SpellNonMeleeDamage info(hero, &unit, CHARGED_BOLT, SPELL_SCHOOL_ARCANE);
++            SpellNonMeleeDamage info(hero, &unit, shot, SPELL_SCHOOL_ARCANE);
 +            info.damage = damage;
 +            Unit::SendSpellNonMeleeDamageLog(&info);
 +            Unit::DealSpellDamage(hero, &info, false, false);
@@ -7759,7 +7774,7 @@ index 000000000..3ffd5381b
 +    if (!attacker || !victim || !info || attacker->GetTypeId() != TYPEID_UNIT || attacker->IsPlayerControlled() ||
 +        victim->GetTypeId() != TYPEID_PLAYER)
 +        return damage;
-+    if (info->speed <= 0.0f || info->Id == CHARGED_BOLT || info->Id == HEAVY_BLOW || IsPositiveSpell(info))
++    if (info->speed <= 0.0f || IsChargedShot(info->Id) || info->Id == HEAVY_BLOW || IsPositiveSpell(info))
 +        return damage;
 +    Creature const* c = static_cast<Creature const*>(attacker);
 +    if (!IsCasterCreature(c) || !c->IsInWorld() || c->GetMap()->IsRaid() || ZeldaArmyVsBoss(attacker, victim) != 1.0f)
@@ -7796,7 +7811,7 @@ index 000000000..3ffd5381b
 +{
 +    if (!info || info->speed <= 0.0f)
 +        return false;
-+    if (info->Id == CHARGED_BOLT)
++    if (IsChargedShot(info->Id))
 +        return true;
 +    if (IsPositiveSpell(info))
 +        return false;
@@ -7809,6 +7824,8 @@ index 000000000..3ffd5381b
 +    if (!spell || !caster || !target || !flightMs || target->GetTypeId() != TYPEID_PLAYER ||
 +        caster->GetTypeId() != TYPEID_UNIT || caster->IsPlayerControlled() || !ZeldaBounceable(spell->m_spellInfo))
 +        return;
++    if (IsChargedShot(spell->m_spellInfo->Id))
++        caster->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);    // shot: the archer's hands stop glowing
 +    uint32 const now = WorldTimer::getMSTime();
 +    std::lock_guard<std::mutex> lock(s_incomingLock);
 +    auto& list = s_incoming[target->GetGUIDLow()];
@@ -7838,7 +7855,6 @@ index 000000000..3ffd5381b
 +    return false;
 +}
 +
-+static void ZeldaBounceBack(Player* hero, Creature* caster, SpellEntry const* spell);
 +static void ZeldaSwingCatch(Player* hero, ZeldaState& state)
 +{
 +    uint32 const now = WorldTimer::getMSTime();
@@ -7878,7 +7894,8 @@ index 000000000..3ffd5381b
 +                continue;
 +        }
 +        Unit::SendSpellMiss(c, hero, cand.second, SPELL_MISS_DEFLECT);
-+        ZeldaBounceBack(hero, c, cand.second == CHARGED_BOLT ? nullptr : sSpellTemplate.LookupEntry<SpellEntry>(cand.second));
++        ZeldaBounceBack(hero, c, IsChargedShot(cand.second) ? nullptr : sSpellTemplate.LookupEntry<SpellEntry>(cand.second),
++                        IsChargedShot(cand.second) ? cand.second : CHARGED_BOLT);
 +    }
 +}
 +
@@ -7890,7 +7907,7 @@ index 000000000..3ffd5381b
 +    Unit* caster = spell->GetCaster();
 +    if (!info || !caster || caster->GetTypeId() != TYPEID_UNIT || caster->IsPlayerControlled() || caster == target)
 +        return false;
-+    if (info->speed <= 0.0f || info->Id == CHARGED_BOLT || IsPositiveSpell(info))
++    if (info->speed <= 0.0f || IsChargedShot(info->Id) || IsPositiveSpell(info))
 +        return false;                               // a projectile, hostile, not the bolt (ZeldaHeavyBlowLands)
 +    if (info->Effect[0] != SPELL_EFFECT_SCHOOL_DAMAGE && info->Effect[1] != SPELL_EFFECT_SCHOOL_DAMAGE &&
 +        info->Effect[2] != SPELL_EFFECT_SCHOOL_DAMAGE)
@@ -7944,7 +7961,7 @@ index 000000000..3ffd5381b
 +
 +bool ZeldaToldAttack(uint32 spellId)
 +{
-+    return spellId == HEAVY_BLOW || spellId == CHARGED_BOLT || spellId == FAIR_HEAVY_BLOW || spellId == FAIR_STOMP ||
++    return spellId == HEAVY_BLOW || IsChargedShot(spellId) || spellId == FAIR_HEAVY_BLOW || spellId == FAIR_STOMP ||
 +           spellId == QUICK_HIT;
 +}
 +
@@ -8199,7 +8216,7 @@ index 000000000..3ffd5381b
 +    if (!spell)
 +        return false;
 +    uint32 const id = spell->m_spellInfo->Id;
-+    return id == HEAVY_BLOW || id == CHARGED_BOLT || id == FAIR_HEAVY_BLOW || id == FAIR_STOMP;
++    return id == HEAVY_BLOW || IsChargedShot(id) || id == FAIR_HEAVY_BLOW || id == FAIR_STOMP;
 +}
 +
 +static void ZeldaFlurryRush(Player* hero, Unit* enemy)
@@ -8339,7 +8356,7 @@ index 000000000..3ffd5381b
 +        ZeldaQuickHitLands(caster, target);
 +        return true;
 +    }
-+    if (spellId != HEAVY_BLOW && spellId != CHARGED_BOLT && spellId != FAIR_HEAVY_BLOW)
++    if (spellId != HEAVY_BLOW && !IsChargedShot(spellId) && spellId != FAIR_HEAVY_BLOW)
 +        return false;
 +    // step 7: a boss's string ends with its heavy blow, hit or not: winded (after the blow resolves below)
 +    struct WindAfter
@@ -8380,7 +8397,7 @@ index 000000000..3ffd5381b
 +    // spell bounce (step 6): the sword swung as the charged bolt arrives sends it back
 +    if (!melee && caster->GetTypeId() == TYPEID_UNIT && ZeldaBounceReady(hero, static_cast<Creature*>(caster), snapshot))
 +    {
-+        ZeldaBounceBack(hero, static_cast<Creature*>(caster), nullptr);
++        ZeldaBounceBack(hero, static_cast<Creature*>(caster), nullptr, spellId);
 +        return true;
 +    }
 +    if (snapshot.shield && inFront)
@@ -9568,7 +9585,7 @@ index 000000000..3ffd5381b
 +    Creature* c = enemy->GetTypeId() == TYPEID_UNIT ? static_cast<Creature*>(enemy) : nullptr;
 +    Threat const threat = c ? ThreatOf(c) : Threat::Elite;
 +    bool const bolt = c && IsCasterCreature(c);
-+    uint32 const spellId = bolt ? CHARGED_BOLT : FAIR_HEAVY_BLOW;
++    uint32 const spellId = bolt ? ZeldaChargedShotOf(c) : FAIR_HEAVY_BLOW;
 +    uint32 const damage = std::max<uint32>(1, uint32(hero->GetMaxHealth() * HeavyShare(threat)));
 +    SpellSchoolMask const mask = bolt ? SPELL_SCHOOL_MASK_ARCANE : SPELL_SCHOOL_MASK_NORMAL;
 +    SpellNonMeleeDamage info(enemy, hero, spellId, bolt ? SPELL_SCHOOL_ARCANE : SPELL_SCHOOL_NORMAL);

@@ -102,6 +102,7 @@ impl WeaponTrail {
                 alpha: 0,
                 duration_ms: 0,
                 start_ms: 0,
+                hero: false,
                 last_ms: 0,
             })
         });
@@ -116,6 +117,31 @@ impl WeaponTrail {
         swing.duration_ms = trail.duration_ms;
         swing.start_ms = now_ms;
         swing.last_ms = now_ms;
+        swing.hero = false;
+    }
+
+    /// Zelda of Warcraft: arm this hand with the hero's coloured trail for `duration_ms`.
+    pub(crate) fn arm_hero(&mut self, rgb: [u8; 3], duration_ms: u32, now_ms: u32) {
+        let packed = u32::from_be_bytes([HERO_ALPHA, rgb[0], rgb[1], rgb[2]]);
+        self.arm(TrailProc { packed, duration_ms }, now_ms);
+        if let Some(swing) = &mut self.swing {
+            swing.hero = true;
+        }
+    }
+}
+
+/// The hero trail's starting alpha (the reference's is 100), its strongest at the blade.
+const HERO_ALPHA: u8 = 210;
+/// A trail latched from a spell's visual (Whirlwind's runs 10 s) lasts at most this long on the hero.
+const HERO_MAX_MS: u32 = 900;
+
+/// Zelda of Warcraft: the colour of the trail behind every blow of the hero's, by weapon `(class,
+/// subclass)`: axes red, maces brown, swords and the rest white, as in Ocarina of Time (user, 2026-12-24).
+pub(crate) fn zelda_trail_rgb(weapon: (u8, u8)) -> [u8; 3] {
+    match weapon {
+        (2, 0 | 1) => [255, 46, 36],
+        (2, 4 | 5) => [176, 108, 48],
+        _ => [255, 255, 255],
     }
 }
 
@@ -137,6 +163,9 @@ struct Swing {
     duration_ms: u32,
     /// `+0x610`.
     start_ms: u32,
+    /// Zelda of Warcraft: the hero's own trail ([`zelda_trail_rgb`]): brightest at the blade, fading
+    /// toward its tail, and as bright by night as by day.
+    hero: bool,
     /// `+0x614`: the previous evaluation's time; the step takes the delta against it, not the
     /// elapsed time (`0x6c65c1`).
     last_ms: u32,
@@ -210,6 +239,14 @@ impl Swing {
             ));
             i += 2;
         }
+        if self.hero {
+            // the newest pair, at the blade, is the bright one
+            let pairs = strip.len().max(2) as f32 - 1.0;
+            let peak = f32::from(self.alpha) / 255.0;
+            for (k, pair) in strip.iter_mut().enumerate() {
+                pair.2 = peak * (k as f32 / pairs);
+            }
+        }
         // `6c669f`: full strength for the first half of the duration, then the decay.
         if elapsed > self.duration_ms / 2 {
             self.alpha = self
@@ -245,7 +282,13 @@ pub(crate) fn fire_weapon_trails(
     time: Res<Time>,
     mut arms: MessageReader<TrailArm>,
     mut latch: ResMut<TrailLatch>,
-    units: Query<(Entity, &crate::creature_anim::AnimDriver, &HeldAttached)>,
+    units: Query<(
+        Entity,
+        &crate::creature_anim::AnimDriver,
+        &HeldAttached,
+        Option<&crate::creature_anim::Wielded>,
+        Has<crate::net::SelfPlayer>,
+    )>,
     mut trails: Query<&mut WeaponTrail>,
 ) {
     for arm in arms.read() {
@@ -253,8 +296,35 @@ pub(crate) fn fire_weapon_trails(
         latch.0.insert(arm.entity, arm.trail);
     }
     let now_ms = time.elapsed().as_millis() as u32;
-    for (entity, drv, held) in &units {
+    for (entity, drv, held, wielded, hero) in &units {
+        // Zelda of Warcraft: the hero's blows trail in their weapon's colour, whatever the spell's own
+        let weapons = wielded
+            .filter(|_| hero)
+            .map(|w| [w.armed_main(), w.armed_off()]);
+        let mut arm_hero = |hands: u8, duration_ms: u32| {
+            let Some(weapons) = weapons else { return };
+            for (slot, weapon) in weapons.into_iter().enumerate() {
+                let Some(weapon) = weapon.filter(|(class, _)| *class == 2 && hands & (1 << slot) != 0)
+                else {
+                    continue;
+                };
+                if let Some(mut t) = held.spawned_slots()[slot].and_then(|r| trails.get_mut(r).ok()) {
+                    t.arm_hero(zelda_trail_rgb(weapon), duration_ms, now_ms);
+                }
+            }
+        };
+        if let Some((hands, seconds)) = drv.zelda_trail() {
+            latch.0.remove(&entity);
+            arm_hero(hands, (seconds * 1000.0) as u32);
+            continue;
+        }
         if !drv.started_anim() {
+            continue;
+        }
+        if weapons.is_some() {
+            if let Some(trail) = latch.0.remove(&entity) {
+                arm_hero(0b11, trail.duration_ms.min(HERO_MAX_MS));
+            }
             continue;
         }
         // `0x5fe4a0`: gated on a nonzero duration, which `TrailProc` only decodes for; the clear
@@ -314,6 +384,7 @@ fn draw_weapon_trails(
         let Some(swing) = trail.swing.as_mut() else {
             continue;
         };
+        let ambient = if swing.hero { [1.0; 3] } else { ambient };
         let (rgb, strip) = (swing.rgb, swing.step(now_ms, bottom, top));
         let Step::Strip(strip) = strip else {
             trail.swing = None;

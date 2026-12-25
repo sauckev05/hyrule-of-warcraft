@@ -101,6 +101,12 @@ KIT_VISUALS = {7898: (2719, [0, 0, 1666, 0, 0, 0]), 7899: (2719, [0, 1066, 1284,
                7900: (2719, [324, 0, 0, 0, 0, 0]),
                # the normal enemy's guard (7903): Shield Wall's look as its state kit
                GUARD_VISUAL: (SHIELD_WALL_VISUAL, [0, 0, 0, SHIELD_WALL_IMPACT_KIT, 0, 0])}
+# The shadow arrow (40074, visual 7906) and shadow knife (40075, visual 7907) archers and throwers wind up instead of the
+# shadow ball (user, 2026-12-24): Shadow Shot's visual (3222: no kits, so the client draws the shooter's own bow, gun or
+# throw), the shadow ball's burst on the hero (kit 219) and our own missiles - SpellVisualEffectName 2603 and 2604, built
+# by solo-wow/tools/shadow_shots.py. {new id: (stock visual, impact kit, missile effect name)}
+SHADOW_ARROW, SHADOW_KNIFE, SHADOW_ARROW_VISUAL, SHADOW_KNIFE_VISUAL = 40074, 40075, 7906, 7907
+MISSILE_VISUALS = {SHADOW_ARROW_VISUAL: (3222, 219, 2603), SHADOW_KNIFE_VISUAL: (3222, 219, 2604)}
 # Reforged in the Black Anvil (story.py): using the anvil starts a 30-second blacksmithing cast - Copper
 # Bracers' hammering at the anvil (SpellVisual 395), without its hammer, anvil, bars or bracers - and
 # its end completes the quest (ZeldaCommands.cpp, ZeldaGameObjectUse / ZeldaSpellFinished)
@@ -196,6 +202,15 @@ SPELLS = [
     (40012, 17393, 'Charged Bolt', 'A slow, heavy bolt. Raise your shield or roll away!',
      dict(Effect1=3, EffectBasePoints1=0, EffectDieSides1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
           InterruptFlags=0, School=6, SpellFamilyName=0, SpellFamilyFlags=0)),
+    # the same shot for enemies that shoot or throw (Attributes + 2: the ranged slot, so the bow, gun or knife is drawn)
+    (SHADOW_ARROW, 17393, 'Shadow Arrow', 'A charged arrow of shadow. Raise your shield or roll away!',
+     dict(Effect1=3, EffectBasePoints1=0, EffectDieSides1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
+          InterruptFlags=0, School=6, SpellFamilyName=0, SpellFamilyFlags=0, Attributes=589826,
+          SpellVisual=SHADOW_ARROW_VISUAL)),
+    (SHADOW_KNIFE, 17393, 'Shadow Knife', 'A charged knife of shadow. Raise your shield or roll away!',
+     dict(Effect1=3, EffectBasePoints1=0, EffectDieSides1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
+          InterruptFlags=0, School=6, SpellFamilyName=0, SpellFamilyFlags=0, Attributes=589826,
+          SpellVisual=SHADOW_KNIFE_VISUAL)),
     # the Vanquisher's Sword's equip effect (ZeldaCritHeal): each melee critical strike heals $s1% of
     # the hero's maximum health
     (40018, 9335, "Vanquisher's Mercy", 'Your melee critical strikes heal you for $s1% of your maximum health.',
@@ -1030,7 +1045,7 @@ def patch_spell_visual(path):
     f, rows, strings = read_dbc(path)
     assert f == 16, f
     rows = [r for r in rows if r[0] not in IMPACT_ONLY_VISUALS and r[0] not in CAST_ONLY_VISUALS
-            and r[0] not in STATE_ONLY_VISUALS and r[0] not in KIT_VISUALS]
+            and r[0] not in STATE_ONLY_VISUALS and r[0] not in KIT_VISUALS and r[0] not in MISSILE_VISUALS]
     byid = {r[0]: r for r in rows}
     for new_id, source in IMPACT_ONLY_VISUALS.items():
         row = list(byid[source])
@@ -1046,6 +1061,10 @@ def patch_spell_visual(path):
         row = list(byid[source])
         row[0] = new_id
         row[1:7] = kits
+        rows.append(row)
+    for new_id, (source, impact, missile) in MISSILE_VISUALS.items():
+        row = list(byid[source])
+        row[0], row[3], row[7] = new_id, impact, missile    # ImpactKit, MissileModel
         rows.append(row)
     for new_id, (source, cast_kit) in CAST_ONLY_VISUALS.items():
         row = list(byid[source])

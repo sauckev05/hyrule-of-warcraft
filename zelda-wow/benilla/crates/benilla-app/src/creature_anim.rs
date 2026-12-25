@@ -610,6 +610,12 @@ pub(crate) struct AnimDriver {
     /// `unit+0xd1c` in `PlayAnimation` (`0x5fe48e`), its single entry point, locomotion
     /// included, so starting to run starts Charge's trail.
     started_anim: bool,
+    /// Zelda of Warcraft: the hero's sword struck this frame (a combo swing, a stab, a charged blow let
+    /// go): `(hands, seconds)`, bit 0 the main hand, bit 1 the off hand. `weapon_trail` smears the
+    /// weapon's coloured trail behind it.
+    zelda_trail: Option<(u8, f32)>,
+    /// The hero held a raised blow (guard kinds 4 to 6) last frame.
+    zelda_raised: bool,
     /// A masked upper-body one-shot on the SpineLow overlay while the base drives the legs; a
     /// full-body one lives in `Mode::Swing` until locomotion transplants it here.
     overlay: Option<Overlay>,
@@ -717,6 +723,8 @@ impl Default for AnimDriver {
             sheath_byte: None,
             sheath_swap: None,
             started_anim: false,
+            zelda_trail: None,
+            zelda_raised: false,
             overlay: None,
             overlay_fade: None,
             wound: None,
@@ -765,6 +773,11 @@ impl AnimDriver {
     /// Whether this unit started an animation this frame.
     pub(crate) fn started_anim(&self) -> bool {
         self.started_anim
+    }
+
+    /// The hero's blow that started this frame ([`AnimDriver::zelda_trail`]).
+    pub(crate) fn zelda_trail(&self) -> Option<(u8, f32)> {
+        self.zelda_trail
     }
 
     /// Stands in for the driver's write in a consumer's test.

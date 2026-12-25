@@ -836,6 +836,7 @@ pub(super) fn drive_animations(
             drv.deferred = None;
         }
         // Zelda of Warcraft: the hero's sword-combo swing, last in the frame so it wins.
+        drv.zelda_trail = None;
         if is_self {
             if let Some(queue) = zelda_swings.as_deref_mut() {
                 if let Some(&(step, seconds)) = queue.0.last() {
@@ -852,11 +853,19 @@ pub(super) fn drive_animations(
                         .unwrap_or_else(|| {
                             super::zelda_swing::combo_clip(step, w.armed_main(), race, gender)
                         });
+                    drv.zelda_trail = super::zelda_swing::trail_hands(step, id)
+                        .map(|hands| (hands, if seconds > 0.0 { seconds } else { 0.6 }));
                     requests.push((id, None, Some((variation, seconds))));
                 }
                 queue.0.clear();
                 // the guard key's press: its clip once, at its own rate
                 let guard = &mut queue.1;
+                // the plunge, the jump attack, Earthbreaker let go: the blow comes down
+                let raised = matches!(guard.kind, 4..=6) && guard.held;
+                if drv.zelda_raised && !guard.held && !guard.cancel {
+                    drv.zelda_trail = Some((0b11, super::zelda_swing::RELEASE_TRAIL_SECS));
+                }
+                drv.zelda_raised = raised;
                 if guard.start {
                     guard.start = false;
                     let w = wielded.copied().unwrap_or_default();
