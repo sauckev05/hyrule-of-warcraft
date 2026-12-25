@@ -492,6 +492,7 @@ pub(super) fn drive_animations(
         let mounted = mount_display != 0;
         // Latched before the death override so an early return still consumes the edge: a unit
         // that mounts and dies in one frame must not arm Mount over Death later.
+        drv.zelda_trail = None; // one frame's blow, whichever way this pass leaves
         let mount_edge = std::mem::replace(&mut drv.mount_display, mount_display) != mount_display;
         // Nothing chosen yet: a corpse streamed in settles on its end pose.
         let first = drv.gait.is_none() && drv.mode == Mode::Gait;
@@ -836,7 +837,6 @@ pub(super) fn drive_animations(
             drv.deferred = None;
         }
         // Zelda of Warcraft: the hero's sword-combo swing, last in the frame so it wins.
-        drv.zelda_trail = None;
         if is_self {
             if let Some(queue) = zelda_swings.as_deref_mut() {
                 if let Some(&(step, seconds)) = queue.0.last() {
