@@ -851,7 +851,13 @@ pub(super) fn drive_animations(
                         .then(|| super::zelda_swing::backpedal_stab(step, w.armed_off()))
                         .flatten()
                         .unwrap_or_else(|| {
-                            super::zelda_swing::combo_clip(step, w.armed_main(), race, gender)
+                            super::zelda_swing::combo_clip(
+                                step,
+                                w.armed_main(),
+                                w.armed_off(),
+                                race,
+                                gender,
+                            )
                         });
                     drv.zelda_trail = super::zelda_swing::trail_hands(step, id)
                         .map(|hands| (hands, if seconds > 0.0 { seconds } else { 0.6 }));

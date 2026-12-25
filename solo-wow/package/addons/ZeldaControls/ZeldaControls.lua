@@ -301,6 +301,9 @@ end)
 -- nothing - and how long that takes follows the weapon's speed. Keep in step with the server's
 -- SlashDurationMs (ZeldaCommands.cpp).
 local COMBO_STEPS = 3
+-- Two weapons: right, left, right, left, then the Cross Cut with both (user, 2026-12-25). The client and the
+-- server know the three kinds of swing (1 right, 2 left, 3 the finishing blow); this is their order.
+local DUAL_COMBO = { 1, 2, 1, 2, 3 }
 local COMBO_CHAIN = 1.1          -- seconds after a swing ends that the next one still continues the combo
 local swingReadyAt = 0
 local comboStep = 0
@@ -317,6 +320,19 @@ local function MainHandTwoHanded()
 	if not id then return false end
 	local _, _, _, _, _, _, _, equipLoc = GetItemInfo(tonumber(id))
 	return equipLoc == "INVTYPE_2HWEAPON"
+end
+
+-- a one-handed weapon in each hand (never in dagger mode, where the dagger is alone)
+local function DualWielding()
+	if ZeldaDaggerMode or not GetInventoryItemLink("player", 16) or MainHandTwoHanded() then
+		return false
+	end
+	local _, _, id = string.find(GetInventoryItemLink("player", 17) or "", "item:(%d+)")
+	if not id then
+		return false
+	end
+	local _, _, _, _, _, _, _, equipLoc = GetItemInfo(tonumber(id))
+	return equipLoc == "INVTYPE_WEAPON" or equipLoc == "INVTYPE_WEAPONOFFHAND"
 end
 
 -- Flurry speeds every combo swing by its percentage (10% per rank step: 10/15/20/25/30) instead
@@ -369,10 +385,10 @@ function ZeldaControls_Slash()
 		if now < swingReadyAt then
 			return
 		end
-		flurryHand = 3 - (flurryHand == 1 and 1 or 2)   -- 1, 2, 1, 2...
+		flurryHand = 3 - (flurryHand == 1 and 1 or 2)   -- right, left, right, left until it ends
 		swingReadyAt = now + FLURRY_SWING
 		if ZeldaSwingAnim then
-			ZeldaSwingAnim(flurryHand, FLURRY_SWING)
+			ZeldaSwingAnim(ZeldaDaggerMode and 1 or flurryHand, FLURRY_SWING)
 			ZeldaControls_Command(".zslash " .. flurryHand .. " 1 0")
 		else
 			ZeldaControls_Command(".zslash " .. flurryHand .. " 0")
@@ -382,13 +398,15 @@ function ZeldaControls_Slash()
 	if now < swingReadyAt then
 		return
 	end
-	-- dagger mode only stabs: the first two swings in turn, never the finishing blow
-	local steps = ZeldaDaggerMode and 2 or COMBO_STEPS
+	-- dagger mode only stabs, never the finishing blow; two weapons take turns, then cross (DUAL_COMBO)
+	local dual = DualWielding()
+	local steps = ZeldaDaggerMode and 1 or dual and table.getn(DUAL_COMBO) or COMBO_STEPS
 	if now > swingReadyAt + COMBO_CHAIN or comboStep >= steps then
 		comboStep = 0
 	end
 	comboStep = comboStep + 1
-	local duration = ZeldaControls_SwingTime(comboStep)
+	local swing = dual and DUAL_COMBO[comboStep] or comboStep
+	local duration = ZeldaControls_SwingTime(swing)
 	swingReadyAt = now + duration
 	-- the Zelda of Warcraft client (Benilla) plays the exact swing; the stock client gets the
 	-- server's usual swing animation
@@ -396,10 +414,10 @@ function ZeldaControls_Slash()
 		-- in the air the press is the plunge only from double-jump height (Benilla says so); the
 		-- server takes the client's word, so a single jump just swings on both sides
 		local plunge = (ZeldaPlungeReady and ZeldaPlungeReady()) and 1 or 0
-		ZeldaSwingAnim(comboStep, duration)
-		ZeldaControls_Command(".zslash " .. comboStep .. " 1 " .. plunge)
+		ZeldaSwingAnim(swing, duration)
+		ZeldaControls_Command(".zslash " .. swing .. " 1 " .. plunge)
 	else
-		ZeldaControls_Command(".zslash " .. comboStep .. " 0")
+		ZeldaControls_Command(".zslash " .. swing .. " 0")
 	end
 end
 
@@ -762,6 +780,7 @@ flurryEvents:SetScript("OnEvent", function()
 		local ms = tonumber(string.sub(arg1, 9)) or 3000
 		flurryUntil = GetTime() + ms / 1000
 		flurryHand = 0
+		comboStep = 0                   -- the combo starts over after it
 		swingReadyAt = 0
 		flurryTint:SetAlpha(FLURRY_TINT_ALPHA)
 		flurryTint:Show()

@@ -142,6 +142,9 @@ pub(crate) const KNEEL_SMASH_CLIP: u16 = 156;
 /// Guard Crush (sequence 157, which patch-Z adds to the hero: solo-wow/tools/port_crush.py): the two-hander
 /// braced crosswise over Shield Bash's lunging legs, held through the ram, then back to the ready stance.
 pub(crate) const GUARD_CRUSH_CLIP: u16 = 157;
+/// The Cross Cut (sequence 158, which patch-Z adds to the hero: solo-wow/tools/port_cross.py): both
+/// weapons at once, an X before him - the dual-wield combo's finishing blow (user, 2026-12-25).
+pub(crate) const CROSS_CUT_CLIP: u16 = 158;
 /// Dash Step: the stock Dodge (30), the quick sidestep, sped up to the dash's hop.
 pub(crate) const DASH_STEP: (u16, usize) = (30, 0);
 /// Earthbreaker's charge (guard kind 6): the Kneel Smash held at its raised frame (200 of its 1500 ms,
@@ -247,14 +250,12 @@ const VARIATIONS: [(u8, u8, [(u8, u8); 4]); 16] = [
     (8, 1, [(1, 0), (1, 0), (1, 0), (1, 2)]), // TrollFemale
 ];
 
-/// The combo swing `step` for a hero of `race`/`gender` holding `main` (`(class, subclass)` of the
-/// armed main hand): the animation id and the variation index among that id's clips.
 /// The hands whose weapon trails the combo's `step`, playing clip `id`: bit 0 the main hand, bit 1 the
-/// off hand (the off-hand stab alone; the third strike and the leaps, both). `None`: no blow (rolls,
+/// off hand (its own slash or stab alone; the finishing strike and the leaps, both). `None`: no blow (rolls,
 /// the rider's fist, Dash Step).
 pub(super) fn trail_hands(step: u8, id: u16) -> Option<u8> {
     match step {
-        _ if id == STAB_OFF => Some(0b10),
+        _ if matches!(id, 87 | STAB_OFF | 117) => Some(0b10),
         1 | 2 => Some(0b01),
         3 | 4 | 9 | 11 | 12 => Some(0b11),
         _ => None,
@@ -279,8 +280,21 @@ pub(super) fn backpedal_stab(step: u8, off: Option<(u8, u8)>) -> Option<(u16, us
     }
 }
 
-pub(super) fn combo_clip(step: u8, main: Option<(u8, u8)>, race: u8, gender: u8) -> (u16, usize) {
+/// The combo swing `step` for a hero of `race`/`gender` holding `main` and `off` (`(class, subclass)` of the
+/// armed hands): the animation id and the variation index among that id's clips. With a weapon in each
+/// hand step 2 is the left hand's own slash (or stab) and step 3 the [`CROSS_CUT_CLIP`]; the addon strings
+/// them right, left, right, left, Cross Cut, and Flurry Rush right, left until it ends (user, 2026-12-25).
+pub(super) fn combo_clip(
+    step: u8,
+    main: Option<(u8, u8)>,
+    off: Option<(u8, u8)>,
+    race: u8,
+    gender: u8,
+) -> (u16, usize) {
     let swing = super::select::swing_anim_main(main);
+    let dual = main.is_some_and(|(class, _)| class == 2)
+        && off.is_some_and(|(class, _)| class == 2)
+        && !matches!(swing, 18 | 19);
     match step {
         // the dodge roll and the backflip (player::zelda_roll): Custom0/Custom1, which patch-Z
         // adds to the human male (solo-wow/tools/port_roll.py)
@@ -295,6 +309,14 @@ pub(super) fn combo_clip(step: u8, main: Option<(u8, u8)>, race: u8, gender: u8)
         13 => return DASH_STEP,
         s if s >= 4 => return (58, 0), // the leaping two-handed strike, even with a one-hander
         _ => {}
+    }
+    // dagger mode plays step 1 alone (the addon), so a weapon still in the left hand never shows there
+    if dual && step == 2 {
+        return (super::select::swing_anim_off(off), 0);
+    }
+    // only the hero's own model, the human male's, has the clip
+    if dual && step == 3 && (race, gender) == (1, 0) {
+        return (CROSS_CUT_CLIP, 0);
     }
     // a dagger only stabs, the third swing too (dagger mode, user 2026-12-22)
     if main == Some((2, 15)) {
@@ -340,18 +362,35 @@ mod tests {
     #[test]
     fn the_combo_is_right_left_then_special() {
         let sword = Some((2, 7));
-        assert_eq!(combo_clip(1, sword, 1, 0), (17, 0));
-        assert_eq!(combo_clip(2, sword, 1, 0), (17, 1));
-        assert_eq!(combo_clip(3, sword, 1, 0), (57, 0));
-        assert_eq!(combo_clip(3, Some((2, 8)), 1, 0), (58, 0)); // two-handed sword
+        assert_eq!(combo_clip(1, sword, None, 1, 0), (17, 0));
+        assert_eq!(combo_clip(2, sword, None, 1, 0), (17, 1));
+        assert_eq!(combo_clip(3, sword, None, 1, 0), (57, 0));
+        assert_eq!(combo_clip(3, Some((2, 8)), None, 1, 0), (58, 0)); // two-handed sword
         for step in 1..=3 {
-            assert_eq!(combo_clip(step, Some((2, 15)), 1, 0), (STAB_MAIN, 0)); // a dagger
+            assert_eq!(combo_clip(step, Some((2, 15)), None, 1, 0), (STAB_MAIN, 0)); // a dagger
         }
-        assert_eq!(combo_clip(1, sword, 2, 0), (17, 1)); // an orc's arcs are the other way round
-        assert_eq!(combo_clip(4, sword, 1, 0), (58, 0)); // the leap, one-hander or not
-        assert_eq!(combo_clip(11, sword, 1, 0), (KNEEL_SMASH_CLIP, 0)); // Earthbreaker's Kneel Smash
-        assert_eq!(combo_clip(12, sword, 1, 0), (GUARD_CRUSH_CLIP, 0)); // Guard Crush
-        assert_eq!(combo_clip(13, sword, 1, 0), DASH_STEP); // Dash Step
-        assert_eq!(combo_clip(8, sword, 1, 0), MOUNT_PUNCH); // the rider's fist on the mount
+        assert_eq!(combo_clip(1, sword, None, 2, 0), (17, 1)); // an orc's arcs are the other way round
+        assert_eq!(combo_clip(4, sword, None, 1, 0), (58, 0)); // the leap, one-hander or not
+        assert_eq!(combo_clip(11, sword, None, 1, 0), (KNEEL_SMASH_CLIP, 0)); // Earthbreaker's Kneel Smash
+        assert_eq!(combo_clip(12, sword, None, 1, 0), (GUARD_CRUSH_CLIP, 0)); // Guard Crush
+        assert_eq!(combo_clip(13, sword, None, 1, 0), DASH_STEP); // Dash Step
+        assert_eq!(combo_clip(8, sword, None, 1, 0), MOUNT_PUNCH); // the rider's fist on the mount
+    }
+
+    #[test]
+    fn two_weapons_take_turns_then_cross() {
+        let sword = Some((2, 7));
+        let axe = Some((2, 0));
+        assert_eq!(combo_clip(1, sword, axe, 1, 0), (17, 0));
+        assert_eq!(combo_clip(2, sword, axe, 1, 0), (87, 0)); // the left hand
+        assert_eq!(combo_clip(2, sword, Some((2, 15)), 1, 0), (STAB_OFF, 0)); // a dagger in it
+        assert_eq!(combo_clip(3, sword, axe, 1, 0), (CROSS_CUT_CLIP, 0));
+        assert_eq!(trail_hands(2, 87), Some(2));
+        assert_eq!(trail_hands(3, CROSS_CUT_CLIP), Some(3));
+        let shield = Some((4, 6));
+        assert_eq!(combo_clip(2, sword, shield, 1, 0), (17, 1)); // as before
+        assert_eq!(combo_clip(3, sword, shield, 1, 0), (57, 0));
+        // dagger mode, the sword hand's twin still held: step 1 alone, the stab
+        assert_eq!(combo_clip(1, Some((2, 15)), axe, 1, 0), (STAB_MAIN, 0));
     }
 }

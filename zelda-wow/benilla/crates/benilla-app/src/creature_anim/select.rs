@@ -526,6 +526,8 @@ pub(super) fn is_swing_id(id: u16) -> bool {
 /// armed; the playing one's rate doubles and the request defers.
 pub(super) fn is_combat_anim(id: u16) -> bool {
     matches!(id, 10 | 16..=24 | 30 | 36 | 57..=59 | 85..=88 | 95 | 117 | 118)
+        // Zelda of Warcraft: the hero's Cross Cut is a swing too
+        || id == super::zelda_swing::CROSS_CUT_CLIP
 }
 
 /// The client's CAST classifier (`0x5fcbb0`); with [`is_combat_anim`] it is the transplant test
@@ -724,6 +726,8 @@ fn is_class_a(id: u16) -> bool {
     matches!(id,
         2 | 8..=10 | 14..=36 | 46..=49 | 51..=74 | 76..=78 | 80..=90 | 105..=113 | 117 | 118
         | 122..=125 | 128..=130 | 133 | 134 | 136..=138 | 185 | 186 | 195)
+        // Zelda of Warcraft: the hero's Cross Cut, on the move over his running legs as every slash
+        || id == super::zelda_swing::CROSS_CUT_CLIP
 }
 
 /// The mount-set (`0x5fec80`'s byte table), the ids a mounted rider's request sends to the mount
@@ -751,6 +755,7 @@ pub(super) fn route_mounted(id: u16) -> MountedRoute {
 /// cast, so a jump-in-place cast replaces the hang full-body.
 fn is_combat(id: u16) -> bool {
     matches!(id, 10 | 16..=24 | 30 | 36 | 57..=59 | 85..=88 | 95 | 117 | 118)
+        || id == super::zelda_swing::CROSS_CUT_CLIP
 }
 
 /// The ids forced full-body whatever the state: the Death class {1, 6, 131, 132} (`0x5fda90`)

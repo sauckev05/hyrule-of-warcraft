@@ -1728,7 +1728,7 @@ def voice_files(voice_dir, files, work):
 def build_files(dbc_dir, stock_m2, face_dir, voice_dir, out_dir, ne_m2=None):
     """Every patch-Z file of the hero, and the server's three DBCs written into out_dir; with the
     night elf male's model, the double jump's front flip is ported onto the hero first (port_flip), then
-    Earthbreaker's Kneel Smash (port_kneel) and Guard Crush (port_crush) are added."""
+    Earthbreaker's Kneel Smash (port_kneel), Guard Crush (port_crush) and the Cross Cut (port_cross) are added."""
     os.makedirs(out_dir, exist_ok=True)
     if ne_m2:
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
@@ -1746,6 +1746,11 @@ def build_files(dbc_dir, stock_m2, face_dir, voice_dir, out_dir, ne_m2=None):
         crushed = os.path.join(out_dir, 'HumanMale-crush.m2')
         port_crush.port(stock_m2, crushed)
         stock_m2 = crushed
+        # the Cross Cut (sequence 158): the dual-wield combo's finishing blow, both weapons at once
+        import port_cross
+        crossed = os.path.join(out_dir, 'HumanMale-cross.m2')
+        port_cross.port(stock_m2, crossed)
+        stock_m2 = crossed
     sounds, mapping, files = sound_entries(dbc_dir)
     model_data = patch_model_data(os.path.join(dbc_dir, 'CreatureModelData.dbc'))
     display = patch_display_info(os.path.join(dbc_dir, 'CreatureDisplayInfo.dbc'))
