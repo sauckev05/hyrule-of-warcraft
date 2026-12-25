@@ -2113,3 +2113,13 @@ installed on the PC with models in `E:\.ollama` (unused).
 ## 2026-12-24 (evening) - INSTALLED: disarm stage 2 (untested) - commits 882847a3, 08aedb95
   - mangosd 2d794043 (backup mangosd.before-disarm2.exe e0d7a5da). Only the server changed. The dagger build of 12-23 had
     not been run yet (Server.log unchanged since 12-23 19:25): both are to be tested together.
+
+## 2026-12-24 (night) - TEST enemies for the disarm: .ztest boss|elite|caster|normal|off - commit fd3fa5fd, INSTALLED
+  - User: "make an enemy to test". Real entries at the hero's level, x5 health (normal x20): boss = Edwin VanCleef (639);
+    elite = Defias Overseer (634), a heavy blow every 5-7 s, the real 25%; caster = Defias Magician (1726), a shadow ball
+    every 5-7 s, disarms as a boss's (100%); normal = Defias Thug (38), every landed swing counts as a crit (10%, once a
+    fight). They leave 5 min out of combat or dead.
+  - mangosd de717688 (backup mangosd.before-ztestdisarm.exe 2d794043).
+  - TO REMOVE after the disarm is approved: HandleZeldaTestCommand (ZeldaCommands.cpp end, Chat.h, Chat.cpp "ztest" row);
+    ZeldaTestKind, s_zTestLock, s_zTestSpawns, ZeldaTestKindOf, ZeldaTestCritSwing (+ ZeldaCommands.h, its use in
+    Unit::DealMeleeDamage); the two "TEST (.ztest" lines in ZeldaEnemyMechanics and ZeldaTryDisarm.
