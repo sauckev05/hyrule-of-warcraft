@@ -2191,3 +2191,13 @@ installed on the PC with models in `E:\.ollama` (unused).
     channelling, stunned, staggered or rooted. Bosses still never blink.
   - mangosd dde25804 (mangosd.before-charge.exe c8edb794), benilla f5a56ce6 (benilla.before-charge.exe c075dd9b),
     ZeldaControls.lua 6e194d17 (.before-charge d153e48a). patch-Z and the SQL are unchanged.
+
+## 2026-12-25 (02:50) - dual-wield combo: concept sent, NOTHING BUILT
+  - User tested the charge / caster build: trails "so perfect" (25% stays). Trace: 22 blink looks, no complaint on the rest.
+  - Asked: dual wielding only, the combo should be right hand, left hand, then a finishing move (today 1 and 2 are both
+    Attack1H, 17, variations 0 and 1, the right hand; 3 is Special1H, 57).
+  - Concept solo-wow/tools/dual_render/render_dual_combo.py: swing 2 = AttackOff (87), already in the model; swing 3 A Cross
+    Cut (a new clip, 17's right arm + its mirror over 17's lunge; would be sequence 158 through a port_*.py), B Special2H (58),
+    C 57 as now. To change once picked: zelda_swing.rs combo_clip (needs the off hand) and trail_hands (step 2 = left hand).
+  - Damage today (unchanged by this): dual wielding, every swing strikes with both hands; the third, main hand twice + off
+    hand once, each x1.5.
