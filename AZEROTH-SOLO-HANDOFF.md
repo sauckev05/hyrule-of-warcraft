@@ -2109,3 +2109,7 @@ installed on the PC with models in `E:\.ollama` (unused).
     decided. Kalimdor holds Linken, Faelin (Zora Scale chapters), Durza, and the reworked WC, BFD, RFD and Sul'thraze.
   - 2026-12-24 00:38, user: "Raising it 10 % is perfect" - Zelda.DisarmNormalCrit default 10 (commit 08aedb95). Install
     mangosd 2d794043 instead of 06c11f73. "We can leave the map as it is": both continents stay, nothing cut.
+
+## 2026-12-24 (evening) - INSTALLED: disarm stage 2 (untested) - commits 882847a3, 08aedb95
+  - mangosd 2d794043 (backup mangosd.before-disarm2.exe e0d7a5da). Only the server changed. The dagger build of 12-23 had
+    not been run yet (Server.log unchanged since 12-23 19:25): both are to be tested together.
