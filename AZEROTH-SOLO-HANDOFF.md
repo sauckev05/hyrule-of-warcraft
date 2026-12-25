@@ -2201,3 +2201,21 @@ installed on the PC with models in `E:\.ollama` (unused).
     C 57 as now. To change once picked: zelda_swing.rs combo_clip (needs the off hand) and trail_hands (step 2 = left hand).
   - Damage today (unchanged by this): dual wielding, every swing strikes with both hands; the third, main hand twice + off
     hand once, each x1.5.
+
+## 2026-12-25 (03:20) - dual-wield combo: right, left, right, left, Cross Cut - commit dfdb7c0f, INSTALLED (untested)
+  - User: "pick A. Cross Cut. but for dual wield make extend the combo to right-left-right-left-cross cut so 5 combo and for
+    Flurry Rush is just right-left in a loop until it ends". Replaces the 3-swing plan of the entry above.
+  - Clip 158 Cross Cut in HumanMaleHero.m2 (solo-wow/tools/port_cross.py, also run by build_hero.build_files after
+    port_crush): Attack1H's lunge and right arm, the arm's mirror 40 ms later on the left, 35% of the spine's twist; 1.0 s,
+    the slash's event keys (swoosh 0.30, blow 0.40). patch-Z = installed 4f24b26a + that one file.
+  - Client: combo_clip takes the off hand; with two one-handers step 2 = the left hand's 87 (88 with a dagger, 117 a fist)
+    and step 3 = 158. trail_hands: 87 / 88 / 117 the left hand alone, step 3 both. 158 is a combat, CLASS_A id in select.rs:
+    on the run his legs keep running under it, as under a slash.
+  - ZeldaControls.lua: DUAL_COMBO = { 1, 2, 1, 2, 3 } (order only: the client and the server still know 1 right, 2 left,
+    3 finishing blow); DualWielding(); dagger mode sends step 1 alone; Flurry Rush right, left, the combo starts over after it.
+  - Server unchanged (mangosd dde25804): each swing still strikes with both hands, the finisher main twice + off once at x1.5.
+    One finisher in 5 swings instead of 3: about 9% less damage per second dual wielding (estimate, off hand = half the main).
+    Not compensated - offered to the user (a dual-only finisher of about x1.9 would bring it back).
+  - One-hander + shield, two-hander and dagger mode: as before.
+  - patch-Z d2838496 (.before-crosscut 4f24b26a), benilla b45e8576 (benilla.before-crosscut.exe f5a56ce6),
+    ZeldaControls.lua fd5324ac (.before-crosscut 6e194d17).
