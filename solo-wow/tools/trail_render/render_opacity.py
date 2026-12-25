@@ -38,7 +38,7 @@ def panel(ax, bg, tint, weapon, color, kind, peak, n=26, span=0.24, aid=17, f=0.
     if kind == 'mace': ax.add_patch(Circle(t, 0.13, fc='#8d8f96', ec='#444', zorder=9))
 
 SW = (RIGHT, 1.05, 0.18)
-ROWS = [('Now: 82%', 0.82), ('A: 40% (my pick)', 0.40), ('B: 25%', 0.25)]
+ROWS = [('Now: 82%', 0.82), ('A: 40%', 0.40), ('B: 25% (chosen)', 0.25)]
 COLS = [('Sword, day', '#5d7a4c', (.70, .70, .74), '#ffffff', None), ('Axe, day', '#5d7a4c', (.70, .70, .74), '#ff2e24', 'axe'),
         ('Mace, day', '#5d7a4c', (.70, .70, .74), '#b06c30', 'mace'), ('Sword, night', '#161b26', (.36, .38, .46), '#ffffff', None)]
 fig, ax = plt.subplots(3, 4, figsize=(15, 9.6)); fig.suptitle('How see-through the weapon trails are (concept)', fontsize=17)

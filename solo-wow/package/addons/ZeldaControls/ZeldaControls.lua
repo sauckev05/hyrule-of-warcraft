@@ -63,7 +63,7 @@ local function ChargeHoldFeet(on)
 end
 
 -- how solid the weapon trails are at the blade, 0 to 1 (the Zelda client's ZeldaTrailOpacity)
-local TRAIL_OPACITY = 0.40
+local TRAIL_OPACITY = 0.25   -- option B of the approved render (user, 2026-12-24)
 if ZeldaTrailOpacity then
 	ZeldaTrailOpacity(TRAIL_OPACITY)
 end

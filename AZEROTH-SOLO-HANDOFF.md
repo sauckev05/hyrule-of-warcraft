@@ -2172,3 +2172,22 @@ installed on the PC with models in `E:\.ollama` (unused).
     4f24b26a (.before-shots 5a83d706), 006 8a832b14 (server\006_mastery.sql.before-shots 66fc13ae).
   - benilla-app's unit tests do not fit this workspace's memory (the linker is killed); the new models were read with
     benilla-formats instead. 7da9fb65 (narrow stab, blink, nets) has not been played yet either.
+
+## 2026-12-25 (00:10) - charging stands still, casters run and blink freely, softer trails - commit 46cda66c + addon, INSTALLED (untested)
+  - User tested the night build ("test it what do you think?"): log + trace - eight disarms (VanCleef 5, thrower, archer,
+    caster 1 each), 10 s each, only stabs in all of them (no clip 57/58: the spin bug is gone); 17 shadow arrows / knives
+    landed or were bounced (9 of them bounced), nets and one blink seen.
+  - Asked: no moving while charging the Spin Attack or Earthbreaker, neither starts while moving or jumping; trails more
+    see-through; casters run, not walk, when backing off; casters blink without limit when he is close.
+  - Client: Lua verbs ZeldaOnTheMove() (0 standing, 1 moving, 2 in the air), ZeldaChargeHold(on) (Player::zelda_charging:
+    controller's may_translate off - no step, no jump, turning still works), ZeldaTrailOpacity(share).
+  - ZeldaControls.lua: a press on the move just swings; still held when he stops, the charge starts then. A press in the air
+    never charges. While charging: no roll, backflip, jump attack, Guard Crush or Dash Step. Letting go or a disarm frees
+    him. Shield Slam and the Charged Shot are as before (not asked for).
+  - Trails: TRAIL_OPACITY = 0.25 in ZeldaControls.lua (user picked B of solo-wow/tools/trail_render/render_opacity.py; it was
+    0.82; the client's own default is 0.40). Length and fade are unchanged. Change that one line to tune it, no build needed.
+  - Server (ZeldaCasterSpacing): MovePoint with FORCED_MOVEMENT_RUN (archers and throwers run too); BLINK_COOLDOWN_MS removed:
+    within 5 yd a caster blinks every time (cornered: tries again after 0.5 s). It cannot while winding up a shadow ball,
+    channelling, stunned, staggered or rooted. Bosses still never blink.
+  - mangosd dde25804 (mangosd.before-charge.exe c8edb794), benilla f5a56ce6 (benilla.before-charge.exe c075dd9b),
+    ZeldaControls.lua 6e194d17 (.before-charge d153e48a). patch-Z and the SQL are unchanged.
