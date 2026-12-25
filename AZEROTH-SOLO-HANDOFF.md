@@ -2219,3 +2219,20 @@ installed on the PC with models in `E:\.ollama` (unused).
   - One-hander + shield, two-hander and dagger mode: as before.
   - patch-Z d2838496 (.before-crosscut 4f24b26a), benilla b45e8576 (benilla.before-crosscut.exe f5a56ce6),
     ZeldaControls.lua fd5324ac (.before-crosscut 6e194d17).
+
+## 2026-12-25 (04:00) - the spin after mace hits is gone - commit 20e0ef8b, INSTALLED (untested)
+  - User tested the dual combo ("i tested it what do you think?"). Trace: the order is right (17 87 17 87 158), Flurry Rush
+    17 87 17 87..., only stabs while disarmed, 13 Cross Cuts (2 on the run). But Special1H (57, the old spin) was asked for by
+    the server after nearly every mace hit: Crushing Blows (40013-40017, Mace Specialization's armor crush, sent by
+    ZeldaAfterMeleeHit) had Sunder Armor's look 39, whose cast kit 324 plays 57. Over a live swing that doubles the swing's
+    rate and plays the spin after it. Same kind of bug as Bleeding Edge's bleed.
+  - Fix 1: build_mastery Crushing Blows SpellVisual = 3362 (the same mark on the enemy, impact kit 437, no cast kit; 375 has a
+    pose for the target, not used). The effect itself is unchanged.
+  - Fix 2: Benilla driver.rs: while a combo swing plays (zelda_swing::is_combo_clip) the server's flinch, swing, parry, block,
+    dodge and 57 (yields_to_combo) are dropped - they used to double the swing's rate too. 58 and 59 still pass.
+  - Damage seen (rough, disarms included): dual wield 363-497 per second, sword and shield 374-481, two-hander 726 (8 s only).
+  - Seen, not fixed: "zelda disarm" logged twice in one second (03:31:02): ZeldaTryDisarm does not check m_zeldaDisarmedUntil;
+    harmless (the same 10 s). Fix with the next server build.
+  - Open: Cross Cut at about x1.9 for dual wield (offered twice, not answered).
+  - patch-Z a13bb4e5 (.before-macespin d2838496), benilla d16d4c3e (benilla.before-macespin.exe b45e8576), 006 a7f3f3bf
+    (server\006_mastery.sql.before-macespin 8a832b14). mangosd dde25804 unchanged.
