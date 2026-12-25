@@ -130,7 +130,20 @@ impl WeaponTrail {
     }
 }
 
-/// The hero trail's starting alpha (the reference's is 100), its strongest at the blade.
+/// How solid the hero's trail is drawn at the blade, a share of 255 (user, 2026-12-24: 0.82 was too
+/// bright). Apart from [`HERO_ALPHA`], which also sets how long the trail is; the ZeldaControls addon can
+/// set another (`ZeldaTrailOpacity`).
+static HERO_OPACITY: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(102);
+
+pub(crate) fn set_hero_opacity(share: f32) {
+    HERO_OPACITY.store(
+        (share * 255.0) as u8,
+        std::sync::atomic::Ordering::Relaxed,
+    );
+}
+
+/// The hero trail's starting alpha (the reference's is 100): its length and how it fades, as every
+/// trail's; how solid it is drawn is [`HERO_OPACITY`].
 const HERO_ALPHA: u8 = 210;
 /// A trail latched from a spell's visual (Whirlwind's runs 10 s) lasts at most this long on the hero.
 const HERO_MAX_MS: u32 = 900;
@@ -242,7 +255,8 @@ impl Swing {
         if self.hero {
             // the newest pair, at the blade, is the bright one
             let pairs = strip.len().max(2) as f32 - 1.0;
-            let peak = f32::from(self.alpha) / 255.0;
+            let opacity = HERO_OPACITY.load(std::sync::atomic::Ordering::Relaxed);
+            let peak = f32::from(self.alpha) / f32::from(HERO_ALPHA) * f32::from(opacity) / 255.0;
             for (k, pair) in strip.iter_mut().enumerate() {
                 pair.2 = peak * (k as f32 / pairs);
             }

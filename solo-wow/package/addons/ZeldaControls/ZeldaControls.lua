@@ -47,8 +47,32 @@ daggerEvents:SetScript("OnEvent", function()
 	end
 end)
 
+-- Charging a Spin Attack or an Earthbreaker the hero stands still (the Zelda client's ZeldaChargeHold: he may
+-- turn, not walk or jump), and neither starts to charge while he moves or is in the air (user, 2026-12-24)
+local chargeHeld = false
+if ZeldaChargeHold then
+	ZeldaChargeHold(false)
+end
+local function ChargeHoldFeet(on)
+	if on ~= chargeHeld then
+		chargeHeld = on
+		if ZeldaChargeHold then
+			ZeldaChargeHold(on)
+		end
+	end
+end
+
+-- how solid the weapon trails are at the blade, 0 to 1 (the Zelda client's ZeldaTrailOpacity)
+local TRAIL_OPACITY = 0.40
+if ZeldaTrailOpacity then
+	ZeldaTrailOpacity(TRAIL_OPACITY)
+end
+
 function ZeldaControls_Command(cmd)
 	local base, key5 = string.gsub(cmd, " 5$", "")  -- key 5's rolls carry a " 5" for the server
+	if chargeHeld and (ROLL_KINDS[cmd] or ROLL_KINDS[base]) then
+		return                                       -- no roll, flip or jump attack out of a charge
+	end
 	if ROLL_KINDS[cmd] then
 		base, key5 = cmd, 1                          -- the locked-on moves: key 5 too
 	end
@@ -234,6 +258,14 @@ local spinWatch = CreateFrame("Frame", "ZeldaSpinWatch", UIParent)
 -- the press whose charge the server was told of (".zcharge": elites and bosses raise their counter guard)
 local chargeTold = nil
 spinWatch:SetScript("OnUpdate", function()
+	-- held while still moving (or after a hop): the charge starts over until he stands
+	if attackDownAt and not ebCharging and not spinCharging and ZeldaOnTheMove and ZeldaOnTheMove() > 0
+			and ChargedAttackName() ~= "Shield Slam" then
+		attackDownAt = GetTime()
+		spinBar:Hide()
+	end
+	-- (disarmed in the middle of a charge, his feet are free at once)
+	ChargeHoldFeet(attackDownAt ~= nil and not ZeldaDaggerMode and (ebCharging or spinCharging))
 	local downAt = attackDownAt or bowDownAt
 	if downAt and not spinBar:IsVisible() and GetTime() - downAt >= SPIN_BAR_DELAY then
 		spinBar:Show()
@@ -376,7 +408,8 @@ function ZeldaControls_Attack(state)
 		-- no charged attack can even start charging without its rage (Earthbreaker a full bar, the Spin Attack and
 		-- Shield Slam's charge their share): the press is just a swing (no bar, no pose), so holding the key never
 		-- wastes time
-		if SpinRageShort() or ZeldaDaggerMode then
+		-- pressed in the air it never charges (the server refuses that spin too)
+		if SpinRageShort() or ZeldaDaggerMode or (ZeldaOnTheMove and ZeldaOnTheMove() == 2) then
 			attackDownAt = nil
 		else
 			attackDownAt = GetTime()
@@ -410,6 +443,7 @@ function ZeldaControls_Attack(state)
 			ZeldaControls_Command(".zshine off")
 		end
 		attackDownAt = nil
+		ChargeHoldFeet(false)
 		spinBar:Hide()
 	end
 end
@@ -491,8 +525,8 @@ dashEvents:SetScript("OnEvent", function()
 end)
 
 function ZeldaControls_GuardMove()
-	if IsFalling and IsFalling() then
-		return
+	if chargeHeld or (IsFalling and IsFalling()) then
+		return                                       -- nor a Guard Crush or Dash Step out of a charge
 	end
 	if MainHandTwoHanded() then
 		ZeldaControls_Command(ZeldaLockOn and ".zcrush l" or ".zcrush")

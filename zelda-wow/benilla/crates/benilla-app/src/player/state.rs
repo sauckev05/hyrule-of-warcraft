@@ -331,6 +331,9 @@ pub(crate) struct Player {
     /// Zelda of Warcraft: the sword's plunge from the air - the body drops straight down at
     /// [`PLUNGE_SPEED`] until it lands ([`super::zelda_roll`] starts it).
     pub(super) zelda_plunge: bool,
+    /// A Spin Attack or an Earthbreaker is charging (the addon's `ZeldaChargeHold`): the feet stay
+    /// put, the body may turn ([`super::zelda_roll`] reads it from the script).
+    pub(super) zelda_charging: bool,
     /// Free-fly (`F`): the camera moves on its own and the avatar/server position is frozen.
     pub(crate) detached: bool,
     /// `SMSG_CLIENT_CONTROL_UPDATE` with `allowMove = 0` named the unit we drive: us, while someone

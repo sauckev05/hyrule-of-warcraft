@@ -495,6 +495,12 @@ pub(crate) struct Model {
     pub(crate) battlefield_leave_requests: u32,
     /// Zelda of Warcraft: `ZeldaPlungeReady()`, pushed each frame: airborne and high enough to plunge.
     pub(crate) zelda_plunge_ready: bool,
+    /// Zelda of Warcraft: `ZeldaOnTheMove()`, pushed each frame: 0 standing, 1 moving, 2 in the air.
+    pub(crate) zelda_on_the_move: u8,
+    /// Zelda of Warcraft: `ZeldaChargeHold(on)`: a charge holds the hero's feet.
+    pub(crate) zelda_charge_hold: bool,
+    /// Zelda of Warcraft: `ZeldaTrailOpacity(share)`: how solid the hero's weapon trails are at the blade.
+    pub(crate) zelda_trail_opacity: Option<f32>,
     /// The battleground instance list and its scalars, as pushed.
     pub(crate) battlefield_list: super::battlefield_queue::BattlefieldListView,
     /// The selected instance id (`[0xb6eba0]`), not an index; written by `SetSelectedBattlefield`.
@@ -1229,6 +1235,9 @@ impl Model {
             battlefield_score_requests: 0,
             battlefield_leave_requests: 0,
             zelda_plunge_ready: false,
+            zelda_on_the_move: 0,
+            zelda_charge_hold: false,
+            zelda_trail_opacity: None,
             battlefield_list: Default::default(),
             battlefield_selected: 0,
             battlefield_slots: Default::default(),

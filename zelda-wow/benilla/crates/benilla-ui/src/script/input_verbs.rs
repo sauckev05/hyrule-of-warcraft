@@ -383,6 +383,33 @@ pub(super) fn install(lua: &Lua) -> mlua::Result<()> {
             Ok(model.zelda_plunge_ready)
         })?,
     )?;
+    // Zelda of Warcraft: `ZeldaOnTheMove()`: 0 standing (turning on the spot counts), 1 moving, 2 in the
+    // air. A Spin Attack or an Earthbreaker only starts to charge standing (user, 2026-12-24).
+    g.set(
+        "ZeldaOnTheMove",
+        lua.create_function(|lua, ()| {
+            let model = lua.app_data_ref::<Model>().expect("model app_data");
+            Ok(model.zelda_on_the_move)
+        })?,
+    )?;
+    // Zelda of Warcraft: `ZeldaChargeHold(on)`: while on, the hero can turn but not walk or jump.
+    g.set(
+        "ZeldaChargeHold",
+        lua.create_function(|lua, on: Option<bool>| {
+            let mut model = lua.app_data_mut::<Model>().expect("model app_data");
+            model.zelda_charge_hold = on.unwrap_or(false);
+            Ok(())
+        })?,
+    )?;
+    // Zelda of Warcraft: `ZeldaTrailOpacity(share)`: the hero's weapon trails at the blade, 0 to 1.
+    g.set(
+        "ZeldaTrailOpacity",
+        lua.create_function(|lua, share: f64| {
+            let mut model = lua.app_data_mut::<Model>().expect("model app_data");
+            model.zelda_trail_opacity = Some((share as f32).clamp(0.0, 1.0));
+            Ok(())
+        })?,
+    )?;
     // Zelda of Warcraft: `ZeldaGuardAnim(kind, held)`, the guard key: pressed (held true) or let go.
     g.set(
         "ZeldaGuardAnim",

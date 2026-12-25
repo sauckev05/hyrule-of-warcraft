@@ -201,6 +201,21 @@ fn tumble(
             && !player.server_riding
             && (player.zelda_double_used || player.fall_start_y - player.pos.y >= PLUNGE_MIN_DROP);
         script.set_zelda_plunge_ready(ready);
+        // the charge: may one start (ZeldaOnTheMove), does one hold the feet (ZeldaChargeHold)
+        use crate::creature_anim::move_flags as f;
+        let walking = player.move_flags
+            & (f::FORWARD | f::BACKWARD | f::STRAFE_LEFT | f::STRAFE_RIGHT)
+            != 0;
+        script.set_zelda_on_the_move(if player.airborne_since.is_some() && !player.swimming {
+            2
+        } else {
+            u8::from(walking || player.zelda_dash.is_some() || state.rolling.is_some())
+        });
+        let (charging, opacity) = script.zelda_charge_and_trail();
+        player.zelda_charging = charging;
+        if let Some(share) = opacity {
+            crate::weapon_trail::set_hero_opacity(share);
+        }
     }
     if let Some(sw) = swings.as_deref_mut() {
         let airborne = player.airborne_since.is_some()

@@ -17,13 +17,16 @@ const BEYOND_1_12: &[&str] = &[
     // Zelda of Warcraft (the maintainer's game on top of benilla): the verbs its own ZeldaControls
     // and ZeldaHUD addons call to drive the hero's moves, crest and dungeon map, and read whether a
     // sword press is the plunge. No stock or third-party addon looks for them.
+    "ZeldaChargeHold",
     "ZeldaDungeonMap",
     "ZeldaGuardAnim",
     "ZeldaLock",
+    "ZeldaOnTheMove",
     "ZeldaPlungeReady",
     "ZeldaRollAnim",
     "ZeldaSetCrest",
     "ZeldaSwingAnim",
+    "ZeldaTrailOpacity",
 ];
 
 /// `reference/1.12-globals.tsv`'s names.

@@ -120,6 +120,18 @@ impl super::UiScript {
         self.model_mut().zelda_plunge_ready = ready;
     }
 
+    /// Zelda of Warcraft: `ZeldaOnTheMove()`'s answer, pushed each frame.
+    pub fn set_zelda_on_the_move(&mut self, state: u8) {
+        self.model_mut().zelda_on_the_move = state;
+    }
+
+    /// Zelda of Warcraft: what the addon last asked of the client: a charge holding the hero's feet
+    /// (`ZeldaChargeHold`) and the weapon trails' opacity (`ZeldaTrailOpacity`).
+    pub fn zelda_charge_and_trail(&mut self) -> (bool, Option<f32>) {
+        let model = self.model_mut();
+        (model.zelda_charge_hold, model.zelda_trail_opacity)
+    }
+
     /// `RequestBattlefieldScoreData()` calls since the last drain.
     pub fn take_battlefield_score_requests(&mut self) -> u32 {
         std::mem::take(&mut self.model_mut().battlefield_score_requests)

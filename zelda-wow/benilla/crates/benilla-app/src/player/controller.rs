@@ -363,7 +363,9 @@ pub(super) fn control(
         // Zelda of Warcraft: a stun holds the feet as well as the turn, root packet or not (the
         // server's `SMSG_FORCE_MOVE_ROOT` can trail the flag, and a stun under a lowered guard
         // has been seen to let the hero walk).
-        let may_translate = mover.may_translate(player.modes.rooted || stunned);
+        // A Spin Attack or an Earthbreaker charging holds the feet too: no step, no jump, turning only.
+        let may_translate =
+            mover.may_translate(player.modes.rooted || stunned || player.zelda_charging);
         let mut axes = input::move_axes(
             binds,
             &buttons,

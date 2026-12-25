@@ -2251,10 +2251,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..1d092d391
+index 000000000..11193a75c
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9688 @@
+@@ -0,0 +1,9685 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -7994,11 +7994,10 @@ index 000000000..1d092d391
 +// KITE_COOLDOWN_MS before it backs off again. Out of sight or far off, it comes back to fight as before. Its mana is
 +// kept full while it fights the hero (user, 2026-12-20: hold ~20 yd, bosses stand, never out of mana).
 +// User, 2026-12-24: archers and throwers do the same, all of them casting on the move (only a shadow ball is made
-+// standing); and with the hero within CLOSE_TRICK yd, a caster blinks BLINK_DISTANCE yd away (every BLINK_COOLDOWN_MS), an
++// standing); and with the hero within CLOSE_TRICK yd, a caster blinks BLINK_DISTANCE yd away (every time: no cooldown), an
 +// archer nets him - he cannot move for NET_MS - and backs off (every NET_COOLDOWN_MS).
 +static float const CLOSE_TRICK = 5.0f;
 +static float const BLINK_DISTANCE = 18.0f;
-+static uint32 const BLINK_COOLDOWN_MS = 12000;
 +static uint32 const NET_COOLDOWN_MS = 15000;
 +static int32 const NET_MS = 3000;
 +static uint32 const ENEMY_BLINK = 14514;                // Blink: only its look
@@ -8156,14 +8155,12 @@ index 000000000..1d092d391
 +            else
 +            {
 +                Position to(pos.x, pos.y, pos.z, MapManager::NormalizeOrientation(std::atan2(player->GetPositionY() - pos.y, player->GetPositionX() - pos.x)));
-+                c->GetMotionMaster()->MovePoint(KITE_POINT_ID, to);     // it turns back to him there
++                c->GetMotionMaster()->MovePoint(KITE_POINT_ID, to, FORCED_MOVEMENT_RUN);   // it turns back to him there
 +            }
 +            {
 +                std::lock_guard<std::mutex> lock(s_kiteLock);
 +                s_kiting.insert(raw);
 +                s_kiteReady[raw] = now + KITE_COOLDOWN_MS;
-+                if (blink)
-+                    s_trickReady[raw] = now + BLINK_COOLDOWN_MS;
 +            }
 +            moved = true;
 +            break;
@@ -8173,7 +8170,7 @@ index 000000000..1d092d391
 +            std::lock_guard<std::mutex> lock(s_kiteLock);
 +            s_kiteReady[raw] = now + 1000;              // nowhere to go: try again in a moment
 +            if (blink)
-+                s_trickReady[raw] = now + 3000;
++                s_trickReady[raw] = now + 500;          // cornered
 +        }
 +    }
 +}
