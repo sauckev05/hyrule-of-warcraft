@@ -2231,8 +2231,7 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Fix 2: Benilla driver.rs: while a combo swing plays (zelda_swing::is_combo_clip) the server's flinch, swing, parry, block,
     dodge and 57 (yields_to_combo) are dropped - they used to double the swing's rate too. 58 and 59 still pass.
   - Damage seen (rough, disarms included): dual wield 363-497 per second, sword and shield 374-481, two-hander 726 (8 s only).
-  - Seen, not fixed: "zelda disarm" logged twice in one second (03:31:02): ZeldaTryDisarm does not check m_zeldaDisarmedUntil;
-    harmless (the same 10 s). Fix with the next server build.
+  - (An earlier note here of a disarm logged twice was a misreading: ZeldaTryDisarm already refuses while disarmed.)
   - Open: Cross Cut at about x1.9 for dual wield (offered twice, not answered).
   - patch-Z a13bb4e5 (.before-macespin d2838496), benilla d16d4c3e (benilla.before-macespin.exe b45e8576), 006 a7f3f3bf
     (server\006_mastery.sql.before-macespin 8a832b14). mangosd dde25804 unchanged.

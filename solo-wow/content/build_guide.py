@@ -21,7 +21,7 @@ PAGES = [
 
     # 1: controls
     "Your keys, $N! The number pad's 1-9 do the same thing.$B$B"
-    "1 - Sword. Tap to swing (three swings make a combo). Hold, then let go, for your stance's charge attack.$B"
+    "1 - Sword. Tap to swing (three swings make a combo, five with two weapons). Hold, then let go, for your stance's charge attack.$B"
     "2 - Bow, gun or crossbow. Tap to shoot while you keep moving, even on a mount. Hold to stop and charge "
     "a Charged Shot.$B"
     "3 - Shield. Hold to raise it. Without a shield you hold your weapon up to parry.$B"
@@ -37,7 +37,7 @@ PAGES = [
 
     # 2: combat
     "Fighting! My favorite part. Well, watching it.$B$B"
-    "Swing with 1. Your third swing in a row is a special strike. Hold 1 and let go when the bar turns green "
+    "Swing with 1. Your third swing in a row is a special strike (with two weapons the fifth, the Cross Cut). Hold 1 and let go when the bar turns green "
     "for your stance's charge attack. Every charge attack costs 50 rage (some armor sets make it cheaper), and "
     "Shield Slam and Leaping Strike need 2.5 seconds of rest between uses.$B$B"
     "Rage comes from hitting and being hit. You need it for your charge attacks.$B$B"
@@ -54,7 +54,7 @@ PAGES = [
     "Battle Stance - any weapon. Your charge attack is the Spin Attack, which hits everyone around you. With "
     "two weapons it hits twice as many times.$B$B"
     "Defensive Stance - a one-handed weapon and a shield (taking the stance picks them from your bags). Your "
-    "charge attack is Shield Slam: it hits for 75% of your shield's armor, then stuns enemies in front and "
+    "charge attack is Shield Slam: it hits for 100% of your shield's armor, then stuns enemies in front and "
     "silences their spells for 2 seconds.$B$B"
     "Berserker Stance - a two-handed weapon (picked from your bags too). Your charge attack is Leaping "
     "Strike: your attack power, through all armor, on every enemy in front. Each one that lands gives "

@@ -2251,10 +2251,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..11193a75c
+index 000000000..df35dca28
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9685 @@
+@@ -0,0 +1,9689 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -8653,7 +8653,10 @@ index 000000000..11193a75c
 +    t_staggerScale = finisher ? 1.5f : 1.0f;
 +    // the finishing blow: each of its hits (two of the main hand, one of the off hand) 1.5x a normal swing's damage
 +    static float const finisherDamage = std::max(0.0f, sConfig.GetFloatDefault("Zelda.FinisherDamage", 1.5f));
-+    t_finisherScale = finisher ? finisherDamage : 1.0f;
++    // two weapons: the Cross Cut, one swing in five, harder (user, 2026-12-25); the four before it are plain swings, each
++    // hand half its damage (Zelda.DualWieldDamage), so both together one normal hit
++    static float const crossCutDamage = std::max(0.0f, sConfig.GetFloatDefault("Zelda.CrossCutDamage", 1.9f));
++    t_finisherScale = !finisher ? 1.0f : style == Style::DualWield ? crossCutDamage : finisherDamage;
 +    for (Unit* unit : enemies)
 +    {
 +        bool inReach = player->IsWithinDistInMap(unit, stats.slashRange + unit->GetCombatReach());
@@ -8718,10 +8721,11 @@ index 000000000..11193a75c
 +    std::list<Unit*> enemies;
 +    CollectEnemies(player, reach.slashRange + 8.0f, enemies);
 +    Unit* selected = ObjectAccessor::GetUnit(*player, player->GetSelectionGuid());
-+    // Shield Slam adds the block value itself, so the strike as a whole is 75% of the shield's armor
++    // Shield Slam adds the block value itself, so the strike as a whole is the shield's whole armor (user, 2026-12-25:
++    // back to 100%, it was 75%)
 +    // (Toughness raises the shield's armor, and so the slam)
 +    (void)shield;
-+    const float SLAM_ARMOR_SHARE = 0.75f;
++    static float const SLAM_ARMOR_SHARE = std::max(0.0f, sConfig.GetFloatDefault("Zelda.ShieldSlamArmor", 1.0f));
 +    int32 const damage = std::max<int32>(1, int32(ZeldaShieldArmor(player) * SLAM_ARMOR_SHARE) -
 +                                             int32(player->GetShieldBlockValue()));
 +    uint32 hit = 0;
