@@ -2133,3 +2133,24 @@ installed on the PC with models in `E:\.ollama` (unused).
     it. Now visual 121 (Deep Wounds': the same impact kit 220, no cast kit). build_mastery.py, 006, patch-Z Spell.dbc.
   - Installed (server halted 20:31:52): patch-Z 5a83d706 (Data\patch-Z.MPQ.before-bleedlook c7ed24a2), 006 66fc13ae
     (server\006_mastery.sql.before-bleedlook ba19798c). mangosd, benilla unchanged. .ztest still in.
+
+## 2026-12-24 (late) - narrow dagger stab, ranged enemies on the move, blink, nets - commit 7da9fb65, INSTALLED (untested)
+  - User: dagger hit box very narrow, only in front, same range; casters stop casting when walking away - make them cast
+    while moving; blink far away when he gets very close; archers trap him; archers and throwers a shadow arrow / shadow
+    knife instead of a shadow ball; weapon trails as in Ocarina: white swords, red axes, brown maces; are one- and
+    two-handed reaches the same, if so make the two-hander's longer.
+  - Reach answer: not the same - two-hander 3.5 yd and 150 degrees, one-hander / dual wield 2.75 yd and 120. Unchanged.
+  - Dagger: InSwing / InStabLane - 0.5 yd either side of the facing line + the enemy's bounding radius (max 3), ahead
+    only, no exception for the selected enemy; reach 2.75 as before.
+  - Why casters stopped: UnitAI::UpdateAI's TYPE_PROXIMITY dropped the main spell for melee once the hero stood in melee
+    reach; OnSpellCastStateChange stopped the mover; Spell::update cancelled a cast on a position change; and
+    ZeldaCasterSpacing never moved a casting caster. All four now pass ZeldaRangedFoe (IsCasterCreature or
+    ZeldaShooter, fighting a player). Told attacks (ZeldaToldAttack: the shadow ball) and channels are still standing.
+  - ZeldaShooter: 200 entries from creature_ai_scripts / creature_spell_list casting a ranged-attribute spell with a
+    missile; 2 = throwers (Throw / Knife / Axe in the name), 1 = the rest. They back off as casters do (15 -> 20 yd).
+  - Within 5 yd: casters blink 18 yd (look of 14514, NearTeleportTo) every 12 s; shooters net him (6533, 3 s, a roll in
+    progress dodges it; no roll or Dash Step while netted) every 15 s. Bosses do neither.
+  - TEST kinds added: .ztest archer (Scarlet Scout 4281), .ztest thrower (Goblin Woodcarver 641) - remove with .ztest.
+  - mangosd ca87accb (backup mangosd.before-ranged.exe de717688).
+  - NOT built, concept sent for approval: solo-wow/tools/trail_render/render_trails.py (trails; shadow arrow, stock
+    SpellVisual 3222 of Shadow Shot is a candidate; shadow knife). Benilla's weapon_trail.rs already draws WoW's trail.
