@@ -1,3 +1,50 @@
+diff --git a/src/game/AI/BaseAI/UnitAI.cpp b/src/game/AI/BaseAI/UnitAI.cpp
+index d3d1cb9e2..52db57001 100644
+--- a/src/game/AI/BaseAI/UnitAI.cpp
++++ b/src/game/AI/BaseAI/UnitAI.cpp
+@@ -28,6 +28,7 @@
+ #include "World/World.h"
+ #include "MotionGenerators/MovementGenerator.h"
+ #include "Globals/ObjectMgr.h"
++#include "Chat/ZeldaCommands.h"
+ #include <limits>
+ 
+ static_assert(MAXIMAL_AI_EVENT_EVENTAI <= 32, "Maximal 32 AI_EVENTs supported with EventAI");
+@@ -359,7 +360,8 @@ void UnitAI::OnSpellCastStateChange(Spell const* spell, bool state, WorldObject*
+     // Creature should always stop before it will cast a non-instant spell
+     if (state)
+         if ((spell->GetCastTime() && spellInfo->InterruptFlags & SPELL_INTERRUPT_FLAG_MOVEMENT) || (IsChanneledSpell(spellInfo) && spellInfo->ChannelInterruptFlags & AURA_INTERRUPT_FLAG_MOVING))
+-            m_unit->InterruptMoving();
++            if (!ZeldaRangedFoe(m_unit) || ZeldaToldAttack(spellInfo->Id))  // Zelda of Warcraft: casts on the move
++                m_unit->InterruptMoving();
+ 
+     bool forceTarget = false;
+ 
+@@ -837,7 +839,7 @@ bool UnitAI::DoFlee(uint32 duration)
+ 
+ CanCastResult UnitAI::HandleSpellCastResult(CanCastResult result, SpellEntry const* spellInfo)
+ {
+-    if (m_rangedMode)
++    if (m_rangedMode && !ZeldaRangedFoe(m_unit))            // Zelda of Warcraft: too close is no reason to go hand to hand
+     {
+         if (m_currentRangedMode)
+         {
+@@ -1095,7 +1097,14 @@ void UnitAI::UpdateAI(const uint32 diff)
+     Unit* victim = m_unit->GetVictim();
+     if (m_rangedMode && victim && CanExecuteCombatAction())
+     {
+-        if (m_rangedModeSetting == TYPE_PROXIMITY || m_rangedModeSetting == TYPE_DISTANCER)
++        // Zelda of Warcraft: a caster or an archer keeps to its spells with the hero next to it (it used to drop them for
++        // its fists as soon as he stood in melee reach); ZeldaCasterSpacing moves it away
++        if (ZeldaRangedFoe(m_unit))
++        {
++            if (!m_currentRangedMode && m_mainSpellInfo && !IsMainSpellPrevented(m_mainSpellInfo))
++                SetCurrentRangedMode(true);
++        }
++        else if (m_rangedModeSetting == TYPE_PROXIMITY || m_rangedModeSetting == TYPE_DISTANCER)
+         {
+             if (!m_currentRangedMode && victim->IsImmobilizedState() && IsCombatMovement() && IsEligibleForDistancing() && !IsMainSpellPrevented(m_mainSpellInfo))
+                 DistanceYourself();
 diff --git a/src/game/AI/ScriptDevAI/scripts/eastern_kingdoms/blackrock_depths/blackrock_depths.cpp b/src/game/AI/ScriptDevAI/scripts/eastern_kingdoms/blackrock_depths/blackrock_depths.cpp
 index a494fea39..1e3a9ea37 100644
 --- a/src/game/AI/ScriptDevAI/scripts/eastern_kingdoms/blackrock_depths/blackrock_depths.cpp
@@ -2204,10 +2251,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..e916e8019
+index 000000000..3ffd5381b
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9522 @@
+@@ -0,0 +1,9671 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2559,6 +2606,25 @@ index 000000000..e916e8019
 +            case Style::Unarmed:   return "no weapon";
 +            default:               return "one-handed weapon";
 +        }
++    }
++
++    // the dagger's stab (user, 2026-12-24): as far as a one-hander, but only straight ahead - a lane STAB_LANE yd to
++    // either side of the line the hero faces, plus the enemy's own half width; no exception for the selected enemy
++    float const STAB_LANE = 0.5f;
++    bool InStabLane(Player* player, Unit* unit)
++    {
++        float const dx = unit->GetPositionX() - player->GetPositionX(), dy = unit->GetPositionY() - player->GetPositionY();
++        float const c = std::cos(player->GetOrientation()), s = std::sin(player->GetOrientation());
++        float const ahead = dx * c + dy * s, aside = std::fabs(dy * c - dx * s);
++        return ahead > 0.0f && aside <= STAB_LANE + std::min(unit->GetObjectBoundingRadius(), 3.0f);
++    }
++
++    // whether the sword press reaches this enemy's side: the weapon's cone (the selected enemy always), the dagger's lane
++    bool InSwing(Player* player, Unit* unit, float arc, Unit* selected)
++    {
++        if (player->m_zeldaDaggerMode)
++            return InStabLane(player, unit);
++        return player->HasInArc(unit, arc) || unit == selected;
 +    }
 +
 +    void CollectEnemies(Player* player, float range, std::list<Unit*>& out)
@@ -7104,7 +7170,7 @@ index 000000000..e916e8019
 +static uint32 const FAIR_STOMP = 40059;                // build_mastery.py FAIR_STOMP
 +static float const STOMP_REACH = 6.0f;                 // the Zelda client draws the ring at the same radius
 +// TEST (disarm, remove after it): the enemies ".ztest" summoned, by raw guid, and the kind each is
-+enum class ZeldaTestKind : uint8 { None, Boss, Elite, Caster, Normal };
++enum class ZeldaTestKind : uint8 { None, Boss, Elite, Caster, Normal, Shooter };
 +static std::mutex s_zTestLock;
 +static std::map<uint64, ZeldaTestKind> s_zTestSpawns;
 +
@@ -7838,12 +7904,88 @@ index 000000000..e916e8019
 +    return true;
 +}
 +
++// ------------------------------------------------------------------ archers and knife throwers
++// The enemies whose scripts fire a ranged weapon (a spell with the ranged attribute, from their AI scripts or spell
++// list): 2 for one that throws (knives, axes), 1 for bows, crossbows and guns.
++static uint8 ZeldaShooter(Creature const* c)
++{
++    static std::map<uint32, uint8> const shooters = []
++    {
++        std::map<uint32, uint8> found;
++        auto result = WorldDatabase.Query(
++            "SELECT a.creature_id, MIN(s.SpellName LIKE 'Throw%' OR s.SpellName LIKE '%Knife%' OR s.SpellName LIKE '%Axe%') "
++            "FROM creature_ai_scripts a JOIN spell_template s ON s.Id IN (IF(a.action1_type=11,a.action1_param1,0), "
++            "IF(a.action2_type=11,a.action2_param1,0), IF(a.action3_type=11,a.action3_param1,0)) "
++            "WHERE (s.Attributes & 2) AND s.speed > 0 GROUP BY a.creature_id "
++            "UNION SELECT c.entry, MIN(s.SpellName LIKE 'Throw%' OR s.SpellName LIKE '%Knife%' OR s.SpellName LIKE '%Axe%') "
++            "FROM creature_template c JOIN creature_spell_list l ON l.Id = c.SpellList JOIN spell_template s ON s.Id = l.SpellId "
++            "WHERE (s.Attributes & 2) AND s.speed > 0 GROUP BY c.entry");
++        if (result)
++            do
++            {
++                Field* fields = result->Fetch();
++                found[fields[0].GetUInt32()] = fields[1].GetUInt32() ? 2 : 1;
++            } while (result->NextRow());
++        sLog.outString("Zelda: %u enemies shoot or throw", uint32(found.size()));
++        return found;
++    }();
++    auto itr = shooters.find(c->GetEntry());
++    return itr == shooters.end() ? 0 : itr->second;
++}
++
++bool ZeldaRangedFoe(WorldObject const* object)
++{
++    if (!object || object->GetTypeId() != TYPEID_UNIT)
++        return false;
++    Creature const* c = static_cast<Creature const*>(object);
++    Unit const* victim = c->GetVictim();
++    return victim && victim->GetTypeId() == TYPEID_PLAYER && !c->IsPlayerControlled() && (IsCasterCreature(c) || ZeldaShooter(c));
++}
++
++bool ZeldaToldAttack(uint32 spellId)
++{
++    return spellId == HEAVY_BLOW || spellId == CHARGED_BOLT || spellId == FAIR_HEAVY_BLOW || spellId == FAIR_STOMP ||
++           spellId == QUICK_HIT;
++}
++
++// a spell's cast look (its visual's cast kit, and its missile to `target`) on an enemy, without casting it
++static void ZeldaEnemyVisual(Unit* unit, uint32 spellId, Unit* target)
++{
++    WorldPacket data(SMSG_SPELL_GO, 48);
++    data << unit->GetPackGUID();
++    data << unit->GetPackGUID();
++    data << uint32(spellId);
++    data << uint16(0x0100 | 0x0001);                    // CAST_FLAG_UNKNOWN9 | CAST_FLAG_HIDDEN_COMBATLOG
++    data << uint8(target ? 1 : 0);
++    if (target)
++        data << target->GetObjectGuid();
++    data << uint8(0);                                   // missed targets
++    if (target)
++    {
++        data << uint16(TARGET_FLAG_UNIT);
++        data << target->GetPackGUID();
++    }
++    else
++        data << uint16(TARGET_FLAG_SELF);
++    unit->SendMessageToSet(data, true);
++}
++
 +// ------------------------------------------------------------------ step 6: casters keep their distance
 +// A caster (IsCasterCreature) fighting the hero, not a boss: when the hero closes within KITE_TRIGGER yd it backs off
 +// until it is KITE_HOLD yd from him (at least KITE_MIN_STEP yd; never past KITE_LEASH yd from where its fight began,
 +// never to within KITE_PACK yd of enemies not yet fighting) and stands there to cast (its combat movement off);
 +// KITE_COOLDOWN_MS before it backs off again. Out of sight or far off, it comes back to fight as before. Its mana is
 +// kept full while it fights the hero (user, 2026-12-20: hold ~20 yd, bosses stand, never out of mana).
++// User, 2026-12-24: archers and throwers do the same, all of them casting on the move (only a shadow ball is made
++// standing); and with the hero within CLOSE_TRICK yd, a caster blinks BLINK_DISTANCE yd away (every BLINK_COOLDOWN_MS), an
++// archer nets him - he cannot move for NET_MS - and backs off (every NET_COOLDOWN_MS).
++static float const CLOSE_TRICK = 5.0f;
++static float const BLINK_DISTANCE = 18.0f;
++static uint32 const BLINK_COOLDOWN_MS = 12000;
++static uint32 const NET_COOLDOWN_MS = 15000;
++static int32 const NET_MS = 3000;
++static uint32 const ENEMY_BLINK = 14514;                // Blink: only its look
++static uint32 const ENEMY_NET = 6533;                   // Net: the thrown net and the root
 +static float const KITE_TRIGGER = 15.0f;
 +static float const KITE_HOLD = 20.0f;
 +static float const KITE_MIN_STEP = 5.0f;
@@ -7857,6 +7999,7 @@ index 000000000..e916e8019
 +{
 +    std::mutex s_kiteLock;
 +    std::unordered_map<uint64, uint32> s_kiteReady;     // by raw guid: when it may back off again
++    std::unordered_map<uint64, uint32> s_trickReady;    // by raw guid: when it may blink or throw its net again
 +    std::unordered_set<uint64> s_kiting;                // by raw guid: its combat movement is off (ours to put back)
 +}
 +
@@ -7905,29 +8048,65 @@ index 000000000..e916e8019
 +        Creature* c = static_cast<Creature*>(attacker);
 +        if (c->IsAlive() && IsCasterCreature(c) && c->GetPower(POWER_MANA) < c->GetMaxPower(POWER_MANA))
 +            c->SetPower(POWER_MANA, c->GetMaxPower(POWER_MANA));   // casters never run dry
-+        if (!c->IsAlive() || !c->AI() || !IsCasterCreature(c) || ThreatOf(c) == Threat::Boss || ZeldaCasterOutOfMana(c))
++        uint8 const shooter = ZeldaShooter(c);
++        if (!c->IsAlive() || !c->AI() || (!IsCasterCreature(c) && !shooter) || ThreatOf(c) == Threat::Boss || ZeldaCasterOutOfMana(c) ||
++            c->GetVictim() != player || c->GetEntry() / 1000 == 190)
 +            continue;
-+        if (c->IsNonMeleeSpellCasted(false) || c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL) ||
++        // it backs off with a spell half cast; a told wind-up and a channel are made standing
++        Spell const* casting = c->GetCurrentSpell(CURRENT_GENERIC_SPELL);
++        bool const busy = c->GetCurrentSpell(CURRENT_CHANNELED_SPELL) || (casting && ZeldaToldAttack(casting->m_spellInfo->Id));
++        if (busy || c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL) ||
 +            c->HasAura(40069 /* STAGGER_DOWN */) || c->HasAura(HEAVY_STAGGER) || !c->IsWithinDistInMap(player, KITE_TRIGGER))
 +            continue;
 +        uint64 const raw = c->GetObjectGuid().GetRawValue();
++        bool blink = false;
++        if (c->IsWithinDistInMap(player, CLOSE_TRICK) && !c->hasUnitState(UNIT_STAT_ROOT))
++        {
++            bool ready = false;
++            {
++                std::lock_guard<std::mutex> lock(s_kiteLock);
++                auto trick = s_trickReady.find(raw);
++                ready = trick == s_trickReady.end() || int32(now - trick->second) >= 0;
++                if (ready && shooter)
++                {
++                    s_trickReady[raw] = now + NET_COOLDOWN_MS;
++                    s_kiteReady[raw] = 0;               // and away it goes, now
++                }
++            }
++            if (ready && !shooter)
++                blink = true;
++            else if (ready && !player->hasUnitState(UNIT_STAT_ROOT))
++            {
++                c->SetFacingToObject(player);
++                ZeldaEnemyVisual(c, ENEMY_NET, player);
++                if (now < state.invulnerableUntil)
++                    player->GetSession()->SendAreaTriggerMessage("|cff66ff66Dodged the net!|r");
++                else
++                {
++                    ZeldaForceAura(player, c, ENEMY_NET, NET_MS);
++                    player->GetSession()->SendAreaTriggerMessage("|cffff5050Caught in a net!|r");
++                }
++            }
++        }
 +        {
 +            std::lock_guard<std::mutex> lock(s_kiteLock);
 +            auto ready = s_kiteReady.find(raw);
-+            if (ready != s_kiteReady.end() && int32(now - ready->second) < 0)
++            if (!blink && ready != s_kiteReady.end() && ready->second && int32(now - ready->second) < 0)
 +                continue;
 +        }
 +        // straight away from the hero first, then a little to either side
 +        Position const& start = c->GetCombatStartPosition();
 +        std::list<Unit*> around;                        // (not `near`: a Windows macro)
-+        float const step = std::max(KITE_MIN_STEP, KITE_HOLD - c->GetDistance(player));
++        float const step = blink ? BLINK_DISTANCE : std::max(KITE_MIN_STEP, KITE_HOLD - c->GetDistance(player));
 +        MaNGOS::AnyUnitInObjectRangeCheck check(c, step + KITE_PACK);
 +        MaNGOS::UnitListSearcher<MaNGOS::AnyUnitInObjectRangeCheck> searcher(around, check);
 +        Cell::VisitAllObjects(c, searcher, step + KITE_PACK);
 +        float const away = player->GetAngle(c);
 +        bool moved = false;
-+        for (float turn : { 0.0f, 0.5f, -0.5f, 1.0f, -1.0f })
++        for (float turn : { 0.0f, 0.5f, -0.5f, 1.0f, -1.0f, 1.6f, -1.6f, 2.4f, -2.4f })
 +        {
++            if (!blink && std::fabs(turn) > 1.0f)
++                break;                                  // only a blink may pass the hero
 +            Position pos;
 +            c->GetFirstCollisionPosition(pos, step, away + turn);
 +            if (c->GetDistance(pos.x, pos.y, pos.z) < step * 0.6f)
@@ -7950,11 +8129,24 @@ index 000000000..e916e8019
 +            if (pack)
 +                continue;
 +            c->AI()->SetCombatMovement(false, true);
-+            c->GetMotionMaster()->MovePoint(KITE_POINT_ID, pos.x, pos.y, pos.z);
++            if (blink)
++            {
++                c->InterruptNonMeleeSpells(false);
++                ZeldaEnemyVisual(c, ENEMY_BLINK, nullptr);
++                c->NearTeleportTo(pos.x, pos.y, pos.z, MapManager::NormalizeOrientation(std::atan2(player->GetPositionY() - pos.y, player->GetPositionX() - pos.x)));
++                ZeldaEnemyVisual(c, ENEMY_BLINK, nullptr);
++            }
++            else
++            {
++                Position to(pos.x, pos.y, pos.z, MapManager::NormalizeOrientation(std::atan2(player->GetPositionY() - pos.y, player->GetPositionX() - pos.x)));
++                c->GetMotionMaster()->MovePoint(KITE_POINT_ID, to);     // it turns back to him there
++            }
 +            {
 +                std::lock_guard<std::mutex> lock(s_kiteLock);
 +                s_kiting.insert(raw);
 +                s_kiteReady[raw] = now + KITE_COOLDOWN_MS;
++                if (blink)
++                    s_trickReady[raw] = now + BLINK_COOLDOWN_MS;
 +            }
 +            moved = true;
 +            break;
@@ -7963,6 +8155,8 @@ index 000000000..e916e8019
 +        {
 +            std::lock_guard<std::mutex> lock(s_kiteLock);
 +            s_kiteReady[raw] = now + 1000;              // nowhere to go: try again in a moment
++            if (blink)
++                s_trickReady[raw] = now + 3000;
 +        }
 +    }
 +}
@@ -8402,7 +8596,7 @@ index 000000000..e916e8019
 +        {
 +            if (!player->IsWithinDistInMap(unit, stats.slashRange + unit->GetCombatReach()))
 +                continue;
-+            if (!player->HasInArc(unit, stats.slashArc) && unit != selected)
++            if (!InSwing(player, unit, stats.slashArc, selected))
 +                continue;
 +            if (offHand)
 +                player->AttackerStateUpdate(unit, OFF_ATTACK, true);
@@ -8449,7 +8643,7 @@ index 000000000..e916e8019
 +    for (Unit* unit : enemies)
 +    {
 +        bool inReach = player->IsWithinDistInMap(unit, stats.slashRange + unit->GetCombatReach());
-+        bool inFront = player->HasInArc(unit, stats.slashArc) || unit == selected;
++        bool inFront = InSwing(player, unit, stats.slashArc, selected);
 +        if (!inReach || !inFront)
 +            continue;
 +        ZeldaSwing(player, unit, finisher ? 2 : 1);
@@ -9106,7 +9300,7 @@ index 000000000..e916e8019
 +        return true;
 +    }
 +    DismountToFight(player);            // a roll from the saddle: the hero jumps down and rolls
-+    if (!CanAct(player) || player->IsInWater())
++    if (!CanAct(player) || player->IsInWater() || player->HasAura(ENEMY_NET))   // a net holds him where he stands
 +        return true;
 +
 +    // optional direction: f (forward, default), l (left), r (right), b (back)
@@ -9854,7 +10048,7 @@ index 000000000..e916e8019
 +    Player* player = m_session->GetPlayer();
 +    if (ZeldaDaggerRefuses(player))                 // dagger mode: swing and roll only
 +        return true;
-+    if (!CanAct(player) || player->IsInWater() || !ZeldaDashStyle(player))
++    if (!CanAct(player) || player->IsInWater() || !ZeldaDashStyle(player) || player->HasAura(ENEMY_NET))
 +        return true;
 +    if (player->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR)))
 +        return true;
@@ -11679,6 +11873,8 @@ index 000000000..e916e8019
 +        { "boss",   ZeldaTestKind::Boss,   639,  8.0f,  5,  "Edwin VanCleef: his heavy blow always disarms" },
 +        { "elite",  ZeldaTestKind::Elite,  634,  8.0f,  5,  "a Defias Overseer: a heavy blow every 5-7 seconds, 25% disarm" },
 +        { "caster", ZeldaTestKind::Caster, 1726, 18.0f, 5,  "a Defias Magician: a shadow ball every 5-7 seconds, always disarms - stay at a distance" },
++        { "archer", ZeldaTestKind::Shooter, 4281, 18.0f, 5, "a Scarlet Scout: walk up to him and he nets you, then backs off" },
++        { "thrower", ZeldaTestKind::Shooter, 641, 18.0f, 5, "a Goblin Woodcarver: throws axes, and a net up close" },
 +        { "normal", ZeldaTestKind::Normal, 38,   8.0f,  20, "a Defias Thug: every hit counts as a crit, 10% disarm, once a fight" },
 +    };
 +    Player* player = m_session->GetPlayer();
@@ -11704,7 +11900,7 @@ index 000000000..e916e8019
 +            enemy = &e;
 +    if (!enemy)
 +    {
-+        SendSysMessage("Usage: .ztest boss, .ztest elite, .ztest caster, .ztest normal, .ztest off");
++        SendSysMessage("Usage: .ztest boss, elite, caster, archer, thrower, normal, off");
 +        for (TestEnemy const& e : enemies)
 +            PSendSysMessage("%s: %s", e.name, e.about);
 +        return true;
@@ -11732,10 +11928,10 @@ index 000000000..e916e8019
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..f369bbe05
+index 000000000..7628cb70b
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,389 @@
+@@ -0,0 +1,393 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -12086,6 +12282,10 @@ index 000000000..f369bbe05
 +void ZeldaEnemyChargeStopped(Unit* caster, ObjectGuid const& hero);
 +// Zelda of Warcraft: an enemy's heavy blow or charged bolt lands (true when spellId is one)
 +bool ZeldaHeavyBlowLands(Unit* caster, Unit* target, uint32 spellId);
++// a caster or an archer fighting a hero: it keeps casting while it moves and when he stands next to it
++bool ZeldaRangedFoe(WorldObject const* object);
++// a told wind-up (heavy blow, shadow ball...), which is made standing
++bool ZeldaToldAttack(uint32 spellId);
 +// Zelda of Warcraft: a charged shot (.zbow 1) strikes critically when it lands (true once, then cleared)
 +bool ZeldaChargedShotCrit(Unit* caster, SpellEntry const* spellInfo);
 +
@@ -14333,7 +14533,7 @@ index 591908ab5..5cb585b23 100644
      if (!noSpillover)
      {
 diff --git a/src/game/Spells/Spell.cpp b/src/game/Spells/Spell.cpp
-index bf5c5c578..a5e48b5f4 100644
+index bf5c5c578..37ebf3796 100644
 --- a/src/game/Spells/Spell.cpp
 +++ b/src/game/Spells/Spell.cpp
 @@ -47,6 +47,7 @@
@@ -14440,7 +14640,17 @@ index bf5c5c578..a5e48b5f4 100644
      InitializeDamageMultipliers();
  
      OnCast();
-@@ -3938,6 +3973,13 @@ void Spell::SendSpellStart() const
+@@ -3535,7 +3570,8 @@ void Spell::update(uint32 difftime)
+     }
+ 
+     // check if the player or unit caster has moved before the spell finished (exclude casting on vehicles)
+-    if ((m_trueCaster->IsUnit() && m_timer != 0) &&
++    // Zelda of Warcraft: a caster fighting a hero casts on the move (user, 2026-12-24)
++    if ((m_trueCaster->IsUnit() && m_timer != 0) && !ZeldaRangedFoe(m_trueCaster) &&
+             (m_castPositionX != m_trueCaster->GetPositionX() || m_castPositionY != m_trueCaster->GetPositionY() || m_castPositionZ != m_trueCaster->GetPositionZ()) &&
+             (m_spellInfo->Effect[EFFECT_INDEX_0] != SPELL_EFFECT_STUCK || !m_trueCaster->m_movementInfo.HasMovementFlag(MOVEFLAG_FALLINGFAR)))
+     {
+@@ -3938,6 +3974,13 @@ void Spell::SendSpellStart() const
  
  void Spell::SendSpellGo()
  {
@@ -14454,7 +14664,7 @@ index bf5c5c578..a5e48b5f4 100644
      // not send invisible spell casting
      if (!IsNeedSendToClient())
          return;
-@@ -3957,6 +3999,16 @@ void Spell::SendSpellGo()
+@@ -3957,6 +4000,16 @@ void Spell::SendSpellGo()
      if (m_CastItem)
          castFlags |= CAST_FLAG_UNKNOWN7;
  
@@ -14471,7 +14681,7 @@ index bf5c5c578..a5e48b5f4 100644
      WorldPacket data(SMSG_SPELL_GO, 53);                    // guess size
  
      if (m_CastItem)
-@@ -4450,6 +4502,9 @@ void Spell::TakeReagents()
+@@ -4450,6 +4503,9 @@ void Spell::TakeReagents()
      {
          if (m_spellInfo->Reagent[x] <= 0)
              continue;
@@ -14481,7 +14691,7 @@ index bf5c5c578..a5e48b5f4 100644
  
          uint32 itemid = m_spellInfo->Reagent[x];
          uint32 itemcount = m_spellInfo->ReagentCount[x];
-@@ -4675,6 +4730,10 @@ Unit* Spell::GetPrefilledUnitTargetOrUnitTarget(SpellEffectIndex effIndex) const
+@@ -4675,6 +4731,10 @@ Unit* Spell::GetPrefilledUnitTargetOrUnitTarget(SpellEffectIndex effIndex) const
  
  SpellCastResult Spell::CheckCast(bool strict)
  {
@@ -14492,7 +14702,7 @@ index bf5c5c578..a5e48b5f4 100644
      // check cooldowns to prevent cheating (ignore passive spells, that client side visual only)
      if (!m_ignoreCooldowns && !m_spellInfo->HasAttribute(SPELL_ATTR_PASSIVE)
              && !m_trueCaster->IsSpellReady(*m_spellInfo, m_CastItem ? m_CastItem->GetProto() : nullptr))
-@@ -5107,7 +5166,12 @@ SpellCastResult Spell::CheckCast(bool strict)
+@@ -5107,7 +5167,12 @@ SpellCastResult Spell::CheckCast(bool strict)
      }
  
      // not let players cast spells at mount (and let do it to creatures)
@@ -14506,7 +14716,7 @@ index bf5c5c578..a5e48b5f4 100644
              !IsPassiveSpell(m_spellInfo) && !m_spellInfo->HasAttribute(SPELL_ATTR_ALLOW_WHILE_MOUNTED))
      {
          if (m_caster->IsTaxiFlying())
-@@ -5553,9 +5617,15 @@ SpellCastResult Spell::CheckCast(bool strict)
+@@ -5553,9 +5618,15 @@ SpellCastResult Spell::CheckCast(bool strict)
                          return SPELL_FAILED_TRY_AGAIN;
  
                      lockId = go->GetGOInfo()->GetLockId();
@@ -14523,7 +14733,7 @@ index bf5c5c578..a5e48b5f4 100644
                      // check if its in use only when cast is finished (called from spell::cast() with strict = false)
                      if (!strict && go->IsInUse())
                          return SPELL_FAILED_CHEST_IN_USE;
-@@ -5998,6 +6068,10 @@ SpellCastResult Spell::CheckCast(bool strict)
+@@ -5998,6 +6069,10 @@ SpellCastResult Spell::CheckCast(bool strict)
          }
      }
  
@@ -14534,7 +14744,7 @@ index bf5c5c578..a5e48b5f4 100644
      // all ok
      return OnCheckCast(strict);
  }
-@@ -6202,7 +6276,7 @@ std::pair<float, float> Spell::GetMinMaxRange(bool strict)
+@@ -6202,7 +6277,7 @@ std::pair<float, float> Spell::GetMinMaxRange(bool strict)
      {
          if (m_spellInfo->HasAttribute(SPELL_ATTR_USES_RANGED_SLOT) && caster->GetTypeId() == TYPEID_PLAYER)
              if (Item* ranged = static_cast<Player*>(caster)->GetWeaponForAttack(RANGED_ATTACK))
@@ -14543,7 +14753,7 @@ index bf5c5c578..a5e48b5f4 100644
  
          if (Player* modOwner = caster->GetSpellModOwner())
              modOwner->ApplySpellMod(m_spellInfo->Id, SPELLMOD_RANGE, maxRange);
-@@ -6499,6 +6573,12 @@ SpellCastResult Spell::CheckItems()
+@@ -6499,6 +6574,12 @@ SpellCastResult Spell::CheckItems()
                      }
  
                      Powers power = Powers(m_spellInfo->EffectMiscValue[i]);
@@ -14556,7 +14766,7 @@ index bf5c5c578..a5e48b5f4 100644
                      if (target->GetPower(power) == target->GetMaxPower(power))
                      {
                          failReason = SPELL_FAILED_ALREADY_AT_FULL_POWER;
-@@ -6565,6 +6645,9 @@ SpellCastResult Spell::CheckItems()
+@@ -6565,6 +6646,9 @@ SpellCastResult Spell::CheckItems()
              {
                  if (m_spellInfo->Reagent[i] <= 0)
                      continue;
