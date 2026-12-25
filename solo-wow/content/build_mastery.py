@@ -242,7 +242,9 @@ SPELLS = [
           CastingTimeIndex=CAST_10_SECONDS)),
     # Bleeding Edge's bleed: Rend's look, 10 sec in 5 ticks; the core sets each tick's damage
     (BLEEDING_EDGE_BLEED, REND_TOP_RANK, 'Bleeding Edge', 'Bleeding.',
-     dict(DurationIndex=DURATION_10_SEC, EffectAmplitude1=2000, Stances=0, ManaCost=0, PowerType=0,
+     # Deep Wounds' look (visual 121): Rend's own (372) is the same splash on the enemy (impact kit 220) plus cast kit
+     # 324, the Special1H strike, which the hero's client played after every hit that bled (user, 2026-12-24)
+     dict(DurationIndex=DURATION_10_SEC, EffectAmplitude1=2000, Stances=0, ManaCost=0, PowerType=0, SpellVisual=121,
           SpellFamilyName=0, SpellFamilyFlags=0, tooltip='Bleeding.')),
     # Dual Wield Specialization's Enrage, two stacks a talent point: each swing uses one, always a hit
     # and a critical strike (12 sec)

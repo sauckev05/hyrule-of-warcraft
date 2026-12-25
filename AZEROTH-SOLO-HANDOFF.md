@@ -2123,3 +2123,13 @@ installed on the PC with models in `E:\.ollama` (unused).
   - TO REMOVE after the disarm is approved: HandleZeldaTestCommand (ZeldaCommands.cpp end, Chat.h, Chat.cpp "ztest" row);
     ZeldaTestKind, s_zTestLock, s_zTestSpawns, ZeldaTestKindOf, ZeldaTestCritSwing (+ ZeldaCommands.h, its use in
     Unit::DealMeleeDamage); the two "TEST (.ztest" lines in ZeldaEnemyMechanics and ZeldaTryDisarm.
+
+## 2026-12-24 (late) - disarm tested by the user; the stray spin strike after hits fixed
+  - User: "i tested it, what do you think?". Server.log: disarmed by VanCleef twice, the Overseer, the Magician and the
+    Thug's crit, 10 s each. A blow at 242 s that did not disarm was VanCleef's counterattack (by design). Dagger about
+    300 damage a second against about 500-600 with the swords (crits, dual wield).
+  - Found in zelda-trace.txt: anim 57 (Special1H) started about 0.5 s after stabs and after sword swings 1 and 2. Cause:
+    Bleeding Edge's bleed (40028) wore Rend's SpellVisual 372, whose cast kit 324 plays 57; every hit that bled queued
+    it. Now visual 121 (Deep Wounds': the same impact kit 220, no cast kit). build_mastery.py, 006, patch-Z Spell.dbc.
+  - Installed (server halted 20:31:52): patch-Z 5a83d706 (Data\patch-Z.MPQ.before-bleedlook c7ed24a2), 006 66fc13ae
+    (server\006_mastery.sql.before-bleedlook ba19798c). mangosd, benilla unchanged. .ztest still in.
