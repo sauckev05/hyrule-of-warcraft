@@ -2273,3 +2273,12 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Not built: a flying-sword animation (it appears in the ground as the boss strikes).
   - mangosd 72d18caa (mangosd.before-raiddisarm.exe 1779a2f0), 032 6bc76263 (server\032_daggers.sql.before-raiddisarm
     9121297c). Client, patch-Z unchanged.
+
+## 2026-12-25 (19:10) - raid boss disarm tested: it works; the blade is hard to see (concept sent, NOTHING BUILT)
+  - Log of ".ztest raid": thrown at 80/60/40/20%, 25 yd each time; 20 dagger hits took 11/13/16/11 s; from the stagger to the
+    pickup 13/8/9/4 s (the run alone is about 3 s), so the 5 s stagger ran out in three of four.
+  - User: "it was pretty hard to detect the dropped weapon since it blends with the surrounding texture. also the stagger
+    duration to let me find my weapon is very short. or is it fine?" Recommended: RAID_STAGGER_MS 5000 -> 8000.
+  - Concept solo-wow/tools/disarm_render/render_blade_mark.py: A glow + ring + blade 1.35x; B A + a pillar of golden light; C
+    (recommended) B + a golden arrow on the ground before the hero that points to it (the blade can land behind the camera).
+    Waiting for the user's pick; build the look and the 8 s together.
