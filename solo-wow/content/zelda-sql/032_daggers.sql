@@ -20,3 +20,9 @@ INSERT INTO `playercreateinfo_item` (`race`, `class`, `itemid`, `amount`)
 -- the rows the first version added go
 DELETE FROM `npc_trainer` WHERE `spell` = 2457 AND `entry` IN
     (SELECT `Entry` FROM `creature_template` WHERE `TrainerType` = 0 AND `TrainerClass` = 1);
+
+-- Stage 3 (2026-12-25): a raid boss knocks the hero's weapon away; this is how it stands in the ground - Onyxia's Ancient
+-- Heated Blade (179562, the Quel'Serrar quest) by look, but a plain object: nothing to click or loot, the hero takes
+-- his weapon by touching it (ZeldaCommands.cpp, ZeldaRaidDisarmUpdate).
+DELETE FROM `gameobject_template` WHERE `entry` = 191520;
+INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `size`) VALUES (191520, 5, 4175, 'Your Weapon', 2);

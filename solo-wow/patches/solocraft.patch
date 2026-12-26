@@ -2251,10 +2251,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..df35dca28
+index 000000000..fd2a10943
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9689 @@
+@@ -0,0 +1,9974 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2277,6 +2277,7 @@ index 000000000..df35dca28
 +#include <set>
 +#include <sstream>
 +#include "Common.h"
++#include "MotionGenerators/PathFinder.h"
 +#include "Chat/Chat.h"
 +#include "Chat/ZeldaCommands.h"
 +#include "Entities/Player.h"
@@ -2337,6 +2338,19 @@ index 000000000..df35dca28
 +        uint32 comboCount = 0;
 +        uint32 disarmSafeUntil = 0;                     // no new disarm before this (30 s after the weapon came back)
 +        bool disarmedByCrit = false;                    // a normal enemy's crit disarmed him already in this fight
++        // a raid boss's disarm (stage 3, ZeldaRaidDisarmUpdate)
++        std::unordered_map<uint64, uint8> raidThrows;   // raid bosses fighting him: how many of 80/60/40/20% are done
++        ObjectGuid raidBoss;                            // the boss that threw his weapon
++        ObjectGuid raidBlade;                           // and the blade in the ground
++        float raidBladeAt[3] = { 0.0f, 0.0f, 0.0f };
++        uint32 raidBladeMap = 0;                        // the map and instance it stands in
++        uint32 raidBladeInstance = 0;
++        uint32 raidThrownAt = 0;
++        uint32 raidReachedAt = 0;                       // when the boss could last be struck
++        uint32 raidHits = 0;                            // the dagger's hits on it
++        bool raidOpen = false;                          // the boss is staggered: run, and take the weapon back
++        bool raidSlow = false;                          // until then half speed
++        uint32 raidNoticeAt = 0;
 +        uint32 slashReadyAt = 0;                        // the sword swing playing now ends here
 +        uint32 plungeAt = 0;                            // the sword press in the air: the plunge falls, its slam lands with the hero
 +        float plungeZ = 0.0f;                           // and the height it fell from
@@ -2749,6 +2763,12 @@ index 000000000..df35dca28
 +        return 0.45f;                           // shield or parry up: a careful walk, whatever the run speed
 +                                                // (a flick on the move keeps the pace)
 +    static float const runRate = std::max(0.1f, sConfig.GetFloatDefault("Zelda.RunSpeedRate", 1.3f));
++    if (StateFor(player).raidSlow)
++    {
++        // a raid boss threw his weapon away: half speed until the dagger has staggered it (stage 3)
++        static float const slow = std::max(0.1f, sConfig.GetFloatDefault("Zelda.RaidDisarmSpeed", 0.5f));
++        return runRate * slow;
++    }
 +    // riding, each spur (key 5, ZeldaSpur) makes the mount 20% faster, up to five
 +    if (player->IsMounted())
 +        if (SpellAuraHolder const* spur = player->GetSpellAuraHolder(ZELDA_SPUR))
@@ -3948,6 +3968,7 @@ index 000000000..df35dca28
 +}
 +
 +static void ZeldaEnemyMechanics(Player* player, ZeldaState& state);
++static void ZeldaRaidDisarmUpdate(Player* player, ZeldaState& state);
 +static void ZeldaJumpAttackLand(Player* player, ZeldaState& state);
 +static void ZeldaGuardCrushUpdate(Player* player, ZeldaState& state);
 +static void ZeldaCasterSpacing(Player* player, ZeldaState& state);
@@ -4272,6 +4293,7 @@ index 000000000..df35dca28
 +        ZeldaShardsToScreen(player);
 +    }
 +
++    ZeldaRaidDisarmUpdate(player, state);       // a raid boss throws his weapon away (disarm, stage 3)
 +    ZeldaDaggerUpdate(player, state);           // dagger mode (disarm, stage 1)
 +    // the dagger's stats count while it is the weapon (Zelda.DaggerStatsAlways: with a sword in hand too)
 +    static bool const daggerAlways = sConfig.GetBoolDefault("Zelda.DaggerStatsAlways", false);
@@ -7184,7 +7206,7 @@ index 000000000..df35dca28
 +static uint32 const FAIR_STOMP = 40059;                // build_mastery.py FAIR_STOMP
 +static float const STOMP_REACH = 6.0f;                 // the Zelda client draws the ring at the same radius
 +// TEST (disarm, remove after it): the enemies ".ztest" summoned, by raw guid, and the kind each is
-+enum class ZeldaTestKind : uint8 { None, Boss, Elite, Caster, Normal, Shooter };
++enum class ZeldaTestKind : uint8 { None, Boss, Elite, Caster, Normal, Shooter, Raid };
 +static std::mutex s_zTestLock;
 +static std::map<uint64, ZeldaTestKind> s_zTestSpawns;
 +
@@ -7200,6 +7222,12 @@ index 000000000..df35dca28
 +bool ZeldaTestCritSwing(Unit const* attacker)
 +{
 +    return ZeldaTestKindOf(attacker) == ZeldaTestKind::Normal;
++}
++
++// the enemy fights in a raid (or is ".ztest raid"'s stand-in, TEST)
++static bool ZeldaInRaid(Creature const* c)
++{
++    return c->GetMap()->IsRaid() || ZeldaTestKindOf(c) == ZeldaTestKind::Raid;
 +}
 +
 +static uint32 const STOMP_LANDING_VISUAL = 40056;      // the jump attack's landing: dust and a ground shake
@@ -7376,7 +7404,7 @@ index 000000000..df35dca28
 +
 +static bool ZeldaStringBoss(Creature const* c, bool fair)
 +{
-+    return fair && ThreatOf(c) == Threat::Boss && c->IsInWorld() && !c->GetMap()->IsRaid();
++    return fair && ThreatOf(c) == Threat::Boss && c->IsInWorld() && !ZeldaInRaid(c);
 +}
 +
 +static void ZeldaForceAura(Unit* target, Unit* caster, uint32 spellId, int32 durationMs);
@@ -8292,7 +8320,7 @@ index 000000000..df35dca28
 +// Disarm, stage 2 (user, 2026-12-21): the hero loses his weapon for Zelda.DisarmTime (10 s) and fights with the dagger
 +// (dagger mode, ZeldaDaggerUpdate). A boss's landed heavy blow or shadow ball always disarms, an elite's 25% of the
 +// time, a normal enemy's critical swing 10% (user, 2026-12-24; first 1%), once a fight. Never while his hands are already without a weapon, nor for
-+// 30 s after it came back. Raid bosses disarm their own way (stage 3).
++// 30 s after it came back. Raid bosses disarm their own way (stage 3, ZeldaRaidDisarmUpdate).
 +static void ZeldaTryDisarm(Player* hero, Unit* enemy, bool crit)
 +{
 +    static bool const on = sConfig.GetBoolDefault("Zelda.Disarm", true);
@@ -8312,7 +8340,7 @@ index 000000000..df35dca28
 +    if (crit)
 +        chance = threat == Threat::Normal ? critChance : 0.0f;
 +    else if (threat == Threat::Boss)
-+        chance = enemy->GetMap()->IsRaid() ? 0.0f : bossChance;
++        chance = ZeldaInRaid(static_cast<Creature*>(enemy)) ? 0.0f : bossChance;
 +    else if (threat == Threat::Elite)
 +        chance = eliteChance;
 +    if (!crit && ZeldaTestKindOf(enemy) == ZeldaTestKind::Caster)      // TEST (.ztest caster): as a dungeon boss's ball
@@ -9697,7 +9725,8 @@ index 000000000..df35dca28
 +//    fills (ZeldaStaggerPoints; a key-2 break adds STAGGER_KEY2_POINTS on top of the old short stun; a shield block
 +//    nothing); STAGGER_HOLD_MS after the last hit it starts draining, a full meter in STAGGER_DRAIN_MS; past half it wears
 +//    STAGGER_REELING and the Zelda client makes each hit a big flinch (CombatCritical); full, it is staggered
-+//  - a raid boss: only its own weakness (to come, boss by boss)
++//  - a raid boss: the recovery stagger, 20 dagger hits after it threw the hero's weapon away (ZeldaRaidDisarmUpdate),
++//    and its own weakness (to come, boss by boss)
 +// (History: v1 2026-12-19 gave every enemy the meter; v2 the same day the rules above without it; v3, the user's
 +// call, brings the meter and the reel back for dungeon bosses only - perfect block, step 6, will fill it.)
 +static uint32 const STAGGER_DOWN_MS = 3000;
@@ -9724,22 +9753,22 @@ index 000000000..df35dca28
 +
 +static bool ZeldaRaidBoss(Creature const* c)
 +{
-+    return ThreatOf(c) == Threat::Boss && c->GetMap()->IsRaid();
++    return ThreatOf(c) == Threat::Boss && ZeldaInRaid(c);
 +}
 +
 +// a boss outside raids: the stagger meter
 +static bool ZeldaMeterBoss(Creature const* c)
 +{
-+    return ThreatOf(c) == Threat::Boss && !c->GetMap()->IsRaid();
++    return ThreatOf(c) == Threat::Boss && !ZeldaInRaid(c);
 +}
 +
 +// staggers the enemy now, if it can be (alive, no counter guard up, not just back up): whether it did
-+static bool ZeldaStaggerDown(Player* hero, Creature* c, char const* why)
++static bool ZeldaStaggerDown(Player* hero, Creature* c, char const* why, uint32 forMs = 0)
 +{
 +    if (!c->IsAlive() || c->HasAura(COUNTER_GUARD) || c->HasAura(STAGGER_DOWN))
 +        return false;
 +    uint32 const now = WorldTimer::getMSTime();
-+    uint32 const downMs = ThreatOf(c) == Threat::Boss ? STAGGER_DOWN_BOSS_MS : STAGGER_DOWN_MS;
++    uint32 const downMs = forMs ? forMs : ThreatOf(c) == Threat::Boss ? STAGGER_DOWN_BOSS_MS : STAGGER_DOWN_MS;
 +    {
 +        std::lock_guard<std::mutex> lock(s_staggersLock);
 +        uint32& until = s_staggerImmuneUntil[c->GetObjectGuid().GetRawValue()];
@@ -9837,6 +9866,255 @@ index 000000000..df35dca28
 +    return ZeldaStaggerDown(static_cast<Player*>(hero), c, why);
 +}
 +
++// ------------------------------------------------------------------ disarm, stage 3: raid bosses
++// At 80, 60, 40 and 20% of its health a raid boss knocks the hero's weapon (both, dual wielding) out of his hands: it
++// stands in the ground up to RAID_THROW_YARDS away (GO_THROWN_BLADE, the look of Onyxia's Ancient Heated Blade), at a spot
++// he can walk to. He fights on in dagger mode at half speed; RAID_DAGGER_HITS hits of the dagger on that boss stagger it
++// (the recovery stagger), his speed is back, and he runs over and takes the weapon up by touching it. The rules
++// (user, 2026-12-21): never while his hands are already empty, nor for 30 s after a weapon came back (a mark passed then
++// waits; two passed together throw once), and the weapon comes back on his death, the boss's, or the fight's end. Two
++// ways out so no fight can lock him: the blade is free to take after RAID_FREE_MS, or once the boss could not be
++// struck (in the air, under the ground, untouchable) for RAID_UNREACHED_MS; and it throws nothing it cannot reach.
++static uint32 const GO_THROWN_BLADE = 191520;           // zelda-sql/032_daggers.sql
++static uint32 const RAID_DISARM_LOOK = 6713;            // Disarm's look, the boss at the hero
++static float const RAID_THROW_YARDS = 25.0f;
++static float const RAID_PICKUP_YARDS = 3.0f;
++static uint32 const RAID_DAGGER_HITS = 20;
++static uint32 const RAID_STAGGER_MS = 5000;             // time to run 25 yd (about 3 s) and strike
++static uint32 const RAID_FREE_MS = 60000;
++static uint32 const RAID_UNREACHED_MS = 10000;
++static uint32 const RAID_HOLD_MS = 600000;              // the disarm has no time of its own: the pickup ends it
++
++// a true raid boss (a raid's stronger guards count as bosses elsewhere: they throw nothing)
++static bool ZeldaRaidThrower(Creature const* c)
++{
++    return ZeldaRaidBoss(c) && (c->GetCreatureInfo()->Rank == CREATURE_ELITE_WORLDBOSS || c->IsWorldBoss() ||
++                                ZeldaTestKindOf(c) == ZeldaTestKind::Raid);
++}
++
++// can the hero strike it from the ground here
++static bool ZeldaRaidStrikable(Player* player, Creature* c)
++{
++    return c->IsAlive() && player->CanAttack(c) && std::fabs(c->GetPositionZ() - player->GetPositionZ()) < 8.0f;
++}
++
++// where the weapon lands: the far way first, any side, on ground the hero can walk to - no wall between, no water or
++// lava, no drop, no sleeping enemies around it
++static bool ZeldaRaidBladeSpot(Player* player, Creature* boss, Position& out)
++{
++    std::list<Unit*> around;
++    float const packs = 12.0f;
++    MaNGOS::AnyUnitInObjectRangeCheck check(player, RAID_THROW_YARDS + packs);
++    MaNGOS::UnitListSearcher<MaNGOS::AnyUnitInObjectRangeCheck> searcher(around, check);
++    Cell::VisitAllObjects(player, searcher, RAID_THROW_YARDS + packs);
++    TerrainInfo const* terrain = player->GetMap()->GetTerrain();
++    float const first = frand(0.0f, 2.0f * M_PI_F);
++    for (float dist : { RAID_THROW_YARDS, 20.0f, 15.0f, 10.0f })
++        for (uint32 n = 0; n < 12; ++n)
++        {
++            Position pos;
++            player->GetFirstCollisionPosition(pos, dist, first + n * M_PI_F / 6.0f);
++            float const flat = player->GetDistance2d(pos.x, pos.y) + player->GetObjectBoundingRadius();
++            if (flat < dist * 0.8f || std::fabs(pos.z - player->GetPositionZ()) > 6.0f)
++                continue;
++            if (boss->GetDistance(pos.x, pos.y, pos.z) < 4.0f)
++                continue;                               // not under the boss
++            if (terrain->getLiquidStatus(pos.x, pos.y, pos.z, MAP_ALL_LIQUIDS) &
++                (LIQUID_MAP_WATER_WALK | LIQUID_MAP_IN_WATER | LIQUID_MAP_UNDER_WATER))
++                continue;
++            bool pack = false;
++            for (Unit* other : around)
++                if (other->GetTypeId() == TYPEID_UNIT && other->IsAlive() && !other->IsPlayerControlled() &&
++                    !other->IsInCombat() && other->CanAttack(player) && other->GetDistance(pos.x, pos.y, pos.z) < packs)
++                {
++                    pack = true;
++                    break;
++                }
++            if (pack)
++                continue;
++            PathFinder path(player);
++            path.calculate(pos.x, pos.y, pos.z);
++            if (path.getPathType() & (PATHFIND_NOPATH | PATHFIND_INCOMPLETE | PATHFIND_SHORT))
++                continue;
++            float length = 0.0f;
++            PointsArray const& points = path.getPath();
++            for (size_t i = 1; i < points.size(); ++i)
++                length += (points[i] - points[i - 1]).magnitude();
++            if (length > dist * 1.8f)
++                continue;                               // round a wall or a pit
++            out = pos;
++            return true;
++        }
++    return false;
++}
++
++static void ZeldaRaidSetSlow(Player* player, ZeldaState& state, bool slow)
++{
++    if (state.raidSlow == slow)
++        return;
++    state.raidSlow = slow;
++    player->UpdateSpeed(MOVE_RUN, true);
++}
++
++// the blade gone and the slow with it (the weapon itself: m_zeldaDisarmedUntil, ZeldaDaggerUpdate)
++static void ZeldaRaidDisarmClear(Player* player, ZeldaState& state)
++{
++    if (state.raidBlade)
++        if (GameObject* blade = player->GetMap()->GetGameObject(state.raidBlade))
++            blade->AddObjectToRemoveList();
++    state.raidBlade.Clear();
++    state.raidBoss.Clear();
++    state.raidThrownAt = 0;
++    state.raidHits = 0;
++    state.raidOpen = false;
++    ZeldaRaidSetSlow(player, state, false);
++}
++
++static void ZeldaRaidThrow(Player* player, ZeldaState& state, Creature* boss)
++{
++    Position pos;
++    if (!ZeldaRaidBladeSpot(player, boss, pos))
++        pos = player->GetPosition();                    // nowhere else: at his feet
++    Map* map = player->GetMap();
++    GameObject* blade = GameObject::CreateGameObject(GO_THROWN_BLADE);
++    uint32 const low = map->GenerateLocalLowGuid(HIGHGUID_GAMEOBJECT);
++    if (!blade->Create(low, low, GO_THROWN_BLADE, map, pos.x, pos.y, pos.z, frand(0.0f, 2.0f * M_PI_F), 0.0f, 0.0f, 0.0f, 0.0f,
++                       GO_ANIMPROGRESS_DEFAULT, GO_STATE_READY))
++    {
++        delete blade;
++        sLog.outError("zelda raid disarm: gameobject %u is missing (032_daggers.sql), nothing thrown", GO_THROWN_BLADE);
++        return;
++    }
++    blade->SetRespawnDelay(0);
++    map->Add(blade);
++    blade->AIM_Initialize();
++    uint32 const now = WorldTimer::getMSTime();
++    state.raidBlade = blade->GetObjectGuid();
++    state.raidBoss = boss->GetObjectGuid();
++    state.raidBladeAt[0] = pos.x;
++    state.raidBladeAt[1] = pos.y;
++    state.raidBladeAt[2] = pos.z;
++    state.raidBladeMap = player->GetMapId();
++    state.raidBladeInstance = player->GetInstanceId();
++    state.raidThrownAt = state.raidReachedAt = now;
++    state.raidHits = 0;
++    state.raidOpen = false;
++    player->m_zeldaDisarmedUntil = now + RAID_HOLD_MS;
++    ZeldaRaidSetSlow(player, state, true);
++    ZeldaEnemyVisual(boss, RAID_DISARM_LOOK, player);
++    blade->PlayDistanceSound(WEAPON_DRAW_SOUND);
++    player->GetSession()->SendAreaTriggerMessage("|cffff5050%s knocks your weapon away!|r Strike %u times with your dagger to stagger it",
++                                                 boss->GetName(), RAID_DAGGER_HITS);
++    sLog.outString("zelda raid disarm: %s by %s at %.0f%%, the blade %.0f yd away", player->GetName(), boss->GetName(),
++                   boss->GetHealthPercent(), player->GetDistance2d(pos.x, pos.y));
++}
++
++static void ZeldaRaidOpen(Player* player, ZeldaState& state, char const* why)
++{
++    state.raidOpen = true;
++    ZeldaRaidSetSlow(player, state, false);
++    sLog.outString("zelda raid disarm: %s may take the weapon back (%s) after %u hits, %u s", player->GetName(), why,
++                   state.raidHits, (WorldTimer::getMSTime() - state.raidThrownAt) / 1000);
++}
++
++// the dagger struck a raid boss
++static void ZeldaRaidDaggerHit(Player* hero, Creature* c)
++{
++    ZeldaState& state = StateFor(hero);
++    if (!state.raidBlade || state.raidOpen || state.raidBoss != c->GetObjectGuid())
++        return;
++    if (state.raidHits < RAID_DAGGER_HITS && ++state.raidHits % 5 == 0 && state.raidHits < RAID_DAGGER_HITS)
++        hero->GetSession()->SendAreaTriggerMessage("|cffffcc33%u / %u|r", state.raidHits, RAID_DAGGER_HITS);
++}
++
++static void ZeldaRaidDisarmUpdate(Player* player, ZeldaState& state)
++{
++    if (player->getClass() != CLASS_WARRIOR || !player->IsInWorld() || player->IsBeingTeleported())
++        return;
++    uint32 const now = WorldTimer::getMSTime();
++    Map* map = player->GetMap();
++    if (state.raidThrownAt)
++    {
++        bool const here = state.raidBladeMap == player->GetMapId() && state.raidBladeInstance == player->GetInstanceId();
++        GameObject* blade = here ? map->GetGameObject(state.raidBlade) : nullptr;
++        Creature* boss = here ? map->GetAnyTypeCreature(state.raidBoss) : nullptr;
++        // over: his death or the fight's end (ZeldaDaggerUpdate gave the weapon back), the boss's death, the blade gone
++        if (!player->m_zeldaDisarmedUntil || !player->IsAlive() || !player->IsInCombat() || !blade || !boss || !boss->IsAlive())
++        {
++            if (player->m_zeldaDisarmedUntil)
++                player->m_zeldaDisarmedUntil = now;     // ends in ZeldaDaggerUpdate, right after this
++            ZeldaRaidDisarmClear(player, state);
++            return;
++        }
++        if (ZeldaRaidStrikable(player, boss))
++            state.raidReachedAt = now;
++        if (!state.raidOpen)
++        {
++            if (state.raidHits >= RAID_DAGGER_HITS)
++            {
++                if (ZeldaStaggerDown(player, boss, "the dagger", RAID_STAGGER_MS))
++                {
++                    ZeldaRaidOpen(player, state, "staggered");
++                    player->GetSession()->SendAreaTriggerMessage("|cffffcc33%s is staggered!|r Run - take your weapon back!", boss->GetName());
++                }
++            }
++            else if (now - state.raidThrownAt > RAID_FREE_MS || now - state.raidReachedAt > RAID_UNREACHED_MS)
++            {
++                ZeldaRaidOpen(player, state, now - state.raidThrownAt > RAID_FREE_MS ? "time" : "out of reach");
++                player->GetSession()->SendAreaTriggerMessage("|cff66ff66Your weapon is free - go and take it back!|r");
++            }
++        }
++        float const dx = player->GetPositionX() - state.raidBladeAt[0], dy = player->GetPositionY() - state.raidBladeAt[1];
++        if (dx * dx + dy * dy <= RAID_PICKUP_YARDS * RAID_PICKUP_YARDS && std::fabs(player->GetPositionZ() - state.raidBladeAt[2]) < 5.0f)
++        {
++            if (state.raidOpen)
++            {
++                sLog.outString("zelda raid disarm: %s took the weapon back", player->GetName());
++                blade->PlayDistanceSound(WEAPON_DRAW_SOUND);
++                player->m_zeldaDisarmedUntil = now;     // ends in ZeldaDaggerUpdate, right after this
++                ZeldaRaidDisarmClear(player, state);
++            }
++            else if (now - state.raidNoticeAt > 3000)
++            {
++                state.raidNoticeAt = now;
++                player->GetSession()->SendNotification("Stagger %s with your dagger first (%u / %u)", boss->GetName(),
++                                                       state.raidHits, RAID_DAGGER_HITS);
++            }
++        }
++        return;
++    }
++    if (!player->IsInCombat())
++    {
++        state.raidThrows.clear();                       // a new fight, all four marks again
++        return;
++    }
++    static bool const on = sConfig.GetBoolDefault("Zelda.Disarm", true) && sConfig.GetBoolDefault("Zelda.DisarmRaid", true);
++    if (!on || !player->IsAlive() || player->m_zeldaDaggerMode || player->m_zeldaDisarmedUntil || now < state.disarmSafeUntil)
++        return;
++    Item* main = player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_MAINHAND);
++    if (!main || main->GetProto()->Class != ITEM_CLASS_WEAPON)
++        return;
++    for (Unit* attacker : player->getAttackers())
++    {
++        if (!attacker || attacker->GetTypeId() != TYPEID_UNIT || attacker->IsPlayerControlled())
++            continue;
++        Creature* c = static_cast<Creature*>(attacker);
++        if (!ZeldaRaidThrower(c))
++            continue;
++        float const health = c->GetHealthPercent();
++        uint8 const passed = health > 80.0f ? 0 : health > 60.0f ? 1 : health > 40.0f ? 2 : health > 20.0f ? 3 : 4;
++        uint8& done = state.raidThrows[c->GetObjectGuid().GetRawValue()];
++        if (health > 95.0f)
++            done = 0;                                   // a new phase at full health; a small heal changes nothing
++        if (passed <= done || !ZeldaRaidStrikable(player, c) || !c->CanReachWithMeleeAttack(player, 3.0f) ||
++            c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL) || now < state.invulnerableUntil)
++            continue;
++        done = passed;
++        ZeldaRaidThrow(player, state, c);
++        return;
++    }
++}
++
 +uint32 ZeldaStaggerHit(Unit* dealer, Unit* victim, uint32 damage, SpellEntry const* spellInfo, WeaponAttackType attackType)
 +{
 +    if (!damage || !dealer || dealer->GetTypeId() != TYPEID_PLAYER || !ZeldaGuardEnemy(victim))
@@ -9845,6 +10123,12 @@ index 000000000..df35dca28
 +    if (c->HasAura(STAGGER_DOWN))
 +        return uint32(damage * STAGGER_DOWN_DAMAGE);   // down: it takes more
 +    Player* hero = static_cast<Player*>(dealer);
++    if (ZeldaRaidBoss(c))
++    {
++        if (hero->m_zeldaDaggerMode && attackType == BASE_ATTACK && !spellInfo)
++            ZeldaRaidDaggerHit(hero, c);
++        return damage;
++    }
 +    if (ZeldaMeterBoss(c))
 +    {
 +        if (ZeldaStaggerFill(hero, c, ZeldaStaggerPoints(hero, spellInfo, attackType), damage, "a hit"))
@@ -11893,6 +12177,7 @@ index 000000000..df35dca28
 +        { "caster", ZeldaTestKind::Caster, 1726, 18.0f, 5,  "a Defias Magician: a shadow ball every 5-7 seconds, always disarms - stay at a distance" },
 +        { "archer", ZeldaTestKind::Shooter, 4281, 18.0f, 5, "a Scarlet Scout: walk up to him and he nets you, then backs off" },
 +        { "thrower", ZeldaTestKind::Shooter, 641, 18.0f, 5, "a Goblin Woodcarver: throws axes, and a net up close" },
++        { "raid",   ZeldaTestKind::Raid,   639,  8.0f,  12, "VanCleef fighting as a raid boss: at 80, 60, 40 and 20% health he knocks your weapon away" },
 +        { "normal", ZeldaTestKind::Normal, 38,   8.0f,  20, "a Defias Thug: every hit counts as a crit, 10% disarm, once a fight" },
 +    };
 +    Player* player = m_session->GetPlayer();
@@ -11918,7 +12203,7 @@ index 000000000..df35dca28
 +            enemy = &e;
 +    if (!enemy)
 +    {
-+        SendSysMessage("Usage: .ztest boss, elite, caster, archer, thrower, normal, off");
++        SendSysMessage("Usage: .ztest raid, boss, elite, caster, archer, thrower, normal, off");
 +        for (TestEnemy const& e : enemies)
 +            PSendSysMessage("%s: %s", e.name, e.about);
 +        return true;
