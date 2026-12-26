@@ -2294,3 +2294,17 @@ installed on the PC with models in `E:\.ollama` (unused).
     run if it is not needed.
   - mangosd f3de12ab (mangosd.before-blademark.exe 72d18caa), benilla f3032042 (benilla.before-blademark.exe d16d4c3e), 032
     2e2abbbd (server\032_daggers.sql.before-blademark 6bc76263). patch-Z unchanged.
+
+## 2026-12-25 (21:05) - the thrown weapon only during the stagger - commit 98288975, INSTALLED (untested)
+  - User tested the marked blade: "now its too easy to grab the sword" - the marks only while the boss is staggered, no taking it
+    otherwise, and not taken in time the stab count starts again. Log: he had it back 1/2/2/3 s after the four staggers (the
+    run alone is about 3 s): lit from the start, he fought next to it.
+  - Server ZeldaRaidDisarmUpdate: ZeldaRaidOpen(.., blade, open, ..) lights the blade (GAMEOBJECT_LEVEL 1) and frees it at the
+    stagger; STAGGER_DOWN gone and the weapon not taken -> dark (level 0), locked, half speed, raidHits 0, "<boss> is back up!".
+    The stagger stays 8 s (RAID_STAGGER_MS).
+  - The 60 s way out is gone (it broke the rule). Left: the boss not strikable for 10 s (flying, under the ground, untouchable,
+    now also immune to weapon damage) = lit and free for good (raidFree).
+  - Benilla thrown_blade.rs marks 191520 only at level > 0. The bare sword (size 2.7) is still visible in the ground before
+    that, so he can still lure the boss to it; if that is too easy: hide it until the stagger.
+  - mangosd 1efde643 (mangosd.before-bladelock.exe f3de12ab), benilla 1907f7f7 (benilla.before-bladelock.exe f3032042), 032
+    5edc68d4 (comment only; server\032_daggers.sql.before-bladelock 2e2abbbd). patch-Z unchanged.
