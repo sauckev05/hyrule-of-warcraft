@@ -2250,3 +2250,26 @@ installed on the PC with models in `E:\.ollama` (unused).
     swings with two weapons.
   - mangosd 1779a2f0 (mangosd.before-crosscut19.exe dde25804), 023 0bcf2e48 (server\023_navi_guide.sql.before-crosscut19
     9acd0075). Client, patch-Z, 006 unchanged.
+
+## 2026-12-25 (19:00) - disarm stage 3: raid bosses throw the weapon away - commit d36162d6, INSTALLED (untested)
+  - User tested the night's builds ("i tested it"). Trace: no spin after mace hits any more; dual wield swings 1-4 about 104 a
+    hand, the Cross Cut 196-206 (x1.9); Shield Slam 1,493-1,498 a hit on VanCleef, 1,870 on a staggered / from-behind one,
+    3,290 crit; two disarms by VanCleef, stabs only.
+  - Built as decided 2026-12-21 (render approved then): ZeldaCommands.cpp ZeldaRaidDisarmUpdate (each ZeldaPlayerUpdate, before
+    ZeldaDaggerUpdate). ZeldaRaidThrower = ThreatOf Boss in a raid AND rank 3 (raid trash with 5x health counts as Boss
+    elsewhere; it throws nothing). At 80/60/40/20% (state.raidThrows per boss; two marks at once = one throw; reset over 95%
+    health or out of combat) the weapon(s) go: GO 191520 "Your Weapon" (032_daggers.sql: type 5, display 4175, size 2) up to
+    25 yd away (ZeldaRaidBladeSpot: 25/20/15/10 yd, 12 directions, PathFinder reachable within 1.8x, no liquid, no drop over
+    6 yd, no idle pack within 12 yd, not under the boss; else at his feet).
+  - m_zeldaDisarmedUntil = now + 10 min (dagger mode); state.raidSlow: run speed x0.5 (Zelda.RaidDisarmSpeed). 20 plain dagger
+    hits on that boss (ZeldaStaggerHit -> ZeldaRaidDaggerHit; notices at 5/10/15) -> ZeldaStaggerDown for 5 s (own choice: the
+    boss default of 2 s is shorter than the 25 yd run), full speed, blade free: touching it (3 yd) gives the weapon back.
+  - Waits for: 30 s after a weapon came back, the boss within melee reach, awake and strikable, the hero not rolling.
+  - Ways out (own choice): blade free after 60 s, or when the boss could not be struck for 10 s (flying Onyxia, submerged
+    Ragnaros); weapon back on his death, the boss's, the fight's end, blade or map gone.
+  - Zelda.DisarmRaid = 0 turns it off. Log lines "zelda raid disarm:".
+  - TEST: ".ztest raid" = VanCleef treated as a raid boss (ZeldaTestKind::Raid, ZeldaInRaid), 12x health. Remove it with the
+    other .ztest parts (then ZeldaInRaid(c) = c->GetMap()->IsRaid()).
+  - Not built: a flying-sword animation (it appears in the ground as the boss strikes).
+  - mangosd 72d18caa (mangosd.before-raiddisarm.exe 1779a2f0), 032 6bc76263 (server\032_daggers.sql.before-raiddisarm
+    9121297c). Client, patch-Z unchanged.
