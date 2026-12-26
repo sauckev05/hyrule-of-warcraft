@@ -2140,10 +2140,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..8aff5d3ee 100644
+index ffa25ba3d..ad76cbee5 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,29 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,28 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2154,7 +2154,6 @@ index ffa25ba3d..8aff5d3ee 100644
 +        { "zshards",        SEC_PLAYER,         false, &ChatHandler::HandleZeldaShardsCommand,         "", nullptr },
 +        { "zcrest",         SEC_PLAYER,         false, &ChatHandler::HandleZeldaCrestCommand,          "", nullptr },
 +        { "zroll",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaRollCommand,           "", nullptr },
-+        { "ztest",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaTestCommand,           "", nullptr },
 +        { "zflip",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaFlipCommand,           "", nullptr },
 +        { "zcrush",         SEC_PLAYER,         false, &ChatHandler::HandleZeldaGuardCrushCommand,     "", nullptr },
 +        { "zdash",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaDashCommand,           "", nullptr },
@@ -2174,10 +2173,10 @@ index ffa25ba3d..8aff5d3ee 100644
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..f948c5c8f 100644
+index 00fde0a85..0305de208 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,30 @@ class ChatHandler
+@@ -679,6 +679,29 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2189,7 +2188,6 @@ index 00fde0a85..f948c5c8f 100644
 +        bool HandleZeldaShardsCommand(char* args);
 +        bool HandleZeldaCrestCommand(char* args);
 +        bool HandleZeldaRollCommand(char* args);
-+        bool HandleZeldaTestCommand(char* args);               // TEST (disarm): remove after it
 +        bool HandleZeldaFlipCommand(char* args);
 +        bool HandleZeldaGuardCrushCommand(char* args);
 +        bool HandleZeldaDashCommand(char* args);
@@ -2251,10 +2249,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..be6778ace
+index 000000000..cc70f94e6
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9984 @@
+@@ -0,0 +1,9916 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -3970,6 +3968,7 @@ index 000000000..be6778ace
 +
 +static void ZeldaEnemyMechanics(Player* player, ZeldaState& state);
 +static void ZeldaRaidDisarmUpdate(Player* player, ZeldaState& state);
++static void ZeldaOneArmorType(Player* player);
 +static void ZeldaJumpAttackLand(Player* player, ZeldaState& state);
 +static void ZeldaGuardCrushUpdate(Player* player, ZeldaState& state);
 +static void ZeldaCasterSpacing(Player* player, ZeldaState& state);
@@ -4284,6 +4283,7 @@ index 000000000..be6778ace
 +        player->UpdateSpeed(MOVE_RUN, true);
 +        ApplyCrossFaction(player);
 +        ZeldaHeroFirstLogin(player);
++        ZeldaOneArmorType(player);
 +        state.sold.clear();                     // the pawnbroker forgets what was sold before
 +        state.shield = state.parry = state.guardRooted = false;     // a fresh login holds no guard
 +        ZeldaGifts(player);
@@ -4762,6 +4762,7 @@ index 000000000..be6778ace
 +            files.push_back(entry.path());
 +    std::sort(files.begin(), files.end());
 +
++    bool changed = false;                               // the 09* files finish what the others add: again after any change
 +    for (fs::path const& file : files)
 +    {
 +        std::ifstream in(file, std::ios::binary);
@@ -4774,8 +4775,9 @@ index 000000000..be6778ace
 +        std::string escapedName = name;
 +        WorldDatabase.escape_string(escapedName);
 +        if (auto result = WorldDatabase.PQuery("SELECT `fingerprint` FROM `zelda_applied` WHERE `name` = '%s'", escapedName.c_str()))
-+            if (result->Fetch()[0].GetCppString() == print)
++            if (result->Fetch()[0].GetCppString() == print && !(changed && name.compare(0, 2, "09") == 0))
 +                continue;                           // already in the database
++        changed = true;
 +
 +        uint32 ok = 0, failed = 0;
 +        for (std::string const& statement : SplitSql(text))
@@ -7206,29 +7208,9 @@ index 000000000..be6778ace
 +// shield does not stop it, a roll, a jump or getting out of the ring does.
 +static uint32 const FAIR_STOMP = 40059;                // build_mastery.py FAIR_STOMP
 +static float const STOMP_REACH = 6.0f;                 // the Zelda client draws the ring at the same radius
-+// TEST (disarm, remove after it): the enemies ".ztest" summoned, by raw guid, and the kind each is
-+enum class ZeldaTestKind : uint8 { None, Boss, Elite, Caster, Normal, Shooter, Raid };
-+static std::mutex s_zTestLock;
-+static std::map<uint64, ZeldaTestKind> s_zTestSpawns;
-+
-+static ZeldaTestKind ZeldaTestKindOf(Unit const* unit)
-+{
-+    if (!unit || unit->GetTypeId() != TYPEID_UNIT)
-+        return ZeldaTestKind::None;
-+    std::lock_guard<std::mutex> lock(s_zTestLock);
-+    auto itr = s_zTestSpawns.find(unit->GetObjectGuid().GetRawValue());
-+    return itr == s_zTestSpawns.end() ? ZeldaTestKind::None : itr->second;
-+}
-+
-+bool ZeldaTestCritSwing(Unit const* attacker)
-+{
-+    return ZeldaTestKindOf(attacker) == ZeldaTestKind::Normal;
-+}
-+
-+// the enemy fights in a raid (or is ".ztest raid"'s stand-in, TEST)
 +static bool ZeldaInRaid(Creature const* c)
 +{
-+    return c->GetMap()->IsRaid() || ZeldaTestKindOf(c) == ZeldaTestKind::Raid;
++    return c->GetMap()->IsRaid();
 +}
 +
 +static uint32 const STOMP_LANDING_VISUAL = 40056;      // the jump attack's landing: dust and a ground shake
@@ -7570,8 +7552,6 @@ index 000000000..be6778ace
 +            continue;
 +        }
 +        itr->second = now + HeavyInterval(threat);
-+        if (ZeldaTestKindOf(c) != ZeldaTestKind::None)              // TEST (.ztest): the next one soon
-+            itr->second = now + urand(5000, 7000);
 +        if (stringing)
 +        {
 +            itr->second = now + urand(between.first, between.second);   // a string every 10-14 s, start to start
@@ -8344,8 +8324,6 @@ index 000000000..be6778ace
 +        chance = ZeldaInRaid(static_cast<Creature*>(enemy)) ? 0.0f : bossChance;
 +    else if (threat == Threat::Elite)
 +        chance = eliteChance;
-+    if (!crit && ZeldaTestKindOf(enemy) == ZeldaTestKind::Caster)      // TEST (.ztest caster): as a dungeon boss's ball
-+        chance = bossChance;
 +    if (chance <= 0.0f)
 +        return;
 +    uint32 const now = WorldTimer::getMSTime();
@@ -9890,8 +9868,7 @@ index 000000000..be6778ace
 +// a true raid boss (a raid's stronger guards count as bosses elsewhere: they throw nothing)
 +static bool ZeldaRaidThrower(Creature const* c)
 +{
-+    return ZeldaRaidBoss(c) && (c->GetCreatureInfo()->Rank == CREATURE_ELITE_WORLDBOSS || c->IsWorldBoss() ||
-+                                ZeldaTestKindOf(c) == ZeldaTestKind::Raid);
++    return ZeldaRaidBoss(c) && (c->GetCreatureInfo()->Rank == CREATURE_ELITE_WORLDBOSS || c->IsWorldBoss());
 +}
 +
 +// can the hero strike it from the ground here
@@ -10029,6 +10006,23 @@ index 000000000..be6778ace
 +        return;
 +    if (state.raidHits < RAID_DAGGER_HITS && ++state.raidHits % 5 == 0 && state.raidHits < RAID_DAGGER_HITS)
 +        hero->GetSession()->SendAreaTriggerMessage("|cffffcc33%u / %u|r", state.raidHits, RAID_DAGGER_HITS);
++}
++
++// one armor type (098_armor_type.sql, user 2026-12-25): every mail and plate piece is subclass 3 now, worn with the Mail
++// skill every warrior starts with (the client names it Armor); Plate Mail and Leather have nothing left to allow and go
++static void ZeldaOneArmorType(Player* player)
++{
++    static uint32 const MAIL_SPELL = 8737;
++    if (player->getClass() != CLASS_WARRIOR)
++        return;
++    ItemPrototype const* plate = ObjectMgr::GetItemPrototype(12640);        // Lionheart Helm: was plate
++    if (!plate || plate->SubClass != ITEM_SUBCLASS_ARMOR_MAIL)
++        return;                                         // the database is still the old one
++    if (!player->HasSpell(MAIL_SPELL))
++        player->learnSpell(MAIL_SPELL, false);
++    for (uint16 skill : { uint16(SKILL_PLATE_MAIL), uint16(SKILL_LEATHER) })
++        if (player->HasSkill(skill))
++            player->SetSkill(skill, 0, 0);
 +}
 +
 +static void ZeldaRaidDisarmUpdate(Player* player, ZeldaState& state)
@@ -12175,76 +12169,12 @@ index 000000000..be6778ace
 +    player->SaveToDB();
 +    sLog.outString("Zelda: %s is now level %u with her class spells", player->GetName(), player->GetLevel());
 +}
-+
-+// TEST (disarm, remove after it): ".ztest <boss|elite|caster|normal>" summons one 8 yards ahead (the caster 18), at the
-+// hero's level with more health; it leaves 5 minutes out of combat or when it dies. ".ztest off" sends them all away.
-+bool ChatHandler::HandleZeldaTestCommand(char* args)
-+{
-+    struct TestEnemy { char const* name; ZeldaTestKind kind; uint32 entry; float distance; uint32 health; char const* about; };
-+    static TestEnemy const enemies[] = {
-+        { "boss",   ZeldaTestKind::Boss,   639,  8.0f,  5,  "Edwin VanCleef: his heavy blow always disarms" },
-+        { "elite",  ZeldaTestKind::Elite,  634,  8.0f,  5,  "a Defias Overseer: a heavy blow every 5-7 seconds, 25% disarm" },
-+        { "caster", ZeldaTestKind::Caster, 1726, 18.0f, 5,  "a Defias Magician: a shadow ball every 5-7 seconds, always disarms - stay at a distance" },
-+        { "archer", ZeldaTestKind::Shooter, 4281, 18.0f, 5, "a Scarlet Scout: walk up to him and he nets you, then backs off" },
-+        { "thrower", ZeldaTestKind::Shooter, 641, 18.0f, 5, "a Goblin Woodcarver: throws axes, and a net up close" },
-+        { "raid",   ZeldaTestKind::Raid,   639,  8.0f,  12, "VanCleef fighting as a raid boss: at 80, 60, 40 and 20% health he knocks your weapon away" },
-+        { "normal", ZeldaTestKind::Normal, 38,   8.0f,  20, "a Defias Thug: every hit counts as a crit, 10% disarm, once a fight" },
-+    };
-+    Player* player = m_session->GetPlayer();
-+    std::string what = args ? args : "";
-+    what.erase(std::remove_if(what.begin(), what.end(), [](unsigned char ch) { return std::isspace(ch) != 0; }), what.end());
-+    std::transform(what.begin(), what.end(), what.begin(), [](unsigned char ch) { return char(std::tolower(ch)); });
-+    if (what == "off")
-+    {
-+        std::map<uint64, ZeldaTestKind> spawns;
-+        {
-+            std::lock_guard<std::mutex> lock(s_zTestLock);
-+            spawns.swap(s_zTestSpawns);
-+        }
-+        for (auto const& spawn : spawns)
-+            if (Creature* c = player->GetMap()->GetAnyTypeCreature(ObjectGuid(spawn.first)))
-+                c->ForcedDespawn();
-+        SendSysMessage("Test enemies sent away.");
-+        return true;
-+    }
-+    TestEnemy const* enemy = nullptr;
-+    for (TestEnemy const& e : enemies)
-+        if (what == e.name)
-+            enemy = &e;
-+    if (!enemy)
-+    {
-+        SendSysMessage("Usage: .ztest raid, boss, elite, caster, archer, thrower, normal, off");
-+        for (TestEnemy const& e : enemies)
-+            PSendSysMessage("%s: %s", e.name, e.about);
-+        return true;
-+    }
-+    float x, y, z;
-+    player->GetClosePoint(x, y, z, 0.0f, enemy->distance, 0.0f);
-+    Creature* c = player->SummonCreature(enemy->entry, x, y, z, MapManager::NormalizeOrientation(player->GetOrientation() + M_PI_F),
-+                                         TEMPSPAWN_TIMED_OOC_OR_DEAD_DESPAWN, 5 * MINUTE * IN_MILLISECONDS);
-+    if (!c)
-+    {
-+        SendSysMessage("The test enemy could not be summoned here.");
-+        return true;
-+    }
-+    c->SelectLevel(player->GetLevel());
-+    c->SetMaxHealth(c->GetMaxHealth() * enemy->health);
-+    c->SetHealth(c->GetMaxHealth());
-+    {
-+        std::lock_guard<std::mutex> lock(s_zTestLock);
-+        s_zTestSpawns[c->GetObjectGuid().GetRawValue()] = enemy->kind;
-+    }
-+    PSendSysMessage("Level %u test enemy - %s. .ztest off sends it away.", player->GetLevel(), enemy->about);
-+    if (player->GetLevel() < 5)
-+        SendSysMessage("Heavy blows and shadow balls only start at level 5.");
-+    return true;
-+}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..7628cb70b
+index 000000000..cc13f281f
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,393 @@
+@@ -0,0 +1,391 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -12426,8 +12356,6 @@ index 000000000..7628cb70b
 +uint32 ZeldaCrushingDamage(Unit const* attacker, Unit const* victim);
 +// disarm, stage 2: an enemy's critical swing landed on a hero
 +void ZeldaEnemyCritLands(Unit* attacker, Unit* victim);
-+// TEST (.ztest, disarm): the test normal enemy, whose every landed swing counts as a crit for the disarm
-+bool ZeldaTestCritSwing(Unit const* attacker);
 +// Zelda of Warcraft: extra SMSG_ATTACKERSTATEUPDATE hit-info bits for the swing being sent now
 +// (HITINFO_NOACTION while the client plays the sword combo's animation itself).
 +uint32 ZeldaSwingHitInfoFlags();
@@ -13922,7 +13850,7 @@ index 70b4e7d00..b5c5112fc 100644
      crit += GetTotalAuraModifier(SPELL_AURA_MOD_SPELL_CRIT_CHANCE);
      // Increase crit by school from SPELL_AURA_MOD_SPELL_CRIT_CHANCE_SCHOOL
 diff --git a/src/game/Entities/Unit.cpp b/src/game/Entities/Unit.cpp
-index 00986af9e..223138bca 100644
+index 00986af9e..812d01aa3 100644
 --- a/src/game/Entities/Unit.cpp
 +++ b/src/game/Entities/Unit.cpp
 @@ -17,6 +17,7 @@
@@ -14063,7 +13991,7 @@ index 00986af9e..223138bca 100644
      DealDamage(this, victim, calcDamageInfo->totalDamage, &cleanDamage, DIRECT_DAMAGE, SpellSchoolMask(calcDamageInfo->subDamage[0].damageSchoolMask), nullptr, durabilityLoss);
  
 +    // Zelda of Warcraft: a normal enemy's critical swing may disarm the hero
-+    if ((calcDamageInfo->hitOutCome == MELEE_HIT_CRIT || ZeldaTestCritSwing(this)) && calcDamageInfo->totalDamage && calcDamageInfo->attackType != RANGED_ATTACK)
++    if (calcDamageInfo->hitOutCome == MELEE_HIT_CRIT && calcDamageInfo->totalDamage && calcDamageInfo->attackType != RANGED_ATTACK)
 +        ZeldaEnemyCritLands(this, victim);
 +
      // If not immune

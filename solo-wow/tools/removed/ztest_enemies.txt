@@ -1,0 +1,116 @@
+Removed 2026-12-25 (user: the raid boss disarm is perfect): the .ztest test enemies. To bring them back, put these pieces back into the server source at the places their comments name (see AZEROTH-SOLO-HANDOFF.md).
+
+// TEST (disarm, remove after it): the enemies ".ztest" summoned, by raw guid, and the kind each is
+enum class ZeldaTestKind : uint8 { None, Boss, Elite, Caster, Normal, Shooter, Raid };
+static std::mutex s_zTestLock;
+static std::map<uint64, ZeldaTestKind> s_zTestSpawns;
+
+static ZeldaTestKind ZeldaTestKindOf(Unit const* unit)
+{
+    if (!unit || unit->GetTypeId() != TYPEID_UNIT)
+        return ZeldaTestKind::None;
+    std::lock_guard<std::mutex> lock(s_zTestLock);
+    auto itr = s_zTestSpawns.find(unit->GetObjectGuid().GetRawValue());
+    return itr == s_zTestSpawns.end() ? ZeldaTestKind::None : itr->second;
+}
+
+bool ZeldaTestCritSwing(Unit const* attacker)
+{
+    return ZeldaTestKindOf(attacker) == ZeldaTestKind::Normal;
+}
+
+
+-----
+// the enemy fights in a raid (or is ".ztest raid"'s stand-in, TEST)
+static bool ZeldaInRaid(Creature const* c)
+{
+    return c->GetMap()->IsRaid() || ZeldaTestKindOf(c) == ZeldaTestKind::Raid;
+}
+
+
+-----
+        if (ZeldaTestKindOf(c) != ZeldaTestKind::None)              // TEST (.ztest): the next one soon
+            itr->second = now + urand(5000, 7000);
+
+-----
+    if (!crit && ZeldaTestKindOf(enemy) == ZeldaTestKind::Caster)      // TEST (.ztest caster): as a dungeon boss's ball
+        chance = bossChance;
+
+-----
+(c->GetCreatureInfo()->Rank == CREATURE_ELITE_WORLDBOSS || c->IsWorldBoss() ||
+                                ZeldaTestKindOf(c) == ZeldaTestKind::Raid);
+-----
+// TEST (disarm, remove after it): ".ztest <boss|elite|caster|normal>" summons one 8 yards ahead (the caster 18), at the
+// hero's level with more health; it leaves 5 minutes out of combat or when it dies. ".ztest off" sends them all away.
+bool ChatHandler::HandleZeldaTestCommand(char* args)
+{
+    struct TestEnemy { char const* name; ZeldaTestKind kind; uint32 entry; float distance; uint32 health; char const* about; };
+    static TestEnemy const enemies[] = {
+        { "boss",   ZeldaTestKind::Boss,   639,  8.0f,  5,  "Edwin VanCleef: his heavy blow always disarms" },
+        { "elite",  ZeldaTestKind::Elite,  634,  8.0f,  5,  "a Defias Overseer: a heavy blow every 5-7 seconds, 25% disarm" },
+        { "caster", ZeldaTestKind::Caster, 1726, 18.0f, 5,  "a Defias Magician: a shadow ball every 5-7 seconds, always disarms - stay at a distance" },
+        { "archer", ZeldaTestKind::Shooter, 4281, 18.0f, 5, "a Scarlet Scout: walk up to him and he nets you, then backs off" },
+        { "thrower", ZeldaTestKind::Shooter, 641, 18.0f, 5, "a Goblin Woodcarver: throws axes, and a net up close" },
+        { "raid",   ZeldaTestKind::Raid,   639,  8.0f,  12, "VanCleef fighting as a raid boss: at 80, 60, 40 and 20% health he knocks your weapon away" },
+        { "normal", ZeldaTestKind::Normal, 38,   8.0f,  20, "a Defias Thug: every hit counts as a crit, 10% disarm, once a fight" },
+    };
+    Player* player = m_session->GetPlayer();
+    std::string what = args ? args : "";
+    what.erase(std::remove_if(what.begin(), what.end(), [](unsigned char ch) { return std::isspace(ch) != 0; }), what.end());
+    std::transform(what.begin(), what.end(), what.begin(), [](unsigned char ch) { return char(std::tolower(ch)); });
+    if (what == "off")
+    {
+        std::map<uint64, ZeldaTestKind> spawns;
+        {
+            std::lock_guard<std::mutex> lock(s_zTestLock);
+            spawns.swap(s_zTestSpawns);
+        }
+        for (auto const& spawn : spawns)
+            if (Creature* c = player->GetMap()->GetAnyTypeCreature(ObjectGuid(spawn.first)))
+                c->ForcedDespawn();
+        SendSysMessage("Test enemies sent away.");
+        return true;
+    }
+    TestEnemy const* enemy = nullptr;
+    for (TestEnemy const& e : enemies)
+        if (what == e.name)
+            enemy = &e;
+    if (!enemy)
+    {
+        SendSysMessage("Usage: .ztest raid, boss, elite, caster, archer, thrower, normal, off");
+        for (TestEnemy const& e : enemies)
+            PSendSysMessage("%s: %s", e.name, e.about);
+        return true;
+    }
+    float x, y, z;
+    player->GetClosePoint(x, y, z, 0.0f, enemy->distance, 0.0f);
+    Creature* c = player->SummonCreature(enemy->entry, x, y, z, MapManager::NormalizeOrientation(player->GetOrientation() + M_PI_F),
+                                         TEMPSPAWN_TIMED_OOC_OR_DEAD_DESPAWN, 5 * MINUTE * IN_MILLISECONDS);
+    if (!c)
+    {
+        SendSysMessage("The test enemy could not be summoned here.");
+        return true;
+    }
+    c->SelectLevel(player->GetLevel());
+    c->SetMaxHealth(c->GetMaxHealth() * enemy->health);
+    c->SetHealth(c->GetMaxHealth());
+    {
+        std::lock_guard<std::mutex> lock(s_zTestLock);
+        s_zTestSpawns[c->GetObjectGuid().GetRawValue()] = enemy->kind;
+    }
+    PSendSysMessage("Level %u test enemy - %s. .ztest off sends it away.", player->GetLevel(), enemy->about);
+    if (player->GetLevel() < 5)
+        SendSysMessage("Heavy blows and shadow balls only start at level 5.");
+    return true;
+}
+
+-----
+Chat/Chat.h:         bool HandleZeldaTestCommand(char* args);               // TEST (disarm): remove after it
+-----
+Chat/Chat.cpp:         { "ztest",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaTestCommand,           "", nullptr },
+-----
+Chat/ZeldaCommands.h: // TEST (.ztest, disarm): the test normal enemy, whose every landed swing counts as a crit for the disarm
+-----
+Chat/ZeldaCommands.h: bool ZeldaTestCritSwing(Unit const* attacker);
+-----
+Entities/Unit.cpp:     if ((calcDamageInfo->hitOutCome == MELEE_HIT_CRIT || ZeldaTestCritSwing(this)) && calcDamageInfo->totalDamage && calcDamageInfo->attackType != RANGED_ATTACK)

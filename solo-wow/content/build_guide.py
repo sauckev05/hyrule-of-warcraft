@@ -177,7 +177,7 @@ PROFESSIONS = [
 
     # 2: Blacksmithing
     "Blacksmithing hammers metal into weapons and armor!$B$B"
-    "You make swords, axes, maces, mail and plate armor, shield spikes, and sharpening stones and "
+    "You make swords, axes, maces, armor, shield spikes, and sharpening stones and "
     "weightstones that make your weapon hit harder for a while.$B$B"
     "You need a Blacksmith Hammer and an anvil, and metal bars. Miners smelt ore into bars at a forge, so "
     "Mining is the perfect partner.$B$B"
@@ -207,7 +207,7 @@ PROFESSIONS = [
     "Alchemists need herbs for everything, so Herbalism and Alchemy go together like hearts and fairies!",
 
     # 6: Leatherworking
-    "Leatherworking makes leather and mail armor!$B$B"
+    "Leatherworking makes armor!$B$B"
     "You make armor, armor kits that add armor to your gear, cloaks, and quivers and ammo pouches for your "
     "arrows and bullets.$B$B"
     "You need leather and hides, which come from Skinning. Some recipes also use salt, thread and dyes from "
