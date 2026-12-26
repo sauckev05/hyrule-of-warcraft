@@ -2282,3 +2282,15 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Concept solo-wow/tools/disarm_render/render_blade_mark.py: A glow + ring + blade 1.35x; B A + a pillar of golden light; C
     (recommended) B + a golden arrow on the ground before the hero that points to it (the blade can land behind the camera).
     Waiting for the user's pick; build the look and the 8 s together.
+
+## 2026-12-25 (19:55) - the thrown weapon marked, recovery stagger 8 s - commit cb7f0a3b, INSTALLED (untested)
+  - User: "ill go with your pick" = option C of render_blade_mark.py and the 8 s stagger.
+  - Benilla target/thrown_blade.rs (new): marks every gameobject of entry 191520 the client sees, no addon or server message:
+    a gold ring decal (2.5 yd), a pillar of light (13 yd, turned to the camera), a glow, all pulsing softly, and a gold arrow
+    decal 3.4 yd before the hero pointing to the nearest one (hidden within 6 yd). The four textures are painted at start-up.
+    Everything goes when the server removes the object (pickup, death, fight over).
+  - 032_daggers.sql: 191520's size 2 -> 2.7. Server: RAID_STAGGER_MS 5000 -> 8000.
+  - A push that touches only a tool or the handoff can still start build-zelda-wow, and a newer one waits for it: cancel the old
+    run if it is not needed.
+  - mangosd f3de12ab (mangosd.before-blademark.exe 72d18caa), benilla f3032042 (benilla.before-blademark.exe d16d4c3e), 032
+    2e2abbbd (server\032_daggers.sql.before-blademark 6bc76263). patch-Z unchanged.
