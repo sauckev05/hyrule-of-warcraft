@@ -2315,3 +2315,23 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Next server build: remove the .ztest enemies (HandleZeldaTestCommand, Chat.h, Chat.cpp row, ZeldaTestKind, s_zTestLock,
     s_zTestSpawns, ZeldaTestKindOf, ZeldaTestCritSwing + Unit.cpp / ZeldaCommands.h, the TEST lines in ZeldaEnemyMechanics,
     ZeldaTryDisarm, ZeldaRaidThrower, ZeldaInRaid) with a removal record; then one armor type.
+
+## 2026-12-25 (23:10) - one armor type; the .ztest enemies removed - commit 0beead20 + the 098 backup table, INSTALLED (untested)
+  - User: "continue to the next step" (one armor type with the proposed numbers, level 10 as it is).
+  - solo-wow/content/build_armor_type.py -> zelda-sql/098_armor_type.sql: every mail and plate piece is class 4 subclass 3;
+    armor = CURVE(item level) x SLOT x QUALITY; EXTRA (66+ pieces with bonus armor) keep their share. Old values kept once in
+    the table zelda_armor_before (entry, armor, subclass; how to go back is in the file's head). The plate trainer spell 7109,
+    the warrior's starting Leather (9077) and his bit in playercreateinfo_skills 414 are gone. Cloth/leather items: already
+    out of the game's loot (NPCs' models only).
+  - Full set: req 1-10 782 -> 828, 16-22 1051 -> 1119, 28-32 1226 -> 1696, 35-39 1369 -> 2188, 40-42 2197 -> 2260, 58-60 green
+    3434 -> 3785, blue 3778 -> 4238, epic 4680 -> 5125. A few level ~40 plates lose 5-8%.
+  - Server: ZeldaApplyContentSql runs the "09*" files again when any earlier file changed (they rework what the others add);
+    ZeldaOneArmorType(Player*) at login: Mail learned if missing, the Plate and Leather skills gone.
+  - Client names: solo-wow/tools/armor_type_names.py puts ItemSubClass.dbc and SkillLine.dbc (from server\data\dbc, never in the
+    repo) into patch-Z: Mail -> "Armor", the Cloth skill -> "Cloaks". The auction house still lists empty Leather/Plate until
+    its revamp.
+  - Navi's guide pages: "maces, armor", "Leatherworking makes armor".
+  - Removed: .ztest (all kinds), record solo-wow/tools/removed/ztest_enemies.txt.
+  - Enemy damage is NOT rebalanced yet: about level 28-39 is easier until the next step (enemy damage by level).
+  - mangosd e84b7621 (mangosd.before-armor.exe 1efde643), patch-Z 62ca73e0 (patch-Z.MPQ.before-armor a13bb4e5), 098 5e4a7c90
+    (new), 023 d4eaf3f3 (server\023_navi_guide.sql.before-armor 0bcf2e48). Benilla unchanged 1907f7f7.
