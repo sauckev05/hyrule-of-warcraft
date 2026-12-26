@@ -2308,3 +2308,10 @@ installed on the PC with models in `E:\.ollama` (unused).
     that, so he can still lure the boss to it; if that is too easy: hide it until the stagger.
   - mangosd 1efde643 (mangosd.before-bladelock.exe f3de12ab), benilla 1907f7f7 (benilla.before-bladelock.exe f3032042), 032
     5edc68d4 (comment only; server\032_daggers.sql.before-bladelock 2e2abbbd). patch-Z unchanged.
+
+## 2026-12-25 (21:50) - raid boss disarm approved; NOTHING BUILT
+  - User: "i tested it and its perfect". Log: thrown at 80/58/39/20%, lit after 20 hits (14/11/13/15 s), taken back 4/3/2/0 s
+    later. NOT SEEN YET: the "back up, start over" path ("the blade is dark again") - he was in time all four times.
+  - Next server build: remove the .ztest enemies (HandleZeldaTestCommand, Chat.h, Chat.cpp row, ZeldaTestKind, s_zTestLock,
+    s_zTestSpawns, ZeldaTestKindOf, ZeldaTestCritSwing + Unit.cpp / ZeldaCommands.h, the TEST lines in ZeldaEnemyMechanics,
+    ZeldaTryDisarm, ZeldaRaidThrower, ZeldaInRaid) with a removal record; then one armor type.
