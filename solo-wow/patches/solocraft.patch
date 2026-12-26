@@ -2251,7 +2251,7 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..fd2a10943
+index 000000000..aa594bf49
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
 @@ -0,0 +1,9974 @@
@@ -9880,7 +9880,7 @@ index 000000000..fd2a10943
 +static float const RAID_THROW_YARDS = 25.0f;
 +static float const RAID_PICKUP_YARDS = 3.0f;
 +static uint32 const RAID_DAGGER_HITS = 20;
-+static uint32 const RAID_STAGGER_MS = 5000;             // time to run 25 yd (about 3 s) and strike
++static uint32 const RAID_STAGGER_MS = 8000;             // time to find it, run 25 yd (about 3 s) and strike (5 s: too short)
 +static uint32 const RAID_FREE_MS = 60000;
 +static uint32 const RAID_UNREACHED_MS = 10000;
 +static uint32 const RAID_HOLD_MS = 600000;              // the disarm has no time of its own: the pickup ends it

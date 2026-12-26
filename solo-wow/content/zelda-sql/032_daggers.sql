@@ -23,6 +23,7 @@ DELETE FROM `npc_trainer` WHERE `spell` = 2457 AND `entry` IN
 
 -- Stage 3 (2026-12-25): a raid boss knocks the hero's weapon away; this is how it stands in the ground - Onyxia's Ancient
 -- Heated Blade (179562, the Quel'Serrar quest) by look, but a plain object: nothing to click or loot, the hero takes
--- his weapon by touching it (ZeldaCommands.cpp, ZeldaRaidDisarmUpdate).
+-- his weapon by touching it (ZeldaCommands.cpp, ZeldaRaidDisarmUpdate). A third bigger than hers, and the Zelda client
+-- marks it with a glow, a ring, a pillar of light and an arrow (target/thrown_blade.rs).
 DELETE FROM `gameobject_template` WHERE `entry` = 191520;
-INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `size`) VALUES (191520, 5, 4175, 'Your Weapon', 2);
+INSERT INTO `gameobject_template` (`entry`, `type`, `displayId`, `name`, `size`) VALUES (191520, 5, 4175, 'Your Weapon', 2.7);

@@ -39,6 +39,7 @@ mod relations;
 mod zelda_hold;
 mod reticle;
 mod stomp_ring;
+mod thrown_blade;
 // `pub(crate)` for the hover inspector too: its faction catalog feeds `go_highlightable`.
 pub(crate) mod ring;
 mod scan;
@@ -302,6 +303,7 @@ impl Plugin for TargetPlugin {
                 (
                     ring::setup_ring,
                     stomp_ring::setup_stomp_ring,
+                    thrown_blade::setup_thrown_blade,
                     reticle::setup_reticle,
                     (ring::load_factions, scan::load_creature_types).after(AssetSet::Open),
                 ),
@@ -371,7 +373,13 @@ impl Plugin for TargetPlugin {
                     // The last-enemy stamp before the ring's death-clear, so a hostile that dies
                     // selected is still remembered (the reference's `TargetLastEnemy` has no
                     // liveness gate).
-                    (scan::remember_last_enemy, ring::update_ring, stomp_ring::update_stomp_rings).chain(),
+                    (
+                        scan::remember_last_enemy,
+                        ring::update_ring,
+                        stomp_ring::update_stomp_rings,
+                        thrown_blade::update_thrown_blades,
+                    )
+                        .chain(),
                 )
                     .chain()
                     .in_set(TargetUpdate)
@@ -383,7 +391,12 @@ impl Plugin for TargetPlugin {
             // The ring's stream push, after the frame's stream clear.
             .add_systems(
                 PostUpdate,
-                (ring::push_ring, reticle::push_reticle, stomp_ring::push_stomp_rings)
+                (
+                    ring::push_ring,
+                    reticle::push_reticle,
+                    stomp_ring::push_stomp_rings,
+                    thrown_blade::push_thrown_blades,
+                )
                     .after(benilla_world::particles::buffer::begin_effect_frame),
             );
     }
