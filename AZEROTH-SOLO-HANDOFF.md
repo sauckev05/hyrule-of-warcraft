@@ -2335,3 +2335,29 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Enemy damage is NOT rebalanced yet: about level 28-39 is easier until the next step (enemy damage by level).
   - mangosd e84b7621 (mangosd.before-armor.exe 1efde643), patch-Z 62ca73e0 (patch-Z.MPQ.before-armor a13bb4e5), 098 5e4a7c90
     (new), 023 d4eaf3f3 (server\023_navi_guide.sql.before-armor 0bcf2e48). Benilla unchanged 1907f7f7.
+
+## 2026-12-25 (23:50) - enemy damage by level, stamina, armor, resistance - commit c748c0fe, INSTALLED (untested)
+  - User on one armor type: "yes all armor shows armor, i could not tell if the armor increase". His pieces (read from
+    character_inventory.ibd, imported without its key into a local MariaDB): 3,486 -> 3,667 armor from gear (+5%).
+  - The curve (ZeldaCommands.cpp, "enemy damage by level", namespace beside ThreatOf): CurvePoint table (typical health, armor,
+    the boss's heavy share 20/25/30/35/40/45%, raids 50%); elite x0.75, normal x0.5. hit = share x typical health / his health
+    x his armor or resistance left / the typical left, held to 0.5-1.5x the share, never over 60% (also for crits:
+    ZeldaModifyIncomingDamage). Checked with solo-wow/tools/enemy_curve_test.cpp: matches the checklist's table.
+  - Swings: ZeldaCurveSwing (Unit::CalculateMeleeDamage), 1/6 of the heavy blow per 2.0 s of base weapon speed, off hand half,
+    times the "mood" (roll, enrages, his shouts and stances = the damage against Creature::ZeldaPlainDamage).
+  - Spells: ZeldaCurveSpell (end of SpellDamageBonusDone): 40-75% by the spell's own strength before the solo scaling; under 1%
+    and not a projectile = a trickle, keeps its strength; spells set off by a periodic aura share it (CurveStrikes). DoTs:
+    CurveTick, 40% in all, half if the spell also strikes, stacks share it; armor does not soften them. Weapon abilities
+    (Strike, Shoot): ZeldaCurveAbility. solo-wow/tools/enemy_spell_check.py counts where the creatures' spells land.
+  - Told blows (heavy, shadow ball, stomp, counterattack, quick hit 1/4): ToldBlow, raids included. Crushing blow = a normal
+    heavy blow, a boss's 3/4 of his own. The core's own armor and resist steps are skipped for all of these
+    (ZeldaCurveSwings / ZeldaCurveSpells / ZeldaCurveNoResist).
+  - Shadow ball, arrow and knife: Shadow (School 6 -> 5 in build_mastery: 006 and patch-Z's Spell.dbc).
+  - NOT on the curve: raid bosses' own spells and abilities (set boss by boss, last; the old doubled resistance still counts
+    there), battlegrounds, pets, critters. In raids only rank 3 counts as a boss. Raids expect 100 of their own element (fire
+    MC/BWL/Onyxia, nature ZG/AQ, frost Naxx) and 100 shadow for shadow balls.
+  - Not read any more against a hero: Zelda.HeavyBlow*, QuickHitShare, LightSwingDamageRate, EliteMeleeDamageRate,
+    CrushingHealthShare. Zelda.EnemyDamageRate (conf: 1) scales the whole curve; Zelda.EnemyDamageCurve 0 = the old swings/spells.
+  - Every enemy hit on the hero is a "Zelda hit:" line in Server.log (Zelda.LogEnemyHits, default on): turn off when tuned.
+  - mangosd f394e943 (mangosd.before-curve.exe e84b7621), patch-Z 448a37c5 (patch-Z.MPQ.before-curve 62ca73e0), 006 f751df21
+    (server\006_mastery.sql.before-curve a7f3f3bf). Benilla unchanged.
