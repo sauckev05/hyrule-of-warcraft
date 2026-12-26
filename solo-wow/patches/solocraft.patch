@@ -2251,10 +2251,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..aa594bf49
+index 000000000..be6778ace
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,9974 @@
+@@ -0,0 +1,9984 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2349,6 +2349,7 @@ index 000000000..aa594bf49
 +        uint32 raidReachedAt = 0;                       // when the boss could last be struck
 +        uint32 raidHits = 0;                            // the dagger's hits on it
 +        bool raidOpen = false;                          // the boss is staggered: run, and take the weapon back
++        bool raidFree = false;                          // open for good: the boss cannot be struck
 +        bool raidSlow = false;                          // until then half speed
 +        uint32 raidNoticeAt = 0;
 +        uint32 slashReadyAt = 0;                        // the sword swing playing now ends here
@@ -9870,18 +9871,19 @@ index 000000000..aa594bf49
 +// At 80, 60, 40 and 20% of its health a raid boss knocks the hero's weapon (both, dual wielding) out of his hands: it
 +// stands in the ground up to RAID_THROW_YARDS away (GO_THROWN_BLADE, the look of Onyxia's Ancient Heated Blade), at a spot
 +// he can walk to. He fights on in dagger mode at half speed; RAID_DAGGER_HITS hits of the dagger on that boss stagger it
-+// (the recovery stagger), his speed is back, and he runs over and takes the weapon up by touching it. The rules
-+// (user, 2026-12-21): never while his hands are already empty, nor for 30 s after a weapon came back (a mark passed then
-+// waits; two passed together throw once), and the weapon comes back on his death, the boss's, or the fight's end. Two
-+// ways out so no fight can lock him: the blade is free to take after RAID_FREE_MS, or once the boss could not be
-+// struck (in the air, under the ground, untouchable) for RAID_UNREACHED_MS; and it throws nothing it cannot reach.
++// (the recovery stagger), his speed is back, the blade lights up (the Zelda client's glow, ring, pillar of light and arrow,
++// told by its GAMEOBJECT_LEVEL) and he can take the weapon up by touching it - only while the boss is down (user,
++// 2026-12-25). Not taken in time, the boss is back up, the light goes out, he is slow again and the 20 hits start over.
++// The rules (user, 2026-12-21): never while his hands are already empty, nor for 30 s after a weapon came back (a mark
++// passed then waits; two passed together throw once), and the weapon comes back on his death, the boss's, or the fight's
++// end. One way out so no fight can lock him: once the boss could not be struck (in the air, under the ground, untouchable,
++// immune) for RAID_UNREACHED_MS the blade is lit and free for good; and a boss throws nothing it cannot reach.
 +static uint32 const GO_THROWN_BLADE = 191520;           // zelda-sql/032_daggers.sql
 +static uint32 const RAID_DISARM_LOOK = 6713;            // Disarm's look, the boss at the hero
 +static float const RAID_THROW_YARDS = 25.0f;
 +static float const RAID_PICKUP_YARDS = 3.0f;
 +static uint32 const RAID_DAGGER_HITS = 20;
 +static uint32 const RAID_STAGGER_MS = 8000;             // time to find it, run 25 yd (about 3 s) and strike (5 s: too short)
-+static uint32 const RAID_FREE_MS = 60000;
 +static uint32 const RAID_UNREACHED_MS = 10000;
 +static uint32 const RAID_HOLD_MS = 600000;              // the disarm has no time of its own: the pickup ends it
 +
@@ -9895,7 +9897,7 @@ index 000000000..aa594bf49
 +// can the hero strike it from the ground here
 +static bool ZeldaRaidStrikable(Player* player, Creature* c)
 +{
-+    return c->IsAlive() && player->CanAttack(c) && std::fabs(c->GetPositionZ() - player->GetPositionZ()) < 8.0f;
++    return c->IsAlive() && player->CanAttack(c) && !c->IsImmuneToDamage(SPELL_SCHOOL_MASK_NORMAL) && std::fabs(c->GetPositionZ() - player->GetPositionZ()) < 8.0f;
 +}
 +
 +// where the weapon lands: the far way first, any side, on ground the hero can walk to - no wall between, no water or
@@ -9966,7 +9968,7 @@ index 000000000..aa594bf49
 +    state.raidBoss.Clear();
 +    state.raidThrownAt = 0;
 +    state.raidHits = 0;
-+    state.raidOpen = false;
++    state.raidOpen = state.raidFree = false;
 +    ZeldaRaidSetSlow(player, state, false);
 +}
 +
@@ -9998,7 +10000,7 @@ index 000000000..aa594bf49
 +    state.raidBladeInstance = player->GetInstanceId();
 +    state.raidThrownAt = state.raidReachedAt = now;
 +    state.raidHits = 0;
-+    state.raidOpen = false;
++    state.raidOpen = state.raidFree = false;
 +    player->m_zeldaDisarmedUntil = now + RAID_HOLD_MS;
 +    ZeldaRaidSetSlow(player, state, true);
 +    ZeldaEnemyVisual(boss, RAID_DISARM_LOOK, player);
@@ -10009,11 +10011,13 @@ index 000000000..aa594bf49
 +                   boss->GetHealthPercent(), player->GetDistance2d(pos.x, pos.y));
 +}
 +
-+static void ZeldaRaidOpen(Player* player, ZeldaState& state, char const* why)
++// the blade lit and free to take, the hero at full speed - or dark, locked, and he slow again
++static void ZeldaRaidOpen(Player* player, ZeldaState& state, GameObject* blade, bool open, char const* why)
 +{
-+    state.raidOpen = true;
-+    ZeldaRaidSetSlow(player, state, false);
-+    sLog.outString("zelda raid disarm: %s may take the weapon back (%s) after %u hits, %u s", player->GetName(), why,
++    state.raidOpen = open;
++    ZeldaRaidSetSlow(player, state, !open);
++    blade->SetUInt32Value(GAMEOBJECT_LEVEL, open ? 1 : 0);
++    sLog.outString("zelda raid disarm: the blade is %s (%s) after %u hits, %u s", open ? "lit" : "dark again", why,
 +                   state.raidHits, (WorldTimer::getMSTime() - state.raidThrownAt) / 1000);
 +}
 +
@@ -10048,20 +10052,26 @@ index 000000000..aa594bf49
 +        }
 +        if (ZeldaRaidStrikable(player, boss))
 +            state.raidReachedAt = now;
-+        if (!state.raidOpen)
++        if (state.raidOpen && !state.raidFree && !boss->HasAura(STAGGER_DOWN))
 +        {
-+            if (state.raidHits >= RAID_DAGGER_HITS)
++            // too late: the boss is back up, all over again
++            ZeldaRaidOpen(player, state, blade, false, "the boss is back up");
++            state.raidHits = 0;
++            player->GetSession()->SendAreaTriggerMessage("|cffff5050%s is back up!|r Strike %u times again to stagger it",
++                                                         boss->GetName(), RAID_DAGGER_HITS);
++        }
++        else if (!state.raidOpen)
++        {
++            if (now - state.raidReachedAt > RAID_UNREACHED_MS)
 +            {
-+                if (ZeldaStaggerDown(player, boss, "the dagger", RAID_STAGGER_MS))
-+                {
-+                    ZeldaRaidOpen(player, state, "staggered");
-+                    player->GetSession()->SendAreaTriggerMessage("|cffffcc33%s is staggered!|r Run - take your weapon back!", boss->GetName());
-+                }
-+            }
-+            else if (now - state.raidThrownAt > RAID_FREE_MS || now - state.raidReachedAt > RAID_UNREACHED_MS)
-+            {
-+                ZeldaRaidOpen(player, state, now - state.raidThrownAt > RAID_FREE_MS ? "time" : "out of reach");
++                state.raidFree = true;
++                ZeldaRaidOpen(player, state, blade, true, "the boss out of reach");
 +                player->GetSession()->SendAreaTriggerMessage("|cff66ff66Your weapon is free - go and take it back!|r");
++            }
++            else if (state.raidHits >= RAID_DAGGER_HITS && ZeldaStaggerDown(player, boss, "the dagger", RAID_STAGGER_MS))
++            {
++                ZeldaRaidOpen(player, state, blade, true, "staggered");
++                player->GetSession()->SendAreaTriggerMessage("|cffffcc33%s is staggered!|r Run - take your weapon back before it gets up!", boss->GetName());
 +            }
 +        }
 +        float const dx = player->GetPositionX() - state.raidBladeAt[0], dy = player->GetPositionY() - state.raidBladeAt[1];

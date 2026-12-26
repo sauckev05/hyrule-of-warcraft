@@ -2,15 +2,15 @@
 //! [`THROWN_BLADE`], ZeldaRaidDisarmUpdate), made easy to find (user, 2026-12-25: it blended with the
 //! ground; option C of solo-wow/tools/disarm_render/render_blade_mark.py). It wears a golden glow, a ring on
 //! the ground and a tall pillar of light, and a golden arrow on the ground before the hero points to it,
-//! wherever the camera looks. All of it lasts as long as the object is there: the server takes it away when
-//! the weapon is picked up.
+//! wherever the camera looks. Only while the weapon can be taken - the boss staggered - which the server
+//! tells by the object's level (1 lit, 0 dark; user, the same day: lit from the start it was too easy).
 
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
-use crate::net::{Guid, SelfPlayer};
+use crate::net::{Guid, ObjectStore, SelfPlayer};
 use benilla_world::decal::{DecalFrame, WorldDecal};
 use benilla_world::particles::buffer::{EffectVertex, WorldEffectDraw};
 use benilla_world::sky_order::Rung;
@@ -150,7 +150,7 @@ fn arrow_frame(hero: Vec3, blade: Vec3) -> Option<DecalFrame> {
 
 pub(super) fn update_thrown_blades(
     state: Option<ResMut<ThrownBlades>>,
-    objects: Query<(&Guid, &Transform)>,
+    objects: Query<(&Guid, &Transform, &ObjectStore)>,
     hero: Query<&Transform, With<SelfPlayer>>,
     decals: WorldDecal,
     time: Res<Time>,
@@ -160,8 +160,8 @@ pub(super) fn update_thrown_blades(
     state.arrow.clear();
     state.level = 0.85 + 0.15 * (time.elapsed_secs() * 3.0).sin();
     let mut old = std::mem::take(&mut state.blades);
-    for (guid, transform) in &objects {
-        if !is_thrown_blade(guid.0) {
+    for (guid, transform, store) in &objects {
+        if !is_thrown_blade(guid.0) || store.0.gameobject_level() == 0 {
             continue;
         }
         let feet = transform.translation;
