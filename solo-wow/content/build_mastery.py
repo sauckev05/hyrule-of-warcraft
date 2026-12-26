@@ -201,15 +201,15 @@ SPELLS = [
           Attributes=16, AttributesEx=0, AttributesEx3=0, SpellVisual=7900, RangeIndex=6)),
     (40012, 17393, 'Charged Bolt', 'A slow, heavy bolt. Raise your shield or roll away!',
      dict(Effect1=3, EffectBasePoints1=0, EffectDieSides1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
-          InterruptFlags=0, School=6, SpellFamilyName=0, SpellFamilyFlags=0)),
+          InterruptFlags=0, School=5, SpellFamilyName=0, SpellFamilyFlags=0)),
     # the same shot for enemies that shoot or throw (Attributes + 2: the ranged slot, so the bow, gun or knife is drawn)
     (SHADOW_ARROW, 17393, 'Shadow Arrow', 'A charged arrow of shadow. Raise your shield or roll away!',
      dict(Effect1=3, EffectBasePoints1=0, EffectDieSides1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
-          InterruptFlags=0, School=6, SpellFamilyName=0, SpellFamilyFlags=0, Attributes=589826,
+          InterruptFlags=0, School=5, SpellFamilyName=0, SpellFamilyFlags=0, Attributes=589826,
           SpellVisual=SHADOW_ARROW_VISUAL)),
     (SHADOW_KNIFE, 17393, 'Shadow Knife', 'A charged knife of shadow. Raise your shield or roll away!',
      dict(Effect1=3, EffectBasePoints1=0, EffectDieSides1=0, EffectImplicitTargetA1=6, DmgClass=0, ManaCost=0,
-          InterruptFlags=0, School=6, SpellFamilyName=0, SpellFamilyFlags=0, Attributes=589826,
+          InterruptFlags=0, School=5, SpellFamilyName=0, SpellFamilyFlags=0, Attributes=589826,
           SpellVisual=SHADOW_KNIFE_VISUAL)),
     # the Vanquisher's Sword's equip effect (ZeldaCritHeal): each melee critical strike heals $s1% of
     # the hero's maximum health
