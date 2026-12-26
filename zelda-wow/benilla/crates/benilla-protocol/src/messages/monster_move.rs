@@ -20,6 +20,9 @@ const SPLINE_FLAG_FLYING: u32 = 0x200;
 /// (`0x7c71c0`, from `0x7c6ac2`), so a spline without it sets `MOVEFLAG_WALK_MODE` on the unit.
 const SPLINE_FLAG_RUNMODE: u32 = 0x100;
 
+/// Zelda of Warcraft: the server's combat footwork (`MotionMaster::MoveFootwork`), a bit 1.12 leaves unused.
+const SPLINE_FLAG_FOOTWORK: u32 = 0x800;
+
 /// A stop (`moveType` 1) ends after the head: the 1.12 client reads no spline block and implies
 /// `flags = 0x100, count = 1, duration = 0`. Otherwise the path runs `[start, …, endpoint]`.
 pub(super) fn read_monster_move(r: &mut &[u8], on_transport: bool) -> io::Result<ServerPacket> {
@@ -59,6 +62,12 @@ pub(super) fn read_monster_move(r: &mut &[u8], on_transport: bool) -> io::Result
         let duration_ms = read_u32_le(r)?;
         let flying = spline_flags & SPLINE_FLAG_FLYING != 0;
         let run_mode = spline_flags & SPLINE_FLAG_RUNMODE != 0;
+        let facing = match facing {
+            MonsterMoveFacing::Target(guid) if spline_flags & SPLINE_FLAG_FOOTWORK != 0 => {
+                MonsterMoveFacing::Footwork(guid)
+            }
+            other => other,
+        };
         // Both layouts ship only the points after the start, so the head's `start` leads the path.
         let tail = read_monster_move_spline(r, flying)?;
         let path = if tail.is_empty() {
@@ -155,6 +164,29 @@ mod tests {
     }
 
     /// Each opcode reads its own layout; the plain one must not find a transport guid.
+    /// Zelda of Warcraft: a path facing a unit is footwork only under the server's own bit.
+    #[test]
+    fn the_footwork_bit_marks_a_sidestep() {
+        for (flags, footwork) in [(0x100u32, false), (0x900, true)] {
+            let mut b = head(0x42, [1.0, 2.0, 3.0], 3);
+            b.extend_from_slice(&0x7u64.to_le_bytes());
+            b.extend_from_slice(&flags.to_le_bytes());
+            b.extend_from_slice(&800u32.to_le_bytes());
+            b.extend_from_slice(&1u32.to_le_bytes());
+            for f in [3.0f32, 2.0, 3.0] {
+                b.extend_from_slice(&f.to_le_bytes());
+            }
+            match parse_server(opcode::SMSG_MONSTER_MOVE, &b).expect("parses") {
+                ServerPacket::MonsterMove { facing, path, .. } => {
+                    assert_eq!(path.len(), 2);
+                    assert_eq!(matches!(facing, MonsterMoveFacing::Footwork(0x7)), footwork);
+                    assert_eq!(matches!(facing, MonsterMoveFacing::Target(0x7)), !footwork);
+                }
+                _ => panic!("not a monster move"),
+            }
+        }
+    }
+
     #[test]
     fn monster_move_transport_reads_the_deck_guid_first() {
         let mut body = Vec::new();

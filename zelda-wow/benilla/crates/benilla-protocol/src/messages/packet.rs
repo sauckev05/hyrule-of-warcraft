@@ -33,6 +33,9 @@ pub enum MonsterMoveFacing {
     Target(u64),
     /// `moveType` 4: face a raw orientation (radians, WoW convention).
     Angle(f32),
+    /// Zelda of Warcraft: combat footwork (`moveType` 3 with the unused spline flag `0x800`): the unit
+    /// faces this one all along the path, sidestepping or walking backwards.
+    Footwork(u64),
 }
 
 /// One creature template's UI-visible head, from `SMSG_CREATURE_QUERY_RESPONSE`.

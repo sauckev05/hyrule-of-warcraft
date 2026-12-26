@@ -41,7 +41,7 @@ use motion::{
 // `pub(crate)`: `creature_anim` reads the shuffle latch it produces, and a test runs both.
 pub(crate) use motion::drive_display_facing;
 pub(crate) use motion::{
-    ground_derived, grounded_y, jump_seed, CreatureSwimming, FacingStep, RemoteMotion, Spline,
+    ground_derived, grounded_y, jump_seed, CreatureSwimming, FacingStep, Footwork, RemoteMotion, Spline,
     SplineStopped, UnitMoveModes,
 };
 // Only the ground-census probe reads this, so a build without the instruments leaves it unused.
@@ -147,6 +147,8 @@ impl Plugin for NetPlugin {
                     extrapolate_remote_units,
                     // After the movers, so a turn reads the goal's position this frame.
                     drive_display_facing,
+                    // Zelda of Warcraft: a unit stepping round its enemy turns its body and its eyes last.
+                    motion::pose_footwork,
                 )
                     .chain()
                     .in_set(WorldStage::Net),

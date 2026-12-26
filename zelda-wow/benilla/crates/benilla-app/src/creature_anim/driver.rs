@@ -266,6 +266,8 @@ pub(super) fn drive_animations(
             Option<&crate::net::UnitMoveModes>,
             // A proc-11 rate node here (the freeze auras', `0x6201d0`) refuses the wound flinch.
             Option<&crate::aura_visual::AuraNodes>,
+            // Zelda of Warcraft: stepping round its enemy.
+            Option<&crate::net::Footwork>,
         ),
     )>,
     // A mount child's movement view is its host's, fetched through `MountBody.host`.
@@ -439,6 +441,7 @@ pub(super) fn drive_animations(
             transform,
             move_modes,
             aura_nodes,
+            footwork,
         ),
     ) in &mut units
     {
@@ -497,6 +500,10 @@ pub(super) fn drive_animations(
         // Nothing chosen yet: a corpse streamed in settles on its end pose.
         let first = drv.gait.is_none() && drv.mode == Mode::Gait;
         let mut mv = unify(movement, remote, spline, creature_swimming, move_modes);
+        // Zelda of Warcraft: combat footwork - a sidestep, or walking backwards from its enemy.
+        if let Some(steps) = footwork.filter(|_| spline.is_some() && movement.is_none()) {
+            mv.flags = mv.flags & !move_flags::ANY_MOVE | steps.flags;
+        }
         // A unit without a controller poses from its `UNIT_FIELD_BYTES_1` stand-state byte; our own
         // avatar's controller overlays its in-flight request.
         if movement.is_none() {

@@ -8,6 +8,7 @@ use benilla_assets::coords::{wow_rotation_to_bevy, wow_to_bevy};
 use bevy::prelude::*;
 
 mod facing;
+mod footwork;
 mod modes;
 mod relay;
 mod remote;
@@ -19,6 +20,8 @@ pub(crate) use facing::drive_display_facing;
 pub(in crate::net) use facing::resolve_facing;
 pub(in crate::net) use facing::DisplayFacing;
 pub(crate) use facing::FacingStep;
+pub(in crate::net) use footwork::pose_footwork;
+pub(crate) use footwork::Footwork;
 pub(crate) use modes::UnitMoveModes;
 pub(in crate::net) use modes::ROOT_APPLY_WIPE;
 pub(crate) use relay::{PendingMove, RelayMove};

@@ -88,7 +88,9 @@ pub(in crate::net) fn resolve_facing(
         MonsterMoveFacing::None => None,
         MonsterMoveFacing::Angle(a) => Some(a),
         MonsterMoveFacing::Spot(spot) => bear(spot),
-        MonsterMoveFacing::Target(guid) => target_pos(guid).and_then(bear),
+        MonsterMoveFacing::Target(guid) | MonsterMoveFacing::Footwork(guid) => {
+            target_pos(guid).and_then(bear)
+        }
     }
 }
 

@@ -976,6 +976,17 @@ fn monster_move(
         ) {
             Some(spline) => {
                 commands.entity(e).insert(spline).remove::<SplineStopped>();
+                // Zelda of Warcraft: a sidestep keeps its eyes on its enemy; any other path ends one
+                match facing {
+                    MonsterMoveFacing::Footwork(target) => {
+                        commands
+                            .entity(e)
+                            .insert(crate::net::motion::Footwork::new(target));
+                    }
+                    _ => {
+                        commands.entity(e).remove::<crate::net::motion::Footwork>();
+                    }
+                }
             }
             // A stop keeps the id, which the server awaits back for a player-driven unit.
             None => {
