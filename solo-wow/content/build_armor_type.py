@@ -66,6 +66,10 @@ def write_sql():
     out = ['-- Zelda of Warcraft: one armor type (build_armor_type.py). Mail and plate are one, subclass 3, which the client\n'
            '-- names Armor; the armor comes from the item level, the slot and the quality alone. After every file that adds\n'
            '-- items; the server runs it again when one of them changed.\n'
+           '-- the values before it, kept once (to go back: UPDATE item_template i JOIN zelda_armor_before b USING (entry)\n'
+           '-- SET i.armor = b.armor, i.subclass = b.subclass, and take this file away)\n'
+           'CREATE TABLE IF NOT EXISTS `zelda_armor_before` (PRIMARY KEY (`entry`)) AS\n'
+           '    SELECT `entry`, `armor`, `subclass` FROM `item_template` WHERE `class` = 4 AND `subclass` IN (3, 4);\n\n'
            'UPDATE `item_template` SET `armor` = ROUND((%s) * (%s) * (%s))\n WHERE %s;\n' % (base_sql(), slot, quality, where)]
     if EXTRA:
         out.append('\n-- pieces that carry extra armor keep their share of it\n')
