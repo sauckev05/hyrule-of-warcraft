@@ -2361,3 +2361,22 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Every enemy hit on the hero is a "Zelda hit:" line in Server.log (Zelda.LogEnemyHits, default on): turn off when tuned.
   - mangosd f394e943 (mangosd.before-curve.exe e84b7621), patch-Z 448a37c5 (patch-Z.MPQ.before-curve 62ca73e0), 006 f751df21
     (server\006_mastery.sql.before-curve a7f3f3bf). Benilla unchanged.
+
+## 2026-12-26 (00:10) - enemies move during combat, humanoids first - commit 149d00b3, INSTALLED (untested)
+  - User: "perfect ill test all of it after you finish the movement for the enemies" = humanoids first, tested together with
+    enemy damage by level.
+  - Server ZeldaEnemyFootwork (ZeldaCommands.cpp): every 4-7 s (Zelda.FootworkInterval "4000-7000"; dungeon bosses 8-12 s,
+    Zelda.FootworkIntervalBoss), 0.7 s after a swing: 60% a sidestep of 2-3 yd round the hero at the same distance (3.2 yd/s),
+    40% back 3-4 yd (3.6 yd/s, WalkBackwards), a wait of 0.4-1.0 s with its combat movement off, then the chase runs it in.
+    Its next swing waits for its feet. Estimate: 2-8% fewer swings, so the damage table holds.
+  - Not: casting, winding up, guard / counter guard, staggered, stunned, winded, rooted, a boss in a string, a heavy blow due
+    within 1.5 s; no step back within 0.9 s of the hero's last swing; no more than half of the attackers at once; not casters,
+    archers (ZeldaCasterSpacing), raid or world bosses, battlegrounds, in water, a hero mounted. Bosses only sidestep. A heavy
+    blow waits until the feet stand (ZeldaStepping).
+  - The way it is sent: MotionMaster::MoveFootwork = a spline facing the hero with the unused flag 0x800 (SetFootwork).
+    Benilla: MonsterMoveFacing::Footwork -> net/motion/footwork.rs turns the body like a strafing player's (legs along the
+    way, chest and head on the hero via BodyTwist; a body without those bones leans 34 degrees), or walks backwards; the
+    driver takes its direction bits. The original client would only show it walking.
+  - Every move is a "Zelda footwork:" line in Server.log (Zelda.LogEnemyHits). Zelda.EnemyFootwork 0 turns it off.
+  - Later, once the amount feels right: beasts (circle, then lunge), big ones (slow steps), groups (others circle).
+  - mangosd 52c72f7d (mangosd.before-footwork.exe f394e943), benilla 47be1e1b (benilla.before-footwork.exe 1907f7f7).
