@@ -2164,10 +2164,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..af4feba14 100644
+index ffa25ba3d..16dafec5d 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,31 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,29 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2194,16 +2194,14 @@ index ffa25ba3d..af4feba14 100644
 +        { "zlock",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaLockCommand,           "", nullptr },
 +        { "zjump",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaJumpAttackCommand,     "", nullptr },
 +        { "zauction",       SEC_PLAYER,         false, &ChatHandler::HandleZeldaAuctionCommand,        "", nullptr },
-+        // TEST (enemy damage and movement): remove after it
-+        { "ztest",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaTestCommand,           "", nullptr },
          { "guid",           SEC_GAMEMASTER,     false, &ChatHandler::HandleGUIDCommand,                "", nullptr },
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..66347f3ef 100644
+index 00fde0a85..389960df1 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,31 @@ class ChatHandler
+@@ -679,6 +679,30 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2231,7 +2229,6 @@ index 00fde0a85..66347f3ef 100644
 +        bool HandleZeldaLockCommand(char* args);
 +        bool HandleZeldaJumpAttackCommand(char* args);
 +        bool HandleZeldaAuctionCommand(char* args);
-+        bool HandleZeldaTestCommand(char* args);               // TEST (enemy damage and movement): remove after it
          bool HandleTaxiCheatCommand(char* args);
          bool HandleWhispersCommand(char* args);
          bool HandleWhisperRestrictionCommand(char* args);
@@ -2278,10 +2275,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..0b9c015a2
+index 000000000..7eeddc39b
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,11409 @@
+@@ -0,0 +1,11311 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -8555,16 +8552,6 @@ index 000000000..0b9c015a2
 +    return CurveDamage(c, victim, share, GetSpellSchoolMask(info), CurveBleeds(info, effectIndex, false));
 +}
 +
-+// TEST (enemy damage and movement, remove after it): the enemies ".ztest" summoned, by raw guid
-+static std::mutex s_zTestLock;
-+static std::set<uint64> s_zTestSpawns;
-+
-+static bool ZeldaTestSpawn(Unit const* unit)
-+{
-+    std::lock_guard<std::mutex> lock(s_zTestLock);
-+    return s_zTestSpawns.count(unit->GetObjectGuid().GetRawValue()) != 0;
-+}
-+
 +// the server log's line for every enemy hit on a hero (Zelda.LogEnemyHits): for tuning the curve from a test
 +void ZeldaLogEnemyHit(Unit const* victim, Unit const* attacker, SpellEntry const* info, uint32 damage, uint32 damageType)
 +{
@@ -8577,10 +8564,6 @@ index 000000000..0b9c015a2
 +                   threat == Threat::Boss ? "boss" : threat == Threat::Elite ? "elite" : "normal",
 +                   info ? info->SpellName[0] : "swing", damage, damage * 100.0f / std::max<uint32>(1, victim->GetMaxHealth()),
 +                   victim->GetMaxHealth(), victim->GetArmor(), damageType == DOT ? ", tick" : "");
-+    // TEST: a test enemy's hit is told in the chat too
-+    if (ZeldaTestSpawn(c))
-+        ChatHandler(const_cast<Player*>(static_cast<Player const*>(victim))).PSendSysMessage("%s: %s %u = %.1f%% of your health",
-+            c->GetName(), info ? info->SpellName[0] : "swing", damage, damage * 100.0f / std::max<uint32>(1, victim->GetMaxHealth()));
 +}
 +
 +// The sword's hitbox (user, 2026-12-20: "the instant the ability ball hits the swing hitbox it will bounce back"):
@@ -10804,90 +10787,6 @@ index 000000000..0b9c015a2
 +static uint32 const JUMP_DAZE_SPELL = 40055;            // JUMP_DAZE: the enemy dazed 1 sec (Charge Stun)
 +static uint32 const JUMP_LAND_SPELL = 40056;            // JUMP_LAND: dust at the feet and a small shake
 +static float const JUMP_ATTACK_MIN_LEAP = 3.0f;        // too close: no leap, no message (user)
-+
-+// TEST (enemy damage and movement, remove after it): ".ztest <kind> [level]" summons enemies ahead of the hero at his
-+// level (or the one given), with more health so the fight lasts; they fight by the ordinary rules, and tell each hit's
-+// share of his health in the chat. They leave 5 minutes out of combat or when they die; ".ztest off" sends them away.
-+bool ChatHandler::HandleZeldaTestCommand(char* args)
-+{
-+    struct TestEnemy { char const* name; uint32 entry; uint32 count; float distance; uint32 health; char const* about; };
-+    static TestEnemy const enemies[] = {
-+        { "normal", 38,   1, 8.0f,  5, "a Defias Thug: sidesteps, and backs off when you stop swinging" },
-+        { "group",  38,   4, 8.0f,  4, "four Defias Thugs: two attack while the others circle" },
-+        { "beast",  682,  1, 8.0f,  5, "a Stranglethorn Tiger: circles, then lunges in" },
-+        { "pack",   69,   5, 10.0f, 4, "five Timber Wolves: two attack while the others circle" },
-+        { "bear",   1128, 1, 8.0f,  5, "a Black Bear" },
-+        { "spider", 30,   1, 8.0f,  5, "a Forest Spider" },
-+        { "ogre",   889,  1, 8.0f,  5, "a Splinter Fist Ogre: slow steps" },
-+        { "golem",  36,   1, 8.0f,  5, "a Harvest Golem: slow steps" },
-+        { "elemental", 92, 1, 8.0f, 5, "a Rock Elemental: slow steps" },
-+        { "undead", 48,   1, 8.0f,  5, "a Skeletal Warrior" },
-+        { "elite",  634,  1, 8.0f,  4, "a Defias Overseer: heavy blows, sidesteps and backs off" },
-+        { "boss",   639,  1, 8.0f,  4, "Edwin VanCleef: a dungeon boss, only sidesteps between his strings" },
-+        { "caster", 1726, 1, 18.0f, 5, "a Defias Magician: shadow balls and spells - stay at a distance" },
-+        { "archer", 4281, 1, 18.0f, 5, "a Scarlet Scout: shoots, and backs off when you come close" },
-+    };
-+    Player* player = m_session->GetPlayer();
-+    std::istringstream in(args ? args : "");
-+    std::string what;
-+    uint32 level = 0;
-+    in >> what >> level;
-+    std::transform(what.begin(), what.end(), what.begin(), [](unsigned char ch) { return char(std::tolower(ch)); });
-+    if (what == "off")
-+    {
-+        std::set<uint64> spawns;
-+        {
-+            std::lock_guard<std::mutex> lock(s_zTestLock);
-+            spawns.swap(s_zTestSpawns);
-+        }
-+        for (uint64 spawn : spawns)
-+            if (Creature* c = player->GetMap()->GetAnyTypeCreature(ObjectGuid(spawn)))
-+                c->ForcedDespawn();
-+        SendSysMessage("Test enemies sent away.");
-+        return true;
-+    }
-+    TestEnemy const* enemy = nullptr;
-+    for (TestEnemy const& e : enemies)
-+        if (what == e.name)
-+            enemy = &e;
-+    if (!enemy)
-+    {
-+        SendSysMessage("Usage: .ztest normal, group, elite, boss, caster, archer, beast, pack, bear, spider, ogre, golem, elemental, undead, off - and a level if you like: .ztest elite 30");
-+        for (TestEnemy const& e : enemies)
-+            PSendSysMessage("%s: %s", e.name, e.about);
-+        return true;
-+    }
-+    level = level ? std::min<uint32>(level, 63) : player->GetLevel();
-+    uint32 summoned = 0;
-+    for (uint32 i = 0; i < enemy->count; ++i)
-+    {
-+        float const angle = (float(i) - (enemy->count - 1) * 0.5f) * 0.6f;
-+        float x, y, z;
-+        player->GetClosePoint(x, y, z, 0.0f, enemy->distance, angle);
-+        Creature* c = player->SummonCreature(enemy->entry, x, y, z,
-+                                             MapManager::NormalizeOrientation(player->GetOrientation() + angle + M_PI_F),
-+                                             TEMPSPAWN_TIMED_OOC_OR_DEAD_DESPAWN, 5 * MINUTE * IN_MILLISECONDS);
-+        if (!c)
-+            continue;
-+        c->SelectLevel(level);
-+        c->SetMaxHealth(c->GetMaxHealth() * enemy->health);
-+        c->SetHealth(c->GetMaxHealth());
-+        if (c->AI())
-+            c->AI()->AttackStart(player);               // some of them are peaceful by nature
-+        std::lock_guard<std::mutex> lock(s_zTestLock);
-+        s_zTestSpawns.insert(c->GetObjectGuid().GetRawValue());
-+        ++summoned;
-+    }
-+    if (!summoned)
-+    {
-+        SendSysMessage("The test enemy could not be summoned here.");
-+        return true;
-+    }
-+    PSendSysMessage("Level %u test enemy - %s. .ztest off sends it away.", level, enemy->about);
-+    if (level < 5)
-+        SendSysMessage("Heavy blows and shadow balls only start at level 5.");
-+    return true;
-+}
 +
 +bool ChatHandler::HandleZeldaJumpAttackCommand(char* /*args*/)
 +{

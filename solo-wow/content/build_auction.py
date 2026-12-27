@@ -41,6 +41,11 @@ PETS = {8489, 8490, 8491, 8492, 8494, 8498, 8499, 10822, 11027, 20769}
 FOODS = {1401, 1703, 2091, 2633, 4656, 4479, 4480, 4481, 5066, 5206, 7097, 7806, 7807, 7808, 9260, 9451, 11415, 12820,
          17747, 18300, 20709, 21114, 21151}
 FIXED = {2589: CLOTH, 2592: CLOTH, 4306: CLOTH, 4338: CLOTH, 14047: CLOTH, 14256: CLOTH}
+# what a recipe can also make, but skinning, enemies and disenchanting give (user, 2026-12-26: "add them"): leather, the
+# greater enchanting essences, the elemental essences and Elemental Fire (the other three elementals were in already)
+ALSO = {2318: HIDE, 2319: HIDE, 4234: HIDE, 4304: HIDE, 8170: HIDE,
+        10939: ENCHANT, 11082: ENCHANT, 11135: ENCHANT, 11175: ENCHANT, 16203: ENCHANT,
+        7082: ELEMENT, 7076: ELEMENT, 7078: ELEMENT, 12808: ELEMENT, 7080: ELEMENT, 12803: ELEMENT, 7068: ELEMENT}
 WORDS = [  # the first that matches the name
     (ENCHANT, r'(Dust|Essence|Nexus Crystal|(Glimmering|Glowing|Radiant|Brilliant) Shard)$'),
     (CLOTH, r'Silk$'),
@@ -61,7 +66,7 @@ for r in rows('select entry,class,subclass,name,Quality,Flags,BuyPrice,SellPrice
               'stackable,maxcount,Bonding,RequiredHonorRank,Duration,startquest from item_template order by entry'):
     e, cls, sub = int(r[0]), int(r[1]), int(r[2]); name = r[3]
     q, flags, buy, sell, inv, ac, lvl, stack, uniq, bond, rank, dur, starts = map(int, r[4:])
-    if e in removed or e in crafted or e not in found or bond not in (0, 2, 3) or rank or q not in (1, 2, 3, 4): continue
+    if e in removed or (e in crafted and e not in ALSO) or e not in found or bond not in (0, 2, 3) or rank or q not in (1, 2, 3, 4): continue
     if ac != -1 and not ac & 1: continue
     if flags & 4: continue                                   # chests and junkboxes
     use = (1 if e in reagent else 0) | (2 if e in quest else 0)
@@ -71,7 +76,7 @@ for r in rows('select entry,class,subclass,name,Quality,Flags,BuyPrice,SellPrice
         if cat is None: print('no slot', e, name, inv); continue
         pack = 1
     else:
-        if e in always: continue
+        if e in always and e not in ALSO: continue
         if q == 2 and (cls in (1, 9) or not use): continue
         if name.startswith('Craftsman\'s Writ') or name.startswith('Pledge of Loyalty'): continue
         cat = None
@@ -81,6 +86,7 @@ for r in rows('select entry,class,subclass,name,Quality,Flags,BuyPrice,SellPrice
         elif name.startswith('Scroll of ') or e in FOODS: cat = FOOD
         elif not use or cls in (6, 11, 13): continue
         elif cls == 0 and not buy and not sell: continue     # Love is in the Air
+        elif e in ALSO: cat = ALSO[e]
         elif e in FIXED: cat = FIXED[e]
         elif cls == 7 and sub == 9: cat = HERB
         elif cls == 12 or (not use & 1): cat = QUEST
