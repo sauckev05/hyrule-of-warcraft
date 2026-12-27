@@ -2443,3 +2443,15 @@ installed on the PC with models in `E:\.ollama` (unused).
     Fixed in the patch, NOT installed (goes with the next server build): one that comes in stays 3 s at least.
   - Next server build also: remove the TEST enemies (.ztest), once the user agrees. Next on the list: auction house and
     professions revamps.
+
+## 2026-12-26 (20:45) - auction house revamp: concept sent, NOTHING BUILT
+  - User (auction house BEFORE professions): sell all items except uncommon ones and ones that can be crafted; price x10;
+    consumables, quest and crafting items: 1 pack of 20 each, no duplicates, sold out until 24 in-game hours pass; BoE gear:
+    one of each, never back once bought (per character); redesign the window, drop unneeded categories, SHOW IT FIRST.
+  - Concept: solo-wow/tools/auction_render/ (icons.py reads the PC's MPQs, icons never committed; render_auction.py). Tabs Gear /
+    Goods / Sell; no bids, no time left, no rarity menu.
+  - Counts (local DB, removed items out, usable by a warrior, not crafted): BoE gear 285 blue + 42 purple = 327; materials and
+    quest items 394 (+75 that vendors always sell); 45 green materials (gold, truesilver, gems, essences) fall under "no uncommon".
+  - Prices in the concept = today's AH price (BuyPrice x1 white, x4 blue, x8 purple, ahbot.conf) x10. Shards and dusts have no
+    price in the DB and need one by hand.
+  - Open questions to the user: pack = 20 pieces?; green materials?; things vendors always sell?; Sell tab?
