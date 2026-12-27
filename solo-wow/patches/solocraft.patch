@@ -2252,10 +2252,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..85f1f3a09
+index 000000000..3647bc985
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,10601 @@
+@@ -0,0 +1,10605 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -8115,8 +8115,12 @@ index 000000000..85f1f3a09
 +    Creature const* c = static_cast<Creature const*>(attacker);
 +    if (periodic)
 +        return CurveTick(c, victim, info, effectIndex, damage, stack);
-+    float const share = std::min(CurveSwingShare(c, attType) * CurveMood(c, attType, float(damage)),
++    float share = std::min(CurveSwingShare(c, attType) * CurveMood(c, attType, float(damage)),
 +                                 CurveHeavy(c) * CURVE_SPELL_HIGH);
++    // an archer's shot is his normal attack: one every 3 s or so, so at most a swing and a half (test, 2026-12-26: a
++    // Scarlet Scout's Shoot landed at two swings)
++    if (info->DmgClass == SPELL_DAMAGE_CLASS_RANGED)
++        share = std::min(share, CurveSwingShare(c, RANGED_ATTACK) * 1.5f);
 +    return CurveDamage(c, victim, share, GetSpellSchoolMask(info), CurveBleeds(info, effectIndex, false));
 +}
 +

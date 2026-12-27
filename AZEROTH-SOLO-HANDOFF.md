@@ -2389,3 +2389,14 @@ installed on the PC with models in `E:\.ollama` (unused).
     quick heavies). Each of their hits is told in the chat with its share of the hero's health.
   - Fixed: an enemy's off hand hit for a quarter instead of half (Creature::ZeldaPlainDamage left out the off hand's own 0.5).
   - mangosd a5c61638 (mangosd.before-testspawns.exe 52c72f7d).
+
+## 2026-12-26 (18:10) - the damage and movement test read (no install)
+  - Galahad is level 58 now: 3,221 health (a typical 58 has about 4,020: his set has little stamina), 4,025 armor (typical
+    about 4,000), two weapons, no shield. So every hit is about a quarter over the table, as the plan means it to be.
+  - On the table: swings normal 4.6%, elite 6.7%, VanCleef 7% / off hand 3.5%; heavy blow elite 41%, VanCleef 55%; quick hits
+    13.8%; shadow ball 41.6%; Fireball 12.4% (his fire resistance took a quarter off).
+  - Taken in all: 6 thugs at once 5%/s, elite 3%/s, VanCleef 5-6%/s. He died once (VanCleef, 36 s in) and outlived 400% in
+    78 s the second time: his own healing is strong.
+  - Movement: 42 moves, 38 sidesteps, 4 steps back (he hardly stops swinging); one each 6-11 s, VanCleef 10-18 s.
+  - Wrong: an archer's Shoot landed at two swings (13-16%). Fixed in the patch, NOT installed: a ranged shot is a swing and
+    a half at most (about 10% for him).
