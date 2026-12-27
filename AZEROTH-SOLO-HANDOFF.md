@@ -2669,3 +2669,9 @@ installed on the PC with models in `E:\.ollama` (unused).
     from the professor, his weekday walk (creature 9104101, event -4; the weekend one is 144016, event 4).
   - Tests off-game: tools/auction_render/shot_window.py ... steps_cards.txt cards (the tool now draws alpha and our own tga).
   - Still to build: uncommon cards at vendors, hidden chests (rare), card masters out in the world (epic), the championship and its mount, the hero chains, the trinket.
+
+## 2026-12-27 (15:10) - DARKMOON CARDS, STEP 1 INSTALLED (server and game closed; checked by reading the files back). NOT YET PLAYED BY THE USER
+  - mangosd.exe 7a351a46 (backup mangosd.before-cards.exe c00fbaa0); zelda-sql\095_darkmoon_cards.sql 8f15f620 (new); ZeldaHUD: carddata.lua 4347b926, cardgame.lua 92eb6d56, cards.lua
+    3626d421, ZeldaHUD.toc fccd2ce7 (backup .before-cards 15d8e64b), media\card_*.tga (14 new). Client, patch-Z and mangosd.conf not changed.
+  - This start is also the first one with profession stages 2 and 3 (installed 01:10): their test list is still open.
+  - Not tried in the running server: the professor's walk (points measured from the building events, height 59.0), the weekday/weekend swap, the drops.
