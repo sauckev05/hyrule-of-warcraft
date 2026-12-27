@@ -2698,3 +2698,22 @@ installed on the PC with models in `E:\.ollama` (unused).
     gameobject (type 7) lets the hero sit: to try in benilla.
   - Rules agreed: a card on the first win only, afterwards for fun; the higher the number, the better the player; lose and try again at once; the professor hints, never the exact place.
   - With it: the uncommon cards at vendors, once each.
+
+## 2026-12-27 (16:55) - Darkmoon cards step 2: 16 card players and 16 vendor cards. INSTALLED (server and game closed, files read back)
+  - User (16:14, 16:20): players at a table with two chairs, the player seated on one side; "also remove all enemies that are too close so i don't get attacked while playing cards".
+  - Players: content/card_players.json (who, zone, point, hint, deck, how far he thinks, looks), content/card_tables.json (the planned spot of each table and the enemies to take out).
+    tools/plan_card_tables.py <mmaps> <vmaps> <FactionTemplate.dbc> <socket> <db> [picture] plans them: level walkable floor, no water, no trees or small things in the way, no hostile enemy within 36 yards (wandering and
+    patrols counted), never a named or rare enemy taken out nor the last few of a kind. tools/vmap_things.py lists what stands near a point (it showed that the Dalaran dome reaches 170 yards, so Crale sits outside it).
+    Plan it on a database WITHOUT 036 applied (put the record back first), or the enemies already out are missed.
+  - content/build_card_players.py <socket> <db> writes zelda-sql/036_card_players.sql, addon cardplayers.lua, and the record tools/removed/card_table_enemies.sql.
+    21 enemies out: Red Whelp 1, Scorched Guardian 2, Cobalt Wyrmkin 2, Firegut Brute 1, Drywallow Daggermaw 2, Skeletal Warder 2, Skeletal Raider 1, Plague Spreader 2, Lesser Infernal 1, Mage Hunter 1, Elder Gray Bear 1,
+    Manahound 1, Felguard Elite 1, Searing Infernal 2, Felguard 1. To bring them back: run the record and take the two DELETE lines out of 036.
+  - Pieces: creatures 190711-190726 (190700 + foe; foes 11-18 dragons 1-8, 19-26 demons 1-8), stand state 5, guids 9105001+; gameobjects 191540 table (581, 0.84), 191541 chair (91, size 1, type 7: can be sat on),
+    191542 candle, 191543 banner (6091, 0.5), 191544 a map as the board (222, 0.72), guids 9105001+. Chairs have full size and stand on the floor: that is what the game's own sitting is made for (render checked).
+  - Server: ZeldaCards.cpp reads world table zelda_card_player (entry, foe, card). Talking to a player opens the game at once. Any win while the card is missing gives it; with borrowed test cards no card is given.
+  - Vendors: content/card_shops.json; items 191600 + card number (191617-191632), 1 to 20 gold. Buying puts the card in the collection (Player::BuyItemFromVendor), nothing reaches the bags; an owned card is not listed.
+  - Professor's window: hints for all four kinds; Play page counts the players beaten; on the table "If you win" names the card.
+  - Balance (tools/moon_battle/players.lua, a fair bot): a pure uncommon deck wins 61% against number 1, 27-32% against number 3, 5-15% against number 5; a pure epic deck wins 40-52% against number 8.
+  - mangosd.exe 85e52deb (backup mangosd.before-step2cards.exe ec3e0ddd); zelda-sql\036_card_players.sql b2274fd3 (new); ZeldaHUD\cards.lua 3acbf82c, carddata.lua 446bd998, ZeldaHUD.toc 6900a90d (backups .before-step2cards),
+    cardplayers.lua ec4b7bbf (new).
+  - NOT SEEN IN THE GAME YET: the seated pose of gnomes and dwarves, sitting on the free chair, the banner's size, the tables on uneven ground, the vendor's list after buying.
