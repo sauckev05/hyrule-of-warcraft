@@ -2455,3 +2455,19 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Prices in the concept = today's AH price (BuyPrice x1 white, x4 blue, x8 purple, ahbot.conf) x10. Shards and dusts have no
     price in the DB and need one by hand.
   - Open questions to the user: pack = 20 pieces?; green materials?; things vendors always sell?; Sell tab?
+
+## 2026-12-26 (21:05) - auction house shop INSTALLED (server and addon; not tested in play yet)
+  - User: design approved ("looks good i like it"), "remove the selling and continue". No Sell tab: vendors buy everything
+    (Zelda.SellPriceRate 5, so a vendor pays 5x the item's sell price; my table in chat had left that out).
+  - Stock: solo-wow/content/build_auction.py -> zelda-sql/033_auction_house.sql, table zelda_auction_item: 896 things, 327 gear
+    (blue and purple BoE, no crafted ones) and 569 goods. Pack = 20 pieces; what does not stack, one. Green gear out, green
+    materials in. Out: what a recipe makes (so also leather, bars, most essences), what vendors always sell, chests, keys, event cards.
+  - Server (ZeldaCommands.cpp "auction house"): .zauction list|look|buy, hidden ZAUCTION: lines. Zelda.AuctionPriceRate (10) times
+    the old price; Zelda.AuctionShop (1). Goods back 24 in-game hours (Zelda.DayLengthMinutes) after the purchase; gear never, per hero.
+    Character table zelda_auction_bought, cleared for a new character. The auction bot lists and buys nothing now; what it had listed
+    runs out, and a hero's own open auctions come back by mail when they end.
+  - Window: ZeldaHUD/auction.lua replaces Blizzard_AuctionUI (AuctionFrame_LoadUI/_Show/_Hide). Gear asks for a second click.
+  - Tested without the game: solo-wow/tools/auction_render/ (addon_shot.rs runs the addon on benilla-ui, shot_window.py draws it, steps.txt).
+  - Installed: mangosd.exe 739c013d (before-auction 6dab3afe), 033_auction_house.sql 379a26d9 (new), ZeldaHUD/auction.lua cd52c928 (new),
+    ZeldaHUD.toc abcce3d5 (.before-auction 18d6111b). benilla.exe unchanged (f88bcd13). Also in this server: enemies that come in stay 3 s.
+  - TEST enemies (.ztest) are still in; the user has not answered whether to remove them.
