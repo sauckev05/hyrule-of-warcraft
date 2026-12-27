@@ -15,6 +15,11 @@ use crate::creature_anim::{ease_strafe_yaw, move_flags, wrap_pi, BodyTwist};
 const BACK_ANGLE: f32 = 1.92;
 /// A body with no spine or head to turn back only leans this far into the step.
 const STIFF_TURN: f32 = 0.6;
+/// From this speed (yd/s) it is a beast circling (the server's BEAST_CIRCLE_SPEED, 4.2): its body goes along
+/// the way whatever it can turn back, and only a neck looks at the hero.
+const PROWL_SPEED: f32 = 3.9;
+/// How long a body turning from a sidestep into its next run takes to straighten.
+const STRAIGHTEN_SECS: f32 = 0.3;
 /// How long the chest still unwinds once the feet stand.
 const UNWIND_SECS: f32 = 0.5;
 
@@ -27,8 +32,10 @@ pub(crate) struct Footwork {
     pub(crate) flags: u32,
     /// The yaw its body is drawn at, eased; `None` before its first frame.
     yaw: Option<f32>,
-    /// Seconds since it stood.
+    /// Seconds since it stood, or since it runs on.
     stood: f32,
+    /// Another path took over (the chase, a lunge): the body straightens into it.
+    over: bool,
 }
 
 impl Footwork {
@@ -38,7 +45,15 @@ impl Footwork {
             flags: move_flags::FORWARD,
             yaw: None,
             stood: 0.0,
+            over: false,
         }
+    }
+
+    /// Its next path is no footwork: straighten the body, then go.
+    pub(crate) fn finish(&mut self) {
+        self.over = true;
+        self.flags = move_flags::FORWARD;
+        self.stood = 0.0;
     }
 }
 
@@ -97,8 +112,24 @@ pub(in crate::net) fn pose_footwork(
         let along = spline.and_then(|s| s.sample(now).1);
         let mut done = false;
         let gap = match (aim, along) {
+            // it runs on: legs and chest swing round into the way
+            (_, Some(along)) if steps.over => {
+                steps.stood += dt;
+                let from = steps.yaw.unwrap_or(along);
+                let yaw = ease_strafe_yaw(from, along, 0.0, dt);
+                steps.yaw = Some(yaw);
+                let gap = wrap_pi(along - yaw);
+                done = gap.abs() < 0.03 || steps.stood > STRAIGHTEN_SECS;
+                if done {
+                    0.0
+                } else {
+                    t.rotation = Quat::from_rotation_y(yaw);
+                    gap
+                }
+            }
             (Some(aim), Some(along)) => {
-                let (flags, turn) = stance(along, aim, twist.is_none());
+                let prowls = spline.is_some_and(|s| s.speed() > PROWL_SPEED);
+                let (flags, turn) = stance(along, aim, twist.is_none() && !prowls);
                 steps.flags = flags;
                 let from = steps.yaw.unwrap_or(aim);
                 let yaw = ease_strafe_yaw(from, aim, turn, dt);
@@ -109,7 +140,9 @@ pub(in crate::net) fn pose_footwork(
             // it stands: the facing pump turns the feet, and the chest follows them home
             (Some(aim), None) if spline.is_none() => {
                 steps.stood += dt;
-                let gap = wrap_pi(aim - yaw_of(t.rotation));
+                let yaw = yaw_of(t.rotation);
+                steps.yaw = Some(yaw);
+                let gap = wrap_pi(aim - yaw);
                 done = gap.abs() < 0.03 || steps.stood > UNWIND_SECS;
                 if done {
                     0.0

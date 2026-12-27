@@ -984,7 +984,10 @@ fn monster_move(
                             .insert(crate::net::motion::Footwork::new(target));
                     }
                     _ => {
-                        commands.entity(e).remove::<crate::net::motion::Footwork>();
+                        commands
+                            .entity(e)
+                            .entry::<crate::net::motion::Footwork>()
+                            .and_modify(|mut steps| steps.finish());
                     }
                 }
             }

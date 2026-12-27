@@ -2252,10 +2252,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..3647bc985
+index 000000000..510ef1a0f
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,10605 @@
+@@ -0,0 +1,10969 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -8545,37 +8545,92 @@ index 000000000..3647bc985
 +}
 +
 +// ------------------------------------------------------------------ enemies move during combat
-+// (user, 2026-12-23; humanoids first, 2026-12-25) A humanoid fighting hand to hand changes its place between its swings,
-+// every FOOTWORK_INTERVAL: it circles 2-3 yd to the hero's left or right at the same distance, or backs up 3-4 yd, waits a
-+// moment and comes in with its next attack - its eyes on him all the while (MotionMaster::MoveFootwork; the Zelda client
-+// shows the sidestep). Never while it casts, winds up, is on guard, staggered, stunned or winded, never away from the hero
-+// while his combo runs, and no more than half of the enemies on him at once. A dungeon boss only sidesteps, less often and
-+// between its strings; raid bosses, casters and archers (ZeldaCasterSpacing) do not.
++// (user, 2026-12-23; humanoids 2026-12-25; "you can continue implementing it with the other enemies models" 2026-12-26)
++// An enemy fighting hand to hand changes its place between its swings, every FOOTWORK_INTERVAL, its eyes on the hero all
++// the while (MotionMaster::MoveFootwork; the Zelda client shows the sidestep). By its body:
++//   on two feet  a sidestep of 2-3 yd round him, or 3-4 yd back, a moment's wait and in again with its next attack
++//   a beast      circles out round him, then lunges in with its bite; or only the sidestep
++//   a big one    (ogres, golems, giants, great dragonkin: s_bigModels) a slow step or two to the side or back
++// Never while it casts, winds up, is on guard, staggered, stunned or winded; never away from the hero in the middle of his
++// combo (after its finishing blow it may). A dungeon boss only sidesteps, less often and between its strings; raid bosses,
++// casters and archers (ZeldaCasterSpacing) do not.
++// Against three or more (user: "one or two attack while the others circle") two attack, three of six or more, and the
++// others keep off and circle; they take turns, and whoever the hero goes for always fights. Bosses count among those who
++// attack. Not in raids.
 +static uint32 const FOOTWORK_SCAN_MS = 100;
 +static uint32 const FOOTWORK_AFTER_SWING_MS = 700;       // the swing plays out first
 +static uint32 const FOOTWORK_COMBO_MS = 900;             // the hero's combo runs: his last swing this recent
-+static float const FOOTWORK_SIDE_SPEED = 3.2f;
-+static float const FOOTWORK_BACK_SPEED = 3.6f;
++static uint32 const FOOTWORK_FINISH_MS = 250;            // but his finishing blow leaves an opening
++static uint32 const FOOTWORK_PATIENCE_MS = 2500;         // how long one waits for it before it sidesteps instead
++static float const BEAST_CIRCLE_SPEED = 4.2f;            // over the client's PROWL_SPEED: the body goes along the way
++static float const BEAST_LUNGE_SPEED = 13.0f;
++static float const RING_KEEP = 6.0f;                     // how far off the hero those who wait their turn keep
++static uint32 const RING_TURN_MS = 4500;                 // a turn at least this long, waiting or attacking
 +
 +namespace
 +{
++    enum class Feet : uint8 { None, Hand, Beast, Big };
++
++    struct FeetWays { float side, back, sideLow, sideHigh, backLow, backHigh; uint32 backChance; };
++    FeetWays const s_feetWays[] =
++    {
++        { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0 },
++        { 3.2f, 3.6f, 2.0f, 3.0f, 3.0f, 4.0f, 40 },
++        { BEAST_CIRCLE_SPEED, 0.0f, 2.5f, 3.5f, 0.0f, 0.0f, 60 },       // back: the circle and the lunge
++        { 1.8f, 1.8f, 1.2f, 2.2f, 1.5f, 2.5f, 25 },
++    };
++
++    // CreatureModelData ids, read off the client's models (solo-wow/tools/creature_feet.py)
++    std::set<uint32> const s_bigModels =
++    {
++        2, 24, 27, 32, 33, 35, 39, 40, 47, 67, 69, 71, 72, 84, 91, 133, 141, 149, 156, 176, 187, 188, 191, 203, 204, 205, 206,
++        225, 454, 456, 571, 692, 711, 1011, 1031, 1071, 1291, 1411, 1431, 1551, 1591, 1651, 1711, 1753, 1914, 1931, 1973,
++        2051, 2196, 2197, 2216, 2217, 2242
++    };
++    // demons, undead and insects on four legs or more
++    std::set<uint32> const s_beastModels = { 5, 36, 139, 215, 250, 871, 1351, 1451, 1951, 2191, 2245 };
++    // no walk of their own, or nothing that should stroll about
++    std::set<uint32> const s_stillModels =
++        { 199, 207, 219, 223, 224, 227, 270, 271, 290, 377, 712, 911, 1131, 1492, 1571, 1831, 2201, 2218, 2268 };
++
 +    struct ZeldaFootwork
 +    {
 +        uint32 nextAt = 0;                              // the next move
 +        uint32 moveEnds = 0;                            // this one's steps are done
 +        uint32 until = 0;                               // and it fights on (0: not moving)
 +        bool held = false;                              // its combat movement is off (ours to put back)
++        bool wantsBack = false;                         // the next move is the one away from the hero
++        bool lunge = false;                             // a beast's circle ends in a lunge
++        bool waiting = false;                           // it keeps off while others attack
++        uint32 turnAt = 0;                              // when it last began to wait, or to attack
++        uint32 ringAt = 0;                              // waiting: its next steps
++        uint32 stuckUntil = 0;                          // no room to keep off: it fights
++        uint8 fails = 0;
 +        uint32 seenAt = 0;
 +    };
 +    std::mutex s_footworkLock;
 +    std::unordered_map<uint64, ZeldaFootwork> s_footwork;   // by raw guid
 +}
 +
++static Feet ZeldaFeetOf(Creature const* c)
++{
++    uint32 const type = ZeldaTypeOf(c);
++    if (type < CREATURE_TYPE_BEAST || type > CREATURE_TYPE_MECHANICAL || type == CREATURE_TYPE_CRITTER)
++        return Feet::None;
++    CreatureDisplayInfoEntry const* display = sCreatureDisplayInfoStore.LookupEntry(c->GetDisplayId());
++    uint32 const model = display ? display->ModelId : 0;
++    if (s_stillModels.count(model))
++        return Feet::None;
++    if (type == CREATURE_TYPE_GIANT || s_bigModels.count(model))
++        return Feet::Big;
++    return type == CREATURE_TYPE_BEAST || s_beastModels.count(model) ? Feet::Beast : Feet::Hand;
++}
++
 +static bool ZeldaStepping(Unit const* enemy)
 +{
 +    std::lock_guard<std::mutex> lock(s_footworkLock);
 +    auto const found = s_footwork.find(enemy->GetObjectGuid().GetRawValue());
-+    return found != s_footwork.end() && found->second.until;
++    return found != s_footwork.end() && (found->second.until || found->second.waiting);
 +}
 +
 +// held in a pose, or busy with something of its own
@@ -8593,7 +8648,7 @@ index 000000000..3647bc985
 +static bool ZeldaFootworker(Creature* c, Player* player)
 +{
 +    if (!c->IsAlive() || !c->AI() || c->IsPlayerControlled() || c->GetVictim() != player || c->GetEntry() / 1000 == 190 ||
-+        ZeldaTypeOf(c) != CREATURE_TYPE_HUMANOID || IsCasterCreature(c) || ZeldaShooter(c))
++        ZeldaFeetOf(c) == Feet::None || IsCasterCreature(c) || ZeldaShooter(c))
 +        return false;
 +    return !(ThreatOf(c) == Threat::Boss && c->GetMap()->IsRaid()) && !c->IsWorldBoss() && !c->GetMap()->IsBattleGround();
 +}
@@ -8617,77 +8672,331 @@ index 000000000..3647bc985
 +    return true;
 +}
 +
-+static void ZeldaFootworkStep(Player* player, Creature* c, bool boss, bool combo, uint32 now)
++static float ZeldaFootDistance(Unit const* a, Unit const* b)
 +{
-+    static bool const log = sConfig.GetBoolDefault("Zelda.LogEnemyHits", true);
-+    float const px = player->GetPositionX(), py = player->GetPositionY();
-+    float const cx = c->GetPositionX(), cy = c->GetPositionY(), cz = c->GetPositionZ();
-+    float const radius = std::sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py));
-+    float const bearing = std::atan2(cy - py, cx - px);
-+    if (radius < 0.5f)
-+        return;
-+    std::vector<G3D::Vector3> path;
-+    path.emplace_back(cx, cy, cz);
-+    bool const back = !boss && !combo && roll_chance_i(40);
-+    float length = 0.0f;
-+    int side = urand(0, 1) ? 1 : -1;
-+    if (back)
++    float const dx = a->GetPositionX() - b->GetPositionX(), dy = a->GetPositionY() - b->GetPositionY();
++    return std::sqrt(dx * dx + dy * dy);
++}
++
++// a way round the hero from where the enemy stands: `arc` yards along the circle, ending `out` yards farther off him
++static bool ZeldaRoundPath(Creature* c, Player* player, float arc, float out, std::vector<G3D::Vector3>& path, float& length, int& side)
++{
++    float const px = player->GetPositionX(), py = player->GetPositionY(), cz = c->GetPositionZ();
++    float const radius = ZeldaFootDistance(c, player);
++    float const bearing = std::atan2(c->GetPositionY() - py, c->GetPositionX() - px);
++    float const turn = std::min(arc / std::max(radius + out * 0.5f, 1.0f), 1.2f);
++    side = urand(0, 1) ? 1 : -1;
++    auto const at = [&](float part, float& x, float& y)
 +    {
-+        float const reach = frand(3.0f, 4.0f);
-+        Position spot;
-+        if (!ZeldaFootworkSpot(c, player, px + std::cos(bearing) * (radius + reach), py + std::sin(bearing) * (radius + reach), spot))
-+            return;
-+        path.emplace_back(spot.x, spot.y, spot.z);
-+        length = std::sqrt((spot.x - cx) * (spot.x - cx) + (spot.y - cy) * (spot.y - cy));
-+    }
-+    else
++        float const r = radius + out * part;
++        x = px + std::cos(bearing + side * turn * part) * r;
++        y = py + std::sin(bearing + side * turn * part) * r;
++    };
++    Position spot;
++    float x, y;
++    at(1.0f, x, y);
++    if (!ZeldaFootworkSpot(c, player, x, y, spot))
 +    {
-+        float const turn = std::min(frand(2.0f, 3.0f) / radius, 1.2f);
-+        Position spot;
-+        auto const at = [&](float part, float& x, float& y)
-+        {
-+            x = px + std::cos(bearing + side * turn * part) * radius;
-+            y = py + std::sin(bearing + side * turn * part) * radius;
-+        };
-+        float x, y;
++        side = -side;
 +        at(1.0f, x, y);
 +        if (!ZeldaFootworkSpot(c, player, x, y, spot))
-+        {
-+            side = -side;
-+            at(1.0f, x, y);
-+            if (!ZeldaFootworkSpot(c, player, x, y, spot))
-+                return;
-+        }
-+        for (float part : { 0.33f, 0.67f })             // round the hero, not across his front
-+        {
-+            at(part, x, y);
-+            float z = cz + (spot.z - cz) * part + 0.5f;
-+            c->UpdateAllowedPositionZ(x, y, z);
-+            if (std::fabs(z - cz) > 1.5f)
-+                return;
-+            path.emplace_back(x, y, z);
-+        }
-+        path.emplace_back(spot.x, spot.y, spot.z);
-+        length = turn * radius;
++            return false;
 +    }
-+    uint32 const steps = uint32(length / (back ? FOOTWORK_BACK_SPEED : FOOTWORK_SIDE_SPEED) * 1000.0f);
-+    uint32 const wait = back ? urand(400, 1000) : 0;
-+    if (back)
-+        c->AI()->SetCombatMovement(false, true);
-+    c->GetMotionMaster()->MoveFootwork(path, back ? FOOTWORK_BACK_SPEED : FOOTWORK_SIDE_SPEED, *player);
-+    // its next swing waits for its feet
++    path.clear();
++    path.emplace_back(c->GetPositionX(), c->GetPositionY(), cz);
++    for (float part : { 0.33f, 0.67f })                 // round the hero, not across his front
++    {
++        at(part, x, y);
++        float z = cz + (spot.z - cz) * part + 0.5f;
++        c->UpdateAllowedPositionZ(x, y, z);
++        if (std::fabs(z - cz) > 1.5f)
++            return false;
++        path.emplace_back(x, y, z);
++    }
++    path.emplace_back(spot.x, spot.y, spot.z);
++    length = 0.0f;
++    for (size_t i = 1; i < path.size(); ++i)
++        length += (path[i] - path[i - 1]).magnitude();
++    return length > 0.5f;
++}
++
++// straight away from the hero
++static bool ZeldaBackPath(Creature* c, Player* player, float reach, std::vector<G3D::Vector3>& path, float& length)
++{
++    float const px = player->GetPositionX(), py = player->GetPositionY();
++    float const far_ = ZeldaFootDistance(c, player) + reach;
++    float const bearing = std::atan2(c->GetPositionY() - py, c->GetPositionX() - px);
++    Position spot;
++    if (!ZeldaFootworkSpot(c, player, px + std::cos(bearing) * far_, py + std::sin(bearing) * far_, spot))
++        return false;
++    path.clear();
++    path.emplace_back(c->GetPositionX(), c->GetPositionY(), c->GetPositionZ());
++    path.emplace_back(spot.x, spot.y, spot.z);
++    length = (path[1] - path[0]).magnitude();
++    return length > 0.5f;
++}
++
++static void ZeldaFootworkLog(Creature const* c, char const* what, float length, uint32 ms, Player const* player)
++{
++    static bool const log = sConfig.GetBoolDefault("Zelda.LogEnemyHits", true);
++    if (log)
++        sLog.outString("Zelda footwork: %s (%u) %s %.1f yd in %u ms, %.1f yd from him", c->GetName(),
++                       c->GetObjectGuid().GetCounter(), what, length, ms, ZeldaFootDistance(c, player));
++}
++
++// its next swing waits at least `ms`
++static void ZeldaHoldSwings(Creature* c, uint32 ms)
++{
 +    for (WeaponAttackType att : { BASE_ATTACK, OFF_ATTACK })
-+        c->setAttackTimer(att, std::max<uint32>(c->getAttackTimer(att), steps + wait + (back ? 450 : 200)));
++        c->setAttackTimer(att, std::max<uint32>(c->getAttackTimer(att), ms));
++}
++
++// one move between its swings; `away`: the one that leaves the hero's reach
++static void ZeldaFootworkStep(Player* player, Creature* c, bool away, uint32 now)
++{
++    if (ZeldaFootDistance(c, player) < 0.5f)
++        return;
++    Feet const feet = ZeldaFeetOf(c);
++    FeetWays const& ways = s_feetWays[size_t(feet)];
++    std::vector<G3D::Vector3> path;
++    float length = 0.0f;
++    int side = 0;
++    bool const lunge = away && feet == Feet::Beast;
++    bool const back = away && !lunge;
++    if (lunge ? !ZeldaRoundPath(c, player, frand(2.5f, 4.0f), frand(1.5f, 2.5f), path, length, side)
++              : back ? !ZeldaBackPath(c, player, frand(ways.backLow, ways.backHigh), path, length)
++                     : !ZeldaRoundPath(c, player, frand(ways.sideLow, ways.sideHigh), 0.0f, path, length, side))
++        return;
++    float const speed = back ? ways.back : ways.side;
++    uint32 const steps = uint32(length / speed * 1000.0f);
++    uint32 const wait = lunge ? urand(150, 350) : back ? urand(400, 1000) : 0;
++    if (away)
++        c->AI()->SetCombatMovement(false, true);
++    c->GetMotionMaster()->MoveFootwork(path, speed, *player);
++    ZeldaHoldSwings(c, steps + wait + (away ? 450 : 200));
 +    {
 +        std::lock_guard<std::mutex> lock(s_footworkLock);
 +        ZeldaFootwork& f = s_footwork[c->GetObjectGuid().GetRawValue()];
 +        f.moveEnds = now + steps;
 +        f.until = (now + steps + wait + 50) | 1;
-+        f.held = back;
++        f.held = away;
++        f.lunge = lunge;
 +    }
-+    if (log)
-+        sLog.outString("Zelda footwork: %s %s %.1f yd in %u ms, %.1f yd from him", c->GetName(),
-+                       back ? "back" : side > 0 ? "round to the left" : "round to the right", length, steps, radius);
++    ZeldaFootworkLog(c, lunge ? "circles out" : back ? "back" : side > 0 ? "round to the left" : "round to the right",
++                     length, steps, player);
++}
++
++// a beast's lunge: straight in from where its circle ended, and it bites as it lands
++static bool ZeldaBeastLunge(Creature* c, Player* player, uint32 now)
++{
++    float const distance = ZeldaFootDistance(c, player);
++    float const contact = std::max(1.0f, player->GetCombinedCombatReach(c, false) * 0.6f);
++    float const length = distance - contact;
++    if (length < 0.8f || length > 9.0f || !c->IsWithinLOSInMap(player))
++        return false;
++    float const part = length / distance;
++    float const x = c->GetPositionX() + (player->GetPositionX() - c->GetPositionX()) * part;
++    float const y = c->GetPositionY() + (player->GetPositionY() - c->GetPositionY()) * part;
++    float z = c->GetPositionZ() + (player->GetPositionZ() - c->GetPositionZ()) * part + 0.5f;
++    c->UpdateAllowedPositionZ(x, y, z);
++    if (std::fabs(z - c->GetPositionZ()) > 2.0f)
++        return false;
++    std::vector<G3D::Vector3> path;
++    path.emplace_back(c->GetPositionX(), c->GetPositionY(), c->GetPositionZ());
++    path.emplace_back(x, y, z);
++    uint32 const steps = uint32(length / BEAST_LUNGE_SPEED * 1000.0f);
++    c->GetMotionMaster()->MoveFootwork(path, BEAST_LUNGE_SPEED, *player, true);
++    c->setAttackTimer(BASE_ATTACK, steps + 60);
++    {
++        std::lock_guard<std::mutex> lock(s_footworkLock);
++        ZeldaFootwork& f = s_footwork[c->GetObjectGuid().GetRawValue()];
++        f.moveEnds = now + steps;
++        f.until = (now + steps + 80) | 1;
++        f.lunge = false;
++    }
++    ZeldaFootworkLog(c, "lunges", length, steps, player);
++    return true;
++}
++
++// ---- those who wait their turn
++
++static float ZeldaRingOf(Creature* c, Player* player)
++{
++    return std::min(std::max(RING_KEEP, c->GetCombinedCombatReach(player, true) + 1.5f), 9.0f);
++}
++
++static void ZeldaRingLeave(Creature* c, uint32 now, bool fighting)
++{
++    bool held;
++    {
++        std::lock_guard<std::mutex> lock(s_footworkLock);
++        ZeldaFootwork& f = s_footwork[c->GetObjectGuid().GetRawValue()];
++        held = f.held;
++        f.held = f.waiting = false;
++        f.until = 0;
++        f.turnAt = now;
++        f.nextAt = now + urand(2500, 5000);
++    }
++    if (held && c->AI())
++        c->AI()->SetCombatMovement(true, fighting && !c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL));
++}
++
++// a waiting one's next steps: out to its distance, then round the hero with pauses; false: it had no room
++static bool ZeldaRingStep(Creature* c, Player* player, float distance, float ring, uint32 now)
++{
++    Feet const feet = ZeldaFeetOf(c);
++    FeetWays const& ways = s_feetWays[size_t(feet)];
++    std::vector<G3D::Vector3> path;
++    float length = 0.0f;
++    int side = 0;
++    bool const out = distance < ring - 1.5f;
++    bool const back = out && feet != Feet::Beast;
++    bool const found = back ? ZeldaBackPath(c, player, std::min(ring - distance + frand(0.0f, 0.8f), 4.5f), path, length)
++                            : ZeldaRoundPath(c, player, frand(ways.sideLow, ways.sideHigh) + 0.8f, ring - distance, path, length, side);
++    // hemmed in behind: aside, at least
++    if (!found && !(back && ZeldaRoundPath(c, player, 2.5f, 1.0f, path, length, side)))
++        return false;
++    float const speed = back && found ? ways.back : feet == Feet::Hand ? 2.4f : ways.side;
++    uint32 const steps = uint32(length / speed * 1000.0f);
++    c->GetMotionMaster()->MoveFootwork(path, speed, *player);
++    ZeldaHoldSwings(c, steps + 300);
++    std::lock_guard<std::mutex> lock(s_footworkLock);
++    ZeldaFootwork& f = s_footwork[c->GetObjectGuid().GetRawValue()];
++    f.fails = 0;
++    f.ringAt = now + steps + (feet == Feet::Beast ? urand(200, 900) : urand(700, 1800));
++    return true;
++}
++
++static void ZeldaRing(Player* player, ZeldaState& state, std::vector<Creature*> const& crowd, uint32 bosses, uint32 now)
++{
++    static bool const on = sConfig.GetBoolDefault("Zelda.EnemiesTakeTurns", true);
++    struct Member { Creature* c; ZeldaFootwork f; float distance; };
++    std::vector<Member> front, waiting;
++    {
++        std::lock_guard<std::mutex> lock(s_footworkLock);
++        for (Creature* c : crowd)
++        {
++            ZeldaFootwork& f = s_footwork[c->GetObjectGuid().GetRawValue()];
++            if (!f.turnAt)
++                f.turnAt = now;
++            (f.waiting ? waiting : front).push_back({ c, f, ZeldaFootDistance(c, player) });
++        }
++    }
++    uint32 const total = uint32(crowd.size()) + bosses;
++    ObjectGuid const chosen = player->GetSelectionGuid();
++    bool const turns = on && total >= 3 && !player->GetMap()->IsRaid();
++    size_t const most = total >= 6 ? 3 : 2;
++
++    // whoever the hero goes for fights; so does one with no room to keep off, and all of them once they are few
++    for (auto itr = waiting.begin(); itr != waiting.end();)
++    {
++        bool const reached = now - itr->f.turnAt > 2500 && itr->c->CanReachWithMeleeAttack(player);
++        if (!turns || itr->c->GetObjectGuid() == chosen || itr->f.fails >= 4 || reached)
++        {
++            if (itr->f.fails >= 4)
++            {
++                std::lock_guard<std::mutex> lock(s_footworkLock);
++                ZeldaFootwork& f = s_footwork[itr->c->GetObjectGuid().GetRawValue()];
++                f.stuckUntil = now + 8000;
++                f.fails = 0;
++            }
++            ZeldaRingLeave(itr->c, now, true);
++            ZeldaFootworkLog(itr->c, "comes in", 0.0f, 0, player);
++            itr->f.turnAt = now;
++            front.push_back(*itr);
++            itr = waiting.erase(itr);
++        }
++        else
++            ++itr;
++    }
++    if (!turns)
++        return;
++
++    // a turn that is free goes to the one who has waited longest
++    if (front.size() + bosses < most && !waiting.empty())
++    {
++        auto const next = std::min_element(waiting.begin(), waiting.end(),
++                                           [](Member const& a, Member const& b) { return int32(a.f.turnAt - b.f.turnAt) < 0; });
++        ZeldaRingLeave(next->c, now, true);
++        ZeldaFootworkLog(next->c, "comes in", 0.0f, 0, player);
++        waiting.erase(next);
++    }
++    // one too many, or one that has had its turn while another waits: it keeps off
++    else
++    {
++        bool const tooMany = front.size() + bosses > most;
++        bool const waitedFor = std::any_of(waiting.begin(), waiting.end(), [&](Member const& m) { return now - m.f.turnAt > RING_TURN_MS; });
++        Member* leaves = nullptr;
++        if (tooMany || (waitedFor && front.size() + bosses == most))
++            for (Member& m : front)
++            {
++                Creature* c = m.c;
++                bool const arrived = c->CanReachWithMeleeAttack(player);
++                uint32 const left = c->getAttackTimer(BASE_ATTACK);
++                auto const heavy = state.heavyReadyAt.find(c->GetObjectGuid().GetRawValue());
++                if (c->GetObjectGuid() == chosen || m.f.until || m.distance > ZeldaRingOf(c, player) + 2.0f ||
++                    int32(now - m.f.stuckUntil) < 0 || (!tooMany && now - m.f.turnAt < RING_TURN_MS) ||
++                    c->hasUnitState(UNIT_STAT_NO_COMBAT_MOVEMENT) || c->IsInWater() || c->GetTransport() || ZeldaFootworkBusy(c) ||
++                    !c->IsWithinLOSInMap(player) ||
++                    (arrived && (left < 250 || left + FOOTWORK_AFTER_SWING_MS > c->GetAttackTime(BASE_ATTACK))) ||
++                    (arrived && heavy != state.heavyReadyAt.end() && int32(heavy->second - now) < 1500))
++                    continue;
++                // the farthest when there are too many, else the one that has attacked longest
++                if (!leaves || (tooMany ? m.distance > leaves->distance : int32(m.f.turnAt - leaves->f.turnAt) < 0))
++                    leaves = &m;
++            }
++        if (leaves)
++        {
++            leaves->c->AI()->SetCombatMovement(false, true);
++            ZeldaHoldSwings(leaves->c, 800);
++            {
++                std::lock_guard<std::mutex> lock(s_footworkLock);
++                ZeldaFootwork& f = s_footwork[leaves->c->GetObjectGuid().GetRawValue()];
++                f.waiting = f.held = true;
++                f.turnAt = now;
++                f.ringAt = now;
++                f.fails = 0;
++            }
++            ZeldaFootworkLog(leaves->c, "keeps off", 0.0f, 0, player);
++        }
++    }
++
++    // the waiting circle; they come after a hero who walks off, no nearer than their distance
++    for (Member& m : waiting)
++    {
++        float const ring = ZeldaRingOf(m.c, player);
++        if (ZeldaFootworkBusy(m.c))
++            continue;
++        if (m.f.held && m.distance > ring + 4.0f)
++        {
++            {
++                std::lock_guard<std::mutex> lock(s_footworkLock);
++                s_footwork[m.c->GetObjectGuid().GetRawValue()].held = false;
++            }
++            m.c->AI()->SetCombatMovement(true, true);
++        }
++        else if (!m.f.held && m.distance <= ring + 1.5f)
++        {
++            {
++                std::lock_guard<std::mutex> lock(s_footworkLock);
++                ZeldaFootwork& f = s_footwork[m.c->GetObjectGuid().GetRawValue()];
++                f.held = true;
++                f.ringAt = now;
++            }
++            m.c->AI()->SetCombatMovement(false, true);
++        }
++        else if (m.f.held && int32(now - m.f.ringAt) >= 0 && m.c->movespline->Finalized())
++        {
++            if (!ZeldaRingStep(m.c, player, m.distance, ring, now))
++            {
++                std::lock_guard<std::mutex> lock(s_footworkLock);
++                ZeldaFootwork& f = s_footwork[m.c->GetObjectGuid().GetRawValue()];
++                f.ringAt = now + 500;
++                if (m.distance < ring - 1.5f)
++                    ++f.fails;                          // cornered against the hero; out there it may stand
++            }
++        }
++    }
 +}
 +
 +static void ZeldaEnemyFootwork(Player* player, ZeldaState& state)
@@ -8702,8 +9011,10 @@ index 000000000..3647bc985
 +    Map* map = player->GetMap();
 +    auto const again = [&](Creature* c)
 +    {
-+        return now + (ThreatOf(c) == Threat::Boss ? urand(bossInterval.first, bossInterval.second)
-+                                                  : urand(interval.first, interval.second));
++        if (ThreatOf(c) == Threat::Boss)
++            return now + urand(bossInterval.first, bossInterval.second);
++        uint32 const wait = urand(interval.first, interval.second);
++        return now + (ZeldaFeetOf(c) == Feet::Big ? wait * 3 / 2 : wait);
 +    };
 +    // those whose move is over fight on; so does one that is stopped short in it
 +    std::vector<std::pair<uint64, ZeldaFootwork>> moving;
@@ -8711,7 +9022,7 @@ index 000000000..3647bc985
 +        std::lock_guard<std::mutex> lock(s_footworkLock);
 +        for (auto itr = s_footwork.begin(); itr != s_footwork.end();)
 +        {
-+            if (itr->second.until)
++            if (itr->second.until || itr->second.waiting)
 +                moving.push_back(*itr);
 +            else if (now - itr->second.seenAt > 60000)
 +            {
@@ -8735,41 +9046,67 @@ index 000000000..3647bc985
 +            continue;
 +        }
 +        bool const fighting = c->IsAlive() && c->IsInCombat() && c->GetVictim();
-+        bool const done = int32(now - f.until) >= 0 || !fighting || ZeldaFootworkBusy(c) ||
-+                          (f.held && int32(now - f.moveEnds) >= 0 && c->CanReachWithMeleeAttack(c->GetVictim()));
++        if (f.waiting)
++        {
++            // its fight is over, or it has turned to another; the hero gone on a mount or dead ends it too
++            if (!fighting || (c->GetVictim() == player && (!player->IsAlive() || player->IsMounted() || player->IsTaxiFlying())) ||
++                c->GetVictim()->GetTypeId() != TYPEID_PLAYER)
++                ZeldaRingLeave(c, now, fighting);
++            continue;
++        }
++        bool const busy = ZeldaFootworkBusy(c);
++        bool const done = int32(now - f.until) >= 0 || !fighting || busy ||
++                          (f.held && !f.lunge && int32(now - f.moveEnds) >= 0 && c->CanReachWithMeleeAttack(c->GetVictim()));
 +        if (!done)
++            continue;
++        if (f.lunge && fighting && !busy && c->GetVictim() == player && ZeldaBeastLunge(c, player, now))
 +            continue;
 +        if (f.held && c->AI())
 +            c->AI()->SetCombatMovement(true, fighting && !c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL));
 +        std::lock_guard<std::mutex> lock(s_footworkLock);
 +        ZeldaFootwork& live = s_footwork[entry.first];
 +        live.until = 0;
-+        live.held = false;
++        live.held = live.lunge = false;
++        live.wantsBack = roll_chance_i(s_feetWays[size_t(ZeldaFeetOf(c))].backChance);
 +        live.nextAt = again(c);
 +    }
 +    if (!player->IsAlive() || player->IsMounted() || player->IsTaxiFlying() || player->GetTransport())
 +        return;
 +    // who may move now
-+    uint32 fighting = 0, stepping = 0;
-+    std::vector<Creature*> ready;
++    uint32 fighting = 0, stepping = 0, bosses = 0;
++    std::vector<Creature*> ready, crowd;
 +    for (Unit* attacker : player->getAttackers())
 +    {
 +        if (!attacker || attacker->GetTypeId() != TYPEID_UNIT || !attacker->IsAlive())
 +            continue;
 +        ++fighting;
 +        Creature* c = static_cast<Creature*>(attacker);
++        bool const boss = ThreatOf(c) == Threat::Boss;
++        if (boss)
++            ++bosses;
 +        if (!ZeldaFootworker(c, player))
 +            continue;
++        if (!boss && ZeldaFootDistance(c, player) < 25.0f)
++            crowd.push_back(c);
 +        std::lock_guard<std::mutex> lock(s_footworkLock);
 +        ZeldaFootwork& f = s_footwork[c->GetObjectGuid().GetRawValue()];
 +        if (!f.nextAt || now - f.seenAt > 15000)
++        {
 +            f.nextAt = now + urand(1500, 4000);         // a new fight
++            f.wantsBack = roll_chance_i(s_feetWays[size_t(ZeldaFeetOf(c))].backChance);
++            f.turnAt = f.stuckUntil = 0;
++        }
 +        f.seenAt = now;
++        if (f.waiting)
++            continue;
 +        if (f.until)
 +            ++stepping;
 +        else if (int32(now - f.nextAt) >= 0)
 +            ready.push_back(c);
 +    }
++    ZeldaRing(player, state, crowd, bosses, now);
++    uint32 const sinceSlash = now - state.lastSlash;
++    bool const open = sinceSlash >= FOOTWORK_COMBO_MS || (state.comboCount >= COMBO_STEPS && sinceSlash >= FOOTWORK_FINISH_MS);
 +    for (Creature* c : ready)
 +    {
 +        if (stepping >= std::max<uint32>(1, (fighting + 1) / 2))
@@ -8791,13 +9128,30 @@ index 000000000..3647bc985
 +        auto const heavy = state.heavyReadyAt.find(raw);
 +        if (heavy != state.heavyReadyAt.end() && int32(heavy->second - now) < 1500)
 +            continue;                                   // its heavy blow is next
-+        ZeldaFootworkStep(player, c, ThreatOf(c) == Threat::Boss, now - state.lastSlash < FOOTWORK_COMBO_MS, now);
++        bool away;
++        {
++            std::lock_guard<std::mutex> lock(s_footworkLock);
++            ZeldaFootwork const& f = s_footwork[raw];
++            if (f.waiting)
++                continue;                               // sent off just now
++            away = f.wantsBack && ThreatOf(c) != Threat::Boss;
++            if (away && !open)
++            {
++                if (now - f.nextAt < FOOTWORK_PATIENCE_MS)
++                    continue;                           // it waits for the end of his combo
++                away = false;
++            }
++        }
++        ZeldaFootworkStep(player, c, away, now);
 +        std::lock_guard<std::mutex> lock(s_footworkLock);
 +        ZeldaFootwork& f = s_footwork[raw];
 +        if (f.until)
 +            ++stepping;
 +        else
-+            f.nextAt = now + 700;                       // no room: again in a moment
++        {
++            f.nextAt = now + 700;                       // no room: again in a moment, the other way
++            f.wantsBack = !f.wantsBack && s_feetWays[size_t(ZeldaFeetOf(c))].backChance;
++        }
 +    }
 +}
 +
@@ -9993,7 +10347,15 @@ index 000000000..3647bc985
 +    struct TestEnemy { char const* name; uint32 entry; uint32 count; float distance; uint32 health; char const* about; };
 +    static TestEnemy const enemies[] = {
 +        { "normal", 38,   1, 8.0f,  5, "a Defias Thug: sidesteps, and backs off when you stop swinging" },
-+        { "group",  38,   3, 8.0f,  3, "three Defias Thugs at once" },
++        { "group",  38,   4, 8.0f,  4, "four Defias Thugs: two attack while the others circle" },
++        { "beast",  682,  1, 8.0f,  5, "a Stranglethorn Tiger: circles, then lunges in" },
++        { "pack",   69,   5, 10.0f, 4, "five Timber Wolves: two attack while the others circle" },
++        { "bear",   1128, 1, 8.0f,  5, "a Black Bear" },
++        { "spider", 30,   1, 8.0f,  5, "a Forest Spider" },
++        { "ogre",   889,  1, 8.0f,  5, "a Splinter Fist Ogre: slow steps" },
++        { "golem",  36,   1, 8.0f,  5, "a Harvest Golem: slow steps" },
++        { "elemental", 92, 1, 8.0f, 5, "a Rock Elemental: slow steps" },
++        { "undead", 48,   1, 8.0f,  5, "a Skeletal Warrior" },
 +        { "elite",  634,  1, 8.0f,  4, "a Defias Overseer: heavy blows, sidesteps and backs off" },
 +        { "boss",   639,  1, 8.0f,  4, "Edwin VanCleef: a dungeon boss, only sidesteps between his strings" },
 +        { "caster", 1726, 1, 18.0f, 5, "a Defias Magician: shadow balls and spells - stay at a distance" },
@@ -10024,7 +10386,7 @@ index 000000000..3647bc985
 +            enemy = &e;
 +    if (!enemy)
 +    {
-+        SendSysMessage("Usage: .ztest normal, group, elite, boss, caster, archer, off - and a level if you like: .ztest elite 30");
++        SendSysMessage("Usage: .ztest normal, group, elite, boss, caster, archer, beast, pack, bear, spider, ogre, golem, elemental, undead, off - and a level if you like: .ztest elite 30");
 +        for (TestEnemy const& e : enemies)
 +            PSendSysMessage("%s: %s", e.name, e.about);
 +        return true;
@@ -10044,6 +10406,8 @@ index 000000000..3647bc985
 +        c->SelectLevel(level);
 +        c->SetMaxHealth(c->GetMaxHealth() * enemy->health);
 +        c->SetHealth(c->GetMaxHealth());
++        if (c->AI())
++            c->AI()->AttackStart(player);               // some of them are peaceful by nature
 +        std::lock_guard<std::mutex> lock(s_zTestLock);
 +        s_zTestSpawns.insert(c->GetObjectGuid().GetRawValue());
 +        ++summoned;
@@ -15421,10 +15785,10 @@ index 9634ef89d..f2c406a08 100644
              {
                  // schedule the next warning/reset
 diff --git a/src/game/MotionGenerators/MotionMaster.cpp b/src/game/MotionGenerators/MotionMaster.cpp
-index 68dc674d6..9eeff7cf9 100644
+index 68dc674d6..5eb20cc4d 100644
 --- a/src/game/MotionGenerators/MotionMaster.cpp
 +++ b/src/game/MotionGenerators/MotionMaster.cpp
-@@ -572,6 +572,52 @@ void MotionMaster::MoveCharge(Unit& target, float speed, uint32 id/* = EVENT_CHA
+@@ -572,6 +572,53 @@ void MotionMaster::MoveCharge(Unit& target, float speed, uint32 id/* = EVENT_CHA
      Mutate(new EffectMovementGenerator(init, id, false));
  }
  
@@ -15459,7 +15823,7 @@ index 68dc674d6..9eeff7cf9 100644
 +    Mutate(new EffectMovementGenerator(init, 0x5E7DA));
 +}
 +
-+void MotionMaster::MoveFootwork(std::vector<G3D::Vector3> const& path, float speed, Unit const& target)
++void MotionMaster::MoveFootwork(std::vector<G3D::Vector3> const& path, float speed, Unit const& target, bool lunge)
 +{
 +    if (m_owner->hasUnitState(UNIT_STAT_NO_FREE_MOVE) || !m_owner->IsInWorld() || path.size() < 2)
 +        return;
@@ -15469,7 +15833,8 @@ index 68dc674d6..9eeff7cf9 100644
 +    init.SetVelocity(speed);
 +    init.MovebyPath(Movement::PointsArray(path.begin(), path.end()));
 +    init.SetFacing(&target);
-+    init.SetFootwork();
++    if (!lunge)
++        init.SetFootwork();
 +
 +    Mutate(new EffectMovementGenerator(init, 0x5A46));
 +}
@@ -15478,10 +15843,10 @@ index 68dc674d6..9eeff7cf9 100644
  {
      const float x = m_owner->GetPositionX(), y = m_owner->GetPositionY(), z = m_owner->GetPositionZ();
 diff --git a/src/game/MotionGenerators/MotionMaster.h b/src/game/MotionGenerators/MotionMaster.h
-index 09b927f41..cfdf602cb 100644
+index 09b927f41..9ea92fc6d 100644
 --- a/src/game/MotionGenerators/MotionMaster.h
 +++ b/src/game/MotionGenerators/MotionMaster.h
-@@ -158,7 +158,13 @@ class MotionMaster : private std::stack<MovementGenerator*>
+@@ -158,7 +158,14 @@ class MotionMaster : private std::stack<MovementGenerator*>
          void MoveDistract(uint32 timer);
          void MoveCharge(float x, float y, float z, float speed, uint32 id = EVENT_CHARGE);
          void MoveCharge(Unit& target, float speed, uint32 id = EVENT_CHARGE);
@@ -15491,7 +15856,8 @@ index 09b927f41..cfdf602cb 100644
 +        // Zelda of Warcraft: a quick slide away from a hit, still facing whoever struck
 +        void MovePushedBack(Unit const& from, float dist, float speed);
 +        // Zelda of Warcraft: a sidestep or a step back in combat, facing `target` all the way
-+        void MoveFootwork(std::vector<G3D::Vector3> const& path, float speed, Unit const& target);
++        // (lunge: straight at him instead, as it runs)
++        void MoveFootwork(std::vector<G3D::Vector3> const& path, float speed, Unit const& target, bool lunge = false);
  
          MovementGeneratorType GetCurrentMovementGeneratorType() const;
  

@@ -527,6 +527,7 @@ mod driver;
 pub(crate) use driver::oneshot_is_live;
 /// Zelda of Warcraft: the sword combo's swings, asked for by the ZeldaControls addon.
 mod zelda_swing;
+mod zelda_backstep;
 mod zelda_guard;
 pub(crate) use zelda_guard::STAGGER_DOWN;
 mod zelda_windup;
@@ -917,6 +918,14 @@ impl Plugin for CreatureAnimPlugin {
                 Update,
                 zelda_guard::zelda_guard_pose
                     .after(drive_animations)
+                    .before(crate::entities::EntityVisualsSet),
+            )
+            // Zelda of Warcraft: a body with no backwards walk steps back on its own walk, reversed.
+            .add_systems(
+                Update,
+                zelda_backstep::zelda_backstep
+                    .after(drive_animations)
+                    .before(crate::aura_visual::apply_aura_anim_rate)
                     .before(crate::entities::EntityVisualsSet),
             )
             // The CharProc 11 freeze, after the driver so this frame's arms are in when it holds
