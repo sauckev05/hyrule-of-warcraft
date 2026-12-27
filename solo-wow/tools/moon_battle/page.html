@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moon Battle prototype</title>
+<meta name="claude:search" content="A playable prototype of Moon Battle, a creature card game for the Darkmoon Faire. Each round a moon from 1 to 8 rises and both players place one card of that number or lower on a 4 by 4 board, where creatures hit their neighbors and beaten ones change sides. Five rarities, eight kinds with weaknesses, a deck builder and a championship. Dark game window with gold edges.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Marcellus&display=swap">
+<style>
+:root{color-scheme:dark;--win:#1b1713;--panel:#110f0c;--line:#453a24;--gold:#d2a24a;--hi:#ffd66b;--ink:#efe6d2;--dim:#b3a37f;--red:#6d1f18;--you:#2f7fd0;--he:#c2402f}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+body{background:repeating-linear-gradient(90deg,#2a1330 0 70px,#331838 70px 140px);color:var(--ink);font:17px/1.4 "Alegreya Sans",system-ui,sans-serif;padding:clamp(6px,1.6vw,20px);min-height:100vh}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;line-height:1.1}
+button{font:inherit;color:#ffe39a;background:var(--red);border:1px solid var(--gold);min-height:44px;padding:6px 16px;cursor:pointer}
+button:hover{filter:brightness(1.2)}button:disabled{background:#2b2419;border-color:var(--line);color:#94886d;cursor:default;filter:none}
+button.plain{background:#2b2419;border-color:#56482b;color:#d8c9a4}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.win{max-width:1080px;margin:auto;background:var(--win);border:3px solid #8d713a;box-shadow:0 18px 60px #0009}
+.bar{background:#3b2d19;border-bottom:1px solid #8d713a;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.bar h1{font-size:25px;color:var(--hi);flex:1}
+.panel{background:var(--panel);border:1px solid var(--line)}.dim{color:var(--dim)}.gold{color:var(--gold)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="win"><div class="bar"><h1>Moon Battle</h1><button id="tPlay">Play</button><button id="tDeck" class="plain">My deck</button></div><main id="main"></main></div>
+<style>
+main{padding:12px}
+.lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.lobby>.panel{padding:14px;display:grid;gap:10px;align-content:start}
+.lobby h2{font-size:22px;color:var(--hi)}.lobby p,.lobby ol{margin:0}.lobby ol{padding-left:22px}.lobby li{margin:4px 0}
+.opt{display:grid;gap:5px}.opt button{display:flex;gap:10px;align-items:center;text-align:left;width:100%;background:none;border-color:#2a2219;color:var(--ink);padding:4px 10px}.opt button.on{background:#3a2d18;border-color:var(--gold)}.opt svg{width:34px;height:34px;flex:none}.opt span{flex:1}.opt small{color:var(--dim);font-size:15px}
+.big{font-size:21px;min-height:54px}
+.ring{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.ring div{display:flex;align-items:center;gap:5px;font-size:15px;line-height:1.1}.ring svg{width:30px;height:30px;flex:none}
+.eight{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+@media(max-width:760px){.lobby{grid-template-columns:minmax(0,1fr)}.ring{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{position:relative;display:block;width:100%;aspect-ratio:5/7;padding:0;border:0;background:none;min-height:0}.card svg{width:100%;height:100%;display:block}
+button.card{transition:transform .15s}button.card.ok:hover,button.card.ok:focus-visible,button.card.sel{transform:translateY(-8px)}button.card.sel{outline:3px solid #fff;border-radius:9px}button.card:disabled{background:none;opacity:.32;filter:grayscale(.7)}
+.game{display:grid;grid-template-columns:200px minmax(0,1fr) 220px;gap:12px;align-items:stretch}
+.sky{background:linear-gradient(#0e1330,#2b2150 62%,#4a2b57);border:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:8px;text-align:center}
+.sky h3{font-size:19px;color:#fff}.pts{font:46px/1 Marcellus,serif}.p0{color:#8cc6ff}.p1{color:#ff9c8c}
+.moon{position:relative;width:128px;margin:4px auto}.moon svg{display:block;width:100%}.moon b{position:absolute;inset:0;display:grid;place-items:center;font:64px/1 Marcellus,serif;color:#3a2c4e}.moon.new{animation:rise .7s ease-out}@keyframes rise{from{transform:translateY(90px);opacity:0}}
+.left{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}.left i{font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#f4e6b4;color:#3a2c4e;font-weight:700;font-size:15px}.left i.gone{background:#ffffff14;color:#ffffff50}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px;background:#0d2418;border:3px solid #6d4f22;width:min(100%,74vh,560px);margin:auto}
+.sq{position:relative;aspect-ratio:1;background:#174229;border:1px solid #2f6b48;padding:0;min-height:0;display:block;width:100%;cursor:default;color:#fff}.sq:hover{filter:none}
+.sq.free{cursor:pointer;background:#24673f;border:2px dashed #cfe9a5}.sq.free:hover,.sq.free:focus-visible{background:#348a56}
+.sq svg{width:100%;height:100%;display:block}.sq .n{position:absolute;inset:0;display:grid;place-items:center;font:700 40px/1 "Alegreya Sans";color:#fff;-webkit-text-stroke:5px #000;paint-order:stroke fill;pointer-events:none;animation:up .8s ease-out both}.sq .n.g{color:#8dff8d}@keyframes up{0%{transform:scale(.4)}30%{transform:scale(1.25)}100%{transform:none}}
+.sq.shake svg{animation:sh .35s}@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}.sq.turn svg{animation:tn .5s}@keyframes tn{from{transform:rotateY(180deg)}}.sq.drop svg{animation:dr .35s}@keyframes dr{from{transform:scale(1.5);opacity:.2}}
+.sq .pv{position:absolute;left:0;right:0;top:0;background:#000c;font-size:15px;line-height:1.25;text-align:center;color:#ffd66b;pointer-events:none}
+.tip{padding:12px;display:flex;flex-direction:column;gap:8px}.tip p{margin:0;line-height:1.3}.tip h3{font-size:20px;color:var(--hi)}.tip .card{width:96px;margin:auto}.tip .sp{flex:1}
+.say{margin:10px 0 0;padding:9px 12px;text-align:center;font:21px/1.2 Marcellus,serif;color:#fff;background:#3a2450;border:1px solid var(--line)}
+.hand{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;padding:14px 0 0;max-width:860px;margin:auto}
+@media(max-width:860px){.game{grid-template-columns:minmax(0,1fr)}.sky{flex-direction:row;align-items:center;justify-content:space-around;padding:6px}.moon{width:74px;margin:0}.moon b{font-size:40px}.pts{font-size:34px}.left{display:none}.tip{order:3;padding:8px}.tip .card{display:none}.board{width:min(100%,560px);gap:4px;padding:5px}.hand{grid-template-columns:repeat(4,minmax(0,1fr));max-width:430px}}
+.end{text-align:center;padding:16px;margin-top:10px}.end h2{font-size:32px;color:var(--hi)}.end p{margin:6px 0 12px}
+.cups{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}.cups span{border:1px solid var(--line);padding:3px 12px}.cups .ok{border-color:#7bdc7b;color:#7bdc7b}.cups .now{border-color:var(--gold);color:var(--hi)}
+.build{display:grid;gap:7px}.slot{display:grid;grid-template-columns:34px repeat(10,minmax(0,1fr));gap:6px;align-items:center;padding:6px 10px}.slot h3{font-size:24px;color:var(--hi);text-align:center}.slot .card{opacity:.55}.slot .card:hover{opacity:1}.slot .card.in{outline:3px solid #fff;border-radius:8px;opacity:1}
+.info{padding:10px 14px;display:flex;gap:16px;align-items:center;min-height:126px}.info .card{flex:0 0 74px}.info p{margin:2px 0}.info h3{font-size:21px;color:var(--hi)}
+@media(max-width:760px){.slot{grid-template-columns:repeat(5,minmax(0,1fr))}.slot h3{grid-column:1/-1;text-align:left}}
+</style>
+<script>
+/*ENGINE*/
+</script>
+<script>
+/*CARDS*/
+</script>
+<script>
+{
+Object.entries({ practice: 'No power.', beasts: 'No power, but it hits harder than other common cards.', wild: 'Heals your creatures next to it by 2.', warlords: 'Hits 1 harder for each of your creatures next to it.', elementals: 'The enemies it hits cannot hit back.', portals: 'Comes in early: the moon can be up to 2 lower than its number.', undead: 'The first time it is beaten, it gets up again with half its life.', dragons: 'Hits all 8 squares around it. The ones at the corners cannot hit back.', demons: 'Hits twice.', heroes: 'Fits any moon, and hits all 8 squares around him. Only one in a deck.' }).forEach(([k, t]) => { INFO[k].does = t; });
+const $ = i => document.getElementById(i), main = $('main'), R8 = [1, 2, 3, 4, 5, 6, 7, 8], ruleOf = c => INFO[c.kind].does, rar = c => KINDS[c.kind].rarity;
+const FOES = [
+  { n: 'Flik', tag: 'Common cards', deck: 'beasts wild beasts wild wild beasts wild beasts', deep: 0, noise: 4 },
+  { n: 'Kerri Hicks', tag: 'Uncommon cards', deck: 'elementals warlords elementals warlords warlords elementals warlords elementals', deep: 0, noise: 2.5 },
+  { n: 'Rinling', tag: 'Rare cards', deck: 'undead portals undead portals portals undead portals undead', deep: 4, noise: 1.5 },
+  { n: 'Master of Dragons', tag: 'Epic cards', deck: 'dragons dragons dragons dragons dragons dragons dragons dragons', deep: 6, noise: .8 },
+  { n: 'Master of Demons', tag: 'Epic cards', deck: 'demons demons demons demons demons demons demons demons', deep: 6, noise: .8 },
+  { n: 'The championship', tag: 'Four games in a row, very hard', cup: [
+    { n: 'Burth', deck: 'undead elementals warlords undead warlords portals undead portals', deep: 4, noise: 1.2 }, { n: 'Yebb Neblegear', deck: 'portals undead portals dragons portals undead demons portals', deep: 6, noise: .8 },
+    { n: 'Sayge', deck: 'demons undead demons portals demons dragons demons demons', deep: 8, noise: .5 }, { n: 'Silas Darkmoon', deck: 'dragons demons undead dragons demons dragons dragons heroes', deep: 10, noise: .2 }] }];
+const DECKS = [['Common deck', 'wild beasts wild beasts beasts wild beasts wild'], ['Uncommon deck', 'warlords elementals warlords elementals elementals warlords elementals warlords'], ['Rare deck', 'portals undead portals undead undead portals undead portals'], ['Epic deck', 'demons dragons demons dragons dragons demons dragons demons'], ['Epic deck with a hero', 'demons dragons demons heroes dragons demons dragons demons']];
+const art = k => `<g fill="${INFO[k].l}">${ART[k]}</g>`, emblem = k => `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="10" fill="${RCOL[KINDS[k].rarity]}"/><rect x="6" y="6" width="88" height="88" rx="6" fill="${INFO[k].c}"/>${art(k)}</svg>`;
+const SW = '<path d="M0-13l4 5v10h5v4H2v7h-4v-7h-7V2h5V-8z" fill="#fff"/>', HT = '<path d="M0 11C-18-2-10-13 0-6 10-13 18-2 0 11z" fill="#fff"/>';
+const badge = (x, y, v, col, ic, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-21" y="-14" width="42" height="28" rx="6" fill="${col}" stroke="#000" stroke-width="2"/><g transform="translate(${v > 9 ? -13 : -11} 1) scale(${v > 9 ? .5 : .72})">${ic}</g><text x="8" y="8" font-family="Alegreya Sans,sans-serif" font-weight="700" font-size="22" text-anchor="middle" fill="#fff">${v}</text></g>`;
+const face = c => { const s = stats(c), n = nameOf(c).split(' ').pop(); return `<svg viewBox="0 0 100 140" aria-hidden="true"><rect width="100" height="140" rx="10" fill="${RCOL[rar(c)]}"/><rect x="6" y="6" width="88" height="128" rx="6" fill="${INFO[c.kind].c}"/><g transform="translate(18 26) scale(.64)">${art(c.kind)}</g><circle cx="22" cy="23" r="16" fill="#f7ecc3" stroke="#000" stroke-width="2"/><text x="22" y="31" font-family="Marcellus,serif" font-size="24" text-anchor="middle" fill="#3a2c4e">${c.rank}</text><text x="50" y="100" font-family="Marcellus,serif" font-size="${n.length > 9 ? 13 : 15}" text-anchor="middle" fill="#fff">${n}</text>${badge(28, 119, s.hit, '#a02a1c', SW, .92)}${badge(72, 119, s.life, '#2c7a35', HT, .92)}</svg>`; };
+const tile = c => `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${c.side ? '#c2402f' : '#2f7fd0'}"/><rect x="7" y="7" width="86" height="86" fill="${RCOL[rar(c)]}"/><rect x="11" y="11" width="78" height="78" fill="${INFO[c.kind].c}"/><g transform="translate(21 9) scale(.58)">${art(c.kind)}</g>${c.risen ? '<text x="50" y="24" font-size="13" text-anchor="middle" fill="#fff">got up</text>' : ''}${badge(27, 80, c.hit, '#a02a1c', SW)}${badge(73, 80, c.life, '#2c7a35', HT)}</svg>`;
+const MOON = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#f7ecc3"/><path d="M50 2a48 48 0 010 96 60 60 0 000-96z" fill="#e2cf98"/><g fill="#dcc68c"><circle cx="20" cy="30" r="6"/><circle cx="76" cy="76" r="8"/><circle cx="18" cy="68" r="4"/></g></svg>';
+let save = { deck: DECKS[0][1].split(' '), foe: 0, champ: 0 }, view = 'play', G = null, look = null, timers = [];
+try { save = { ...save, ...JSON.parse(localStorage.getItem('moon-battle-1') || '{}') }; } catch (e) {}
+const keep = () => { try { localStorage.setItem('moon-battle-1', JSON.stringify(save)); } catch (e) {} };
+const mine = () => mixed(save.deck.join(' ')), later = (f, ms) => timers.push(setTimeout(f, ms)), stop = () => { timers.forEach(clearTimeout); timers = []; };
+const about = c => `${RARITY[rar(c)]} ${INFO[c.kind].name.toLowerCase()}. ${ruleOf(c)}${KINDS[c.kind].beats ? ` Hits ${INFO[KINDS[c.kind].beats].name} twice as hard.` : ''}`;
+
+function lobby() {
+  const now = save.deck.join(' '), own = !DECKS.some(d => d[1] === now), f = FOES[save.foe];
+  main.innerHTML = `<div class="lobby"><div class="panel"><h2>Your deck</h2><div class="opt">${DECKS.map((d, i) => `<button data-deck="${i}" class="${d[1] === now ? 'on' : ''}">${emblem(['beasts', 'warlords', 'undead', 'dragons', 'heroes'][i])}<span>${d[0]}</span></button>`).join('')}${own ? `<button class="on">${emblem('practice')}<span>My own deck</span></button>` : ''}</div><div class="eight">${mine().map(c => `<span class="card">${face(c)}</span>`).join('')}</div>
+  <h2>Play against</h2><div class="opt">${FOES.map((o, i) => `<button data-foe="${i}" class="${i === save.foe ? 'on' : ''}">${emblem(o.cup ? 'heroes' : o.deck.split(' ')[1])}<span>${o.n}</span><small>${o.cup && save.champ ? 'You won it' : o.tag}</small></button>`).join('')}</div></div>
+  <div class="panel"><button class="big" id="go">Play ${f.cup ? 'the championship' : 'against ' + f.n}</button><h2>How to play</h2><ol><li>A moon rises with a number from 1 to 8.</li><li>You each put one card on the board. <b>Its number must be the same as the moon or lower.</b></li><li>Your creature hits every enemy next to it. The ones still standing hit back.</li><li>A creature with no life left <b>changes sides</b>, with half its life.</li><li>After eight moons, whoever has more creatures wins. If it is even, the most life left wins.</li></ol>
+  <h2>Rarity</h2><p>The number says when you can play a card. The rarity says how strong it is. These all have number 5:</p><div class="eight" style="grid-template-columns:repeat(5,minmax(0,1fr))">${['wild', 'warlords', 'undead', 'dragons', 'heroes'].map(k => `<span class="card">${face(card(k, 5))}</span>`).join('')}</div>
+  <h2>Weaknesses: these hit twice as hard</h2><div class="ring">${Object.keys(KINDS).filter(k => KINDS[k].beats).map(k => `<div title="${INFO[k].name} hit ${INFO[KINDS[k].beats].name} twice as hard">${emblem(k)}<span>${INFO[k].name} against ${INFO[KINDS[k].beats].name}</span></div>`).join('')}</div></div></div>`;
+  main.querySelectorAll('[data-deck]').forEach(b => b.onclick = () => { save.deck = DECKS[+b.dataset.deck][1].split(' '); keep(); draw(); });
+  main.querySelectorAll('[data-foe]').forEach(b => b.onclick = () => { save.foe = +b.dataset.foe; keep(); draw(); });
+  $('go').onclick = () => begin(0);
+}
+function begin(round) {
+  stop(); const o = FOES[save.foe], f = o.cup ? o.cup[round] : o; G = { g: newGame(mine(), mixed(f.deck), Math.random, Math.random() < .5 ? 0 : 1), foe: f, top: o, round, sel: null, say: '', busy: true, fx: {} }; scrollTo(0, 0); nextMoon();
+}
+function nextMoon() {
+  const g = G.g; if (!rise(g)) return over(); G.fresh = true; turn();
+}
+function turn() {
+  const g = G.g; G.sel = null; G.fx = {}; if (!g.left) { G.busy = true; draw(); return later(nextMoon, 900); }
+  if (g.turn === 1) { G.busy = true; G.say = `The moon is ${g.moon}. ${G.foe.n} is choosing.`; draw(); return later(() => { const m = think(g, G.foe.deep, G.foe.noise); if (m) act(m[0], m[1]); else sit(); }, G.fresh ? 1500 : 900); }
+  if (!moves(g).length) { G.busy = true; G.say = `No card of yours fits a moon of ${g.moon}. Your creatures rest and heal ${TUNE.heal}.`; draw(); return later(sit, 2300); }
+  G.busy = false; G.say = `The moon is ${g.moon}. Choose a card with number ${g.moon} or lower.`; draw();
+}
+function sit() { const s = G.g.turn; if (s) G.say = `No card of ${G.foe.n} fits. The enemies rest and heal ${TUNE.heal}.`; const L = tape(); rest(G.g, L); show(L, 0); }
+function tape() { const L = [], g = G.g; L.push = x => Array.prototype.push.call(L, { ...x, cell: g.cell.map(c => c && { ...c }) }); return L; }
+function act(c, i) { const s = G.g.turn, L = tape(); G.sel = null; G.busy = true; place(G.g, c, i, L); G.say = `${s ? G.foe.n + ' plays' : 'You play'} ${nameOf(c)}.`; show(L, 0, s); }
+function show(L, k, s) {
+  if (k >= L.length) { G.cell = null; const won = L.filter(x => x.r === 'taken' && x.t === 'hit').length, lost = L.some(x => x.r === 'taken' && x.t === 'back'); if (won || lost) G.say = lost ? (s ? 'Its creature was beaten and is yours now!' : 'Your creature was beaten and changed sides.') : s ? `${G.foe.n} takes ${won} of your creatures.`.replace('1 of your creatures', 'one of your creatures') : `You take ${won === 1 ? 'a creature' : won + ' creatures'}!`; G.fx = {}; draw(); return later(turn, won || lost ? 1200 : 350); }
+  const x = L[k]; G.cell = x.cell; const t = x.to ?? x.i; G.fx = { [t]: x.t === 'place' ? ['drop', ''] : x.t === 'heal' ? ['', '+'] : [x.r === 'taken' ? 'turn' : 'shake', '-' + x.d] };
+  if (x.t === 'hit' && KINDS[x.cell[x.from].kind].beats === x.cell[x.to].kind) G.say = `${INFO[x.cell[x.from].kind].name} against ${INFO[x.cell[x.to].kind].name}: double damage!`;
+  if (x.r === 'risen') G.say = 'The undead gets up again!'; draw(); later(() => show(L, k + 1, s), x.t === 'heal' ? 260 : x.t === 'place' ? 450 : 750);
+}
+function over() { const g = G.g, r = result(g); G.res = Math.sign(r); G.done = true; G.busy = true; if (r > 0 && G.top.cup && G.round === 3) { save.champ++; G.cup = true; keep(); } draw(); }
+// what a card would do on a square, for the marks on the board
+function preview(c, i) { const h = copy(G.g), L = [], out = {}; L.push = x => Array.prototype.push.call(L, { ...x, cell: h.cell.map(q => q && { ...q }) }); place(h, h.hand[0].find(x => x.rank === c.rank), i, L); for (const x of L) if (x.t !== 'place' && x.t !== 'heal') { const o = out[x.to] = out[x.to] || { d: 0 }; o.d += x.d; o.x = o.x || KINDS[x.cell[x.from].kind].beats === x.cell[x.to].kind; o.r = x.r === 'hurt' ? o.r : x.r; } return out; }
+function table() {
+  const g = G.g, cell = G.cell || g.cell, f = G.foe, n = s => cell.filter(c => c && c.side === s).length, my = !G.busy && g.turn === 0, on = G.top.cup && G.res > 0 && !G.cup, tip = G.sel || look;
+  main.innerHTML = `${G.top.cup ? `<div class="cups">${G.top.cup.map((x, i) => `<span class="${i < G.round || (i === G.round && G.res > 0) ? 'ok' : i === G.round ? 'now' : ''}">${x.n}</span>`).join('')}</div>` : ''}<div class="game"><div class="sky"><div><h3>${f.n}</h3><div class="pts p1">${n(1)}</div></div><div class="moon${G.fresh ? ' new' : ''}">${MOON}<b>${g.moon}</b></div><div class="left" aria-label="Moons still to rise">${R8.map(m => `<i class="${g.moons.includes(m) ? '' : 'gone'}">${m}</i>`).join('')}</div><div><div class="pts p0">${n(0)}</div><h3>You</h3></div></div>
+  <div class="board">${cell.map((c, i) => { const x = G.fx[i], free = my && G.sel && !c; return `<button class="sq ${free ? 'free' : ''} ${x ? x[0] : ''}" data-sq="${i}" ${free ? '' : 'tabindex="-1"'} aria-label="${c ? `${c.side ? f.n + '\u2019s' : 'Your'} ${nameOf(c)}, hit ${c.hit}, life ${c.life}` : 'Empty square ' + (i + 1)}">${c ? tile(c) : ''}${x && x[1] ? `<span class="n ${x[1] === '+' ? 'g' : ''}">${x[1]}</span>` : ''}</button>`; }).join('')}</div>
+  <div class="panel tip" id="tip"></div></div><p class="say" role="status">${G.done ? 'All eight moons have passed.' : G.say}</p>
+  ${G.done ? `<div class="panel end"><h2>${G.cup ? 'You are the Darkmoon champion!' : G.res > 0 ? 'You win!' : G.res ? f.n + ' wins' : 'A draw'}</h2><p>You have ${n(0)} creatures, ${f.n} has ${n(1)}.${n(0) === n(1) ? ` Life left: ${power(g, 0)} against ${power(g, 1)}.` : ''}</p><button class="big" id="again">${on ? 'Play ' + G.top.cup[G.round + 1].n : 'Play again'}</button> <button class="big plain" id="leave">Back</button></div>` : `<div class="hand">${g.hand[0].map(c => { const ok = my && fits(g, c); return `<button class="card ${ok ? 'ok' : ''} ${G.sel === c ? 'sel' : ''}" data-card="${c.rank}" ${ok ? '' : 'disabled'} aria-label="${nameOf(c)}, number ${c.rank}, hit ${stats(c).hit}, life ${stats(c).life}. ${about(c)}">${face(c)}</button>`; }).join('')}</div>`}`;
+  G.fresh = false;
+  const say = c => { $('tip').innerHTML = `${c ? `<span class="card">${face(c)}</span><h3>${nameOf(c)}</h3><p>${about(c)}</p>` : `<h3>His cards</h3><p class="dim">${g.hand[1].map(x => x.rank).join(', ') || 'None left'}</p><p class="dim">Blue squares are yours, red ones are his. The frame shows the rarity.</p>`}<span class="sp"></span>${my ? '<button id="help">Show me a good move</button>' : ''}<button class="plain" id="quit">Give up</button>`; $('quit').onclick = () => { stop(); G = null; look = null; draw(); }; if ($('help')) $('help').onclick = () => { const m = think(copy(g), 8, 0); G.sel = g.hand[0].find(x => x.rank === m[0].rank); G.say = `Try ${nameOf(G.sel)} on the marked square.`; draw(); mark(m[1]); main.querySelector(`[data-sq="${m[1]}"]`).style.background = '#d2a24a'; }; };
+  const mark = i => { main.querySelectorAll('.pv').forEach(e => e.remove()); if (i === null || !G.sel) return; for (const [k, o] of Object.entries(preview(G.sel, i))) { const e = document.createElement('span'); e.className = 'pv'; e.textContent = o.r === 'taken' ? (+k === i ? 'You lose it' : 'You take it') : +k === i ? `Takes ${o.d} back` : `Loses ${o.d}`; if (o.x) e.textContent += ', x2!'; main.querySelector(`[data-sq="${k}"]`).append(e); } };
+  say(tip);
+  main.querySelectorAll('[data-card]').forEach(b => { const c = g.hand[0].find(x => x.rank === +b.dataset.card); b.onmouseenter = () => say(c); b.onmouseleave = () => say(G?.sel); b.onclick = () => { G.sel = G.sel === c ? null : c; G.say = G.sel ? 'Now choose a green square.' : `Choose a card with number ${g.moon} or lower.`; draw(); main.querySelector(`[data-card="${c.rank}"]`)?.focus({ preventScroll: true }); }; });
+  main.querySelectorAll('[data-sq]').forEach(b => { const i = +b.dataset.sq, c = cell[i]; if (c) { b.onmouseenter = () => say(c); b.onmouseleave = () => say(G?.sel); } else if (my && G.sel) { b.onmouseenter = b.onfocus = () => mark(i); b.onmouseleave = () => mark(null); b.onclick = () => act(G.sel, i); } });
+  if (G.done) { $('again').onclick = () => begin(on ? G.round + 1 : 0); $('leave').onclick = () => { G = null; draw(); }; }
+}
+function builder() {
+  const c = look || mine()[4];
+  main.innerHTML = `<div class="build"><div class="panel info"><span class="card">${face(c)}</span><div><h3>${nameOf(c)}</h3><p>${about(c)}</p><p class="dim">Choose one card for each number, any kinds you like, and one hero at most. In this prototype you have every card.</p></div></div>${R8.map(r => `<div class="panel slot"><h3>${r}</h3>${HUNT.map(k => { const c = card(k, r); return `<button class="card${save.deck[r - 1] === k ? ' in' : ''}" data-put="${k} ${r}" aria-label="${nameOf(c)}, ${RARITY[rar(c)]}">${face(c)}</button>`; }).join('')}</div>`).join('')}</div>`;
+  main.querySelectorAll('[data-put]').forEach(b => b.onclick = () => { const [k, r] = b.dataset.put.split(' '); if (k === 'heroes') save.deck = save.deck.map(x => x === 'heroes' ? 'dragons' : x); save.deck[r - 1] = k; look = card(k, +r); keep(); draw(); main.querySelector(`[data-put="${k} ${r}"]`).focus({ preventScroll: true }); });
+}
+function draw() { $('tPlay').className = view === 'play' ? '' : 'plain'; $('tDeck').className = view === 'deck' ? '' : 'plain'; if (view === 'deck') builder(); else if (G) table(); else lobby(); }
+for (const [b, v] of [['tPlay', 'play'], ['tDeck', 'deck']]) $(b).onclick = () => { view = v; look = null; draw(); };
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ save, view })); const start = s => { if (s?.save) { save = s.save; view = s.view || 'play'; } draw(); }; hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script></body></html>

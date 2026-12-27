@@ -2631,3 +2631,18 @@ installed on the PC with models in `E:\.ollama` (unused).
     are his own, the steel armour is painted for the picture.
   - Seen in the picture: the mane's fire covers his hands. Suggested, not decided: end the mane's fire a little before the saddle.
   - The cape hangs through the horse in the plain clip; the picture lays it over the horse by hand. Check it in the game.
+
+## 2026-12-27 (12:50) - Moon Battle, a new card game prototype. A PAGE ONLY, nothing built or installed
+  - User (12:29): in Moon Duel "the rarity of the deck doesn't do a impact"; "the more rare the card is the more powerful it is". Four ideas were offered (creature battle,
+    three roads, moon hands, take the board). His mix (12:37): creature battle stats + take the board + a moon number 1-8, only cards of that number
+    or lower can be played. (12:38): "But still add the deck type weaknesses".
+  - Page: https://claude.ai/artifact/CwZCfxdpGwjuizuqfPHhKc (slug 60b28897-2f3f-48cb-9d17-f05e8d701a77, version 1798400615-eb5c, private). Source tools/moon_battle:
+    engine.js (rules, player), page.html, build.py (takes the cards from ../moon_duel/cards.js), balance.js, page_test.py. Moon Duel's page stays.
+  - Rules: 8 cards, one of each number; the moons 1 to 8 rise once each in a random order; both place one card a moon, the starter alternates. A new creature hits every
+    enemy beside it, those still standing hit back; at 0 life it changes sides with half its life. No card fits: rest, heal 2. Most creatures wins, then most life.
+  - The number is WHEN, the rarity is HOW STRONG (x1, 1.3, 1.6, 2, 2.9; practice 0.8). Weakness: double damage, same ring as Moon Duel.
+  - Powers: Beasts hit harder, Wild heals neighbours 2, Warlords +1 hit per friend beside, Elementals no hit back, Portals 2 moons early, Undead gets up once, Dragons
+    all 8 squares, Demons hit twice, Heroes any moon and all 8 squares (one shared power for now; each his own later).
+  - Measured (careless players, 400 games): one rarity up wins 81-94%, two up about 100%, against its weakness a deck one rarity better wins only 41-57%. Board 4x4 is
+    fair for who starts; 3x3 gives the starter 75%. A player rests under once a game.
+  - Next: he plays it and says if it is fun. Then the build order as before.
