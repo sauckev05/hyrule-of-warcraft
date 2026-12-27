@@ -2688,3 +2688,13 @@ installed on the PC with models in `E:\.ollama` (unused).
 ## 2026-12-27 (16:15) - Darkmoon cards: tested by the user, "looks good". One word changed
   - User (16:09): no third person on the tabs: "Shop", not "His shop". STANDING for tabs and buttons in the addon windows: plain words, no his/her.
   - ZeldaHUD\cards.lua 1e3dde04 (backup cards.lua.before-shoptab e996c912); only the addon, no server build needed. The release zip has it from the next build on.
+
+## 2026-12-27 (16:35) - Darkmoon cards step 2, PLAN AND PICTURE ONLY. Nothing built or installed
+  - User (16:14): yes to 16 card players in the world, "but the players make them with a table and two chairs across and the player is seated on one side".
+  - content/card_players.json: the 16 (card, name, looks, zone, spot, a point nearby, the professor's hint). WAITING FOR HIS OK. The points are only the middle of the creatures or things the
+    place is about (from the world database); Shatter Scar Vale's is a guess. The exact spots must be planned on the walkable floor (tools/plan_goblin_camps.py shows how; the world's mmap tiles must be staged first).
+  - Picture: tools/card_table_render/render_table.py -> darkmoon_card_player_table.png (outputs only). Game's own pieces: InnTableTiny (display 581) at 0.84, GeneralMedChair01 (91) at 0.86 1.17 yd from the middle,
+    raised 0.10, Candle01 (100) at 0.5, a Darkmoon banner (6091). The player in clip 103 = stand state 5 (sit on a medium chair), 0.16 yd behind the chair's point. The other chair stays free; a chair
+    gameobject (type 7) lets the hero sit: to try in benilla.
+  - Rules agreed: a card on the first win only, afterwards for fun; the higher the number, the better the player; lose and try again at once; the professor hints, never the exact place.
+  - With it: the uncommon cards at vendors, once each.
