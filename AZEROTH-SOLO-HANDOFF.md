@@ -2480,3 +2480,14 @@ installed on the PC with models in `E:\.ollama` (unused).
     everything, the level in red.
   - Installed: ZeldaHUD/auction.lua 382be60a (auction.lua.before-level cd52c928).
   - Open: leather and the essences a recipe also makes (add them?); remove the TEST enemies?
+
+## 2026-12-26 (22:45) - auction house: leather and all essences; test enemies removed: INSTALLED
+  - User: "1. add them in the action house 2. remove them".
+  - build_auction.py ALSO: what a recipe can make but skinning, enemies and disenchanting give: Light, Medium, Heavy, Thick and
+    Rugged Leather; the five greater enchanting essences; Essence of Air, Earth, Fire, Water, Undeath, Living Essence; Elemental
+    Fire (its three siblings were in). 913 things now (327 gear, 586 goods). Bars, bolts, potions and other crafted goods stay out.
+  - The .ztest enemies are out of the server; record solo-wow/tools/removed/ztest_enemies_movement.txt. The "Zelda hit:" and
+    "Zelda footwork:" log lines stay (Zelda.LogEnemyHits), for the raid bosses' spells later.
+  - Installed: mangosd.exe 2a0d3a2b (mangosd.before-leather.exe 739c013d), 033_auction_house.sql ebbca046
+    (server\033_auction_house.sql.before-leather 379a26d9).
+  - Next: the professions revamp. Still to see in play: bought gear stays gone after logging in again.
