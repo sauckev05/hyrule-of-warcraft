@@ -2436,3 +2436,10 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Those who wait keep 7 yd off or more (both reaches + 4.2), out of the longest sword.
   - Test read: thugs 4.8%, wolves 4.8%, ogre 4.5%, Shoot 10.4% (was 13-16%).
   - mangosd 6dab3afe (mangosd.before-reach.exe b084a570), benilla f88bcd13 (benilla.before-reach.exe 591099ce).
+
+## 2026-12-26 (20:15) - reach, movement of all kinds: approved (no install)
+  - User: "i tested it looks fine". Enemy damage by level and enemy movement are done.
+  - Read off the log: 'comes in' and 'keeps off' in the same second for one enemy when the hero's target or place changes.
+    Fixed in the patch, NOT installed (goes with the next server build): one that comes in stays 3 s at least.
+  - Next server build also: remove the TEST enemies (.ztest), once the user agrees. Next on the list: auction house and
+    professions revamps.

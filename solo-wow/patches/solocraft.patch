@@ -2252,10 +2252,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..8c01a4a07
+index 000000000..b0b5ffe3a
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,11003 @@
+@@ -0,0 +1,11011 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -8936,6 +8936,14 @@ index 000000000..8c01a4a07
 +            }
 +            ZeldaRingLeave(itr->c, now, true);
 +            ZeldaFootworkLog(itr->c, "comes in", 0.0f, 0, player);
++            {
++                // it stays a moment (the test of 2026-12-26: one came in and was sent off again in the same second)
++                std::lock_guard<std::mutex> lock(s_footworkLock);
++                uint32& stuck = s_footwork[itr->c->GetObjectGuid().GetRawValue()].stuckUntil;
++                if (int32(now + 3000 - stuck) > 0)
++                    stuck = now + 3000;
++                itr->f.stuckUntil = stuck;
++            }
 +            itr->f.turnAt = now;
 +            front.push_back(*itr);
 +            itr = waiting.erase(itr);
