@@ -2508,3 +2508,13 @@ installed on the PC with models in `E:\.ollama` (unused).
     recipe_sources.py, recipe_finds.py: 833 recipes make something still in the game; 199 only drop from enemies, 141 of them under 2% a kill
     at best (74 under 0.5%); about 60 have no source at all.
   - Asked: does making still need the skill?; a dungeon's boss drops a missing recipe; disenchanting anywhere or at trainers only.
+
+## 2026-12-26 (23:25) - no locked boxes, skeleton keys or rogue chests: INSTALLED (data only). Recipe drop rates decided, NOT BUILT
+  - User: "remove the key chest items since we are not using a rogue to open those and remove all the chest that also need a key".
+    build_no_locks.py -> zelda-sql/097_no_locks.sql (357fdb0c, new): 19 kinds of locked box and the 4 skeleton keys out of every loot
+    table, vendor and trainer; 257 chests with a lockpicking lock out of the world (footlockers, strongboxes, 5 rogue-quest
+    chests). Record with every spawn: tools/removed/locked_chests.sql. Doors, cages and altars with a key found on the spot stay.
+  - Recipe drops, the user's rates: common 100%, rare 50%, extra rare 25%, super rare 10%; a learned recipe never drops again.
+    Read as the recipe item's colour: white 100, green 50, blue 25, purple 10 (droppable now: 13, 161, 27, 6).
+  - Problem found (recipe_carriers.py): 2,833 enemies share the recipes, 14 kinds each in the middle, 54 at most. At these rates a
+    first kill gives about 7 recipes, the worst 26. Proposed: each recipe gets one home (a boss, rare or named enemy); asked.
