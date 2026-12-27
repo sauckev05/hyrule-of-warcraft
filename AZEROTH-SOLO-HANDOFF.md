@@ -2419,3 +2419,20 @@ installed on the PC with models in `E:\.ollama` (unused).
   - TEST enemies added: .ztest beast (tiger 682), pack (5 wolves 69), bear, spider, ogre, golem, elemental, undead; group is
     now 4. They attack at once.
   - mangosd b084a570 (mangosd.before-beasts.exe a5c61638), benilla 591099ce (benilla.before-beasts.exe 47be1e1b).
+
+## 2026-12-26 (19:35) - no backing off for golems, elementals, undead; the sword's reach - commit 9cb519b0, INSTALLED (untested)
+  - User: "golem, elemental, undead when moving back looks so off so remove it for those. also what is the hix box for my
+    attacks seems like it got increased i can hi from far away".
+  - Backing off only for bodies with a WalkBackwards clip (s_backwardModels, from creature_feet.py) and never undead
+    (ZeldaBacksOff). The others only sidestep (ogres, giants, kobolds, gnolls, murlocs, most demons too); when they wait
+    their turn they turn round and walk out. The reversed walk is out of Benilla: solo-wow/tools/removed/zelda_backstep.rs.
+  - A circling beast never plays the walk backwards; its body goes along the way.
+  - The reach was not increased by the new steps: it was wrong from the first day. IsWithinDistInMap adds both combat reaches
+    and the code added the enemy's once more. InReach() now: slash, Flurry Rush, Shield Slam and spin. Between centres, a man
+    (reach 1.5): one-hander and two weapons 7.25 -> 5.75 yd, two-hander 8.0 -> 6.5, spin 8.25 -> 6.75. The numbers in
+    StatsFor (2.75 / 3.5 / 2.25) are as they were ("reach leave as it is"). In the test 180 of 1,196 hits landed on enemies
+    waiting 6 yd off.
+  - Still counted twice, left alone: the plunge, the dash's and the counter guard's search range.
+  - Those who wait keep 7 yd off or more (both reaches + 4.2), out of the longest sword.
+  - Test read: thugs 4.8%, wolves 4.8%, ogre 4.5%, Shoot 10.4% (was 13-16%).
+  - mangosd 6dab3afe (mangosd.before-reach.exe b084a570), benilla f88bcd13 (benilla.before-reach.exe 591099ce).
