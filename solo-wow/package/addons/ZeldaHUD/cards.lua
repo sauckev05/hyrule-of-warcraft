@@ -403,6 +403,14 @@ ui.best:SetScript("OnClick", function()
 	Draw()
 end)
 
+ui.borrow = PushButton(ui.deckLow, 180, 28, 12)          -- to try the cards that are not in the world yet
+ui.borrow:SetPoint("BOTTOM", ui.best, "TOP", 0, 8)
+ui.borrow:SetScript("OnClick", function()
+	PlaySound("igMainMenuOptionCheckBoxOn")
+	look = nil
+	SendChatMessage(open.test and ".zcard test off" or ".zcard test", "SAY")
+end)
+
 -- ------------------------------------------------------------------ who to play
 ui.play = Panel(ui.book, W - 28, BODY_H)
 ui.play:SetPoint("TOPLEFT", window, "TOPLEFT", 14, TOP)
@@ -612,6 +620,7 @@ local function DrawDeck()
 	for k = 0, 9 do
 		ui.choice[k].Put(k, slot, not Has(k, slot) and "miss" or nil, deck[slot] == k)
 	end
+	ui.borrow.label:SetText(open.test and "Give the cards back" or "Test: borrow every card")
 	local kind, rank = deck[slot], slot
 	if look and look[2] == slot then
 		kind = look[1]
@@ -788,7 +797,7 @@ Draw = function()
 	for i = 1, 72 do
 		n = n + (have[i] and 1 or 0)
 	end
-	ui.progressText:SetText(n .. " of 72 cards")
+	ui.progressText:SetText(open.test and "Every card, borrowed for a test" or n .. " of 72 cards")
 	ui.progressFill:SetWidth(math.max(1, 258 * n / 72))
 	Show(ui.progressFill, n > 0)
 	if view == "cards" then
@@ -865,7 +874,7 @@ local function Tell(steps, k, side)
 		game.fx = { at, "+", 0.55, 1, 0.55 }
 	else
 		game.fx = { at, "-" .. amount, 1, 0.35, 0.3 }
-		PlaySound(result == "taken" and "igQuestListComplete" or "igBackPackCoinSelect")
+		PlaySound(result == "taken" and "PutDownWoodLarge" or "igBackPackCoinSelect")
 		if G.BEATS[s.cell[from].kind] == s.cell[at].kind then
 			game.say = DATA[s.cell[from].kind].name .. " against " .. DATA[s.cell[at].kind].name .. ": double damage!"
 		end
@@ -1046,6 +1055,8 @@ local function Hear(line)
 				Draw()
 			end
 		end
+	elseif kind == "T" then
+		open.test = body == "1"
 	elseif kind == "O" then
 		local _, _, foe, faire = string.find(body, "^(%d+)%^(%d)")
 		open.foe, open.faire = tonumber(foe) or 0, faire == "1"

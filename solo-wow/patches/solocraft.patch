@@ -2281,10 +2281,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCards.cpp b/src/game/Chat/ZeldaCards.cpp
 new file mode 100644
-index 000000000..6a6dfad5b
+index 000000000..972bf56ac
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCards.cpp
-@@ -0,0 +1,318 @@
+@@ -0,0 +1,323 @@
 +/*
 + * Zelda of Warcraft: the Darkmoon cards and Moon Battle (user, 2026-12-27). Professor Thaddeus Paleo keeps the hero's cards,
 + * not the bags: his window (ZeldaHUD/cards.lua) shows all 72 with hints for the missing ones, the hero's deck, and who to
@@ -2298,6 +2298,7 @@ index 000000000..6a6dfad5b
 + *   C:<72 times 0 or 1>^<deck, 8 digits>^<wins: foe:count,...>   what the hero has
 + *   O:<foe>^<1 the Faire is open>^<name>                      a window opens: foe 0 is the professor
 + *   N:<card>                                                  a new card, just found
++ *   T:<1 or 0>                                                every card is borrowed, for a test
 + * Said by the addon: ".zcard deck <8 digits>", ".zcard won <foe>", ".zcard lost <foe>", ".zcard shop", ".zcard test [off]"
 + */
 +
@@ -2399,6 +2400,7 @@ index 000000000..6a6dfad5b
 +            ss << (first ? "" : ",") << win.first << ':' << win.second;
 +            first = false;
 +        }
++        Tell(player, state.test ? "ZCARD:T:1" : "ZCARD:T:0");
 +        Tell(player, ss.str());
 +    }
 +
@@ -2599,7 +2601,10 @@ index 000000000..6a6dfad5b
 +                deck = result->Fetch()[0].GetCppString();
 +            state.deck = deck.size() == 8 ? deck : "00000000";
 +        }
++        else
++            state.deck = "87878978";                        // a strong one at once: dragons, demons and a hero
 +        SendCards(player);
++        SendSysMessage(state.test ? "You borrowed every Darkmoon card. Your deck is a strong one now." : "You gave the borrowed Darkmoon cards back.");
 +    }
 +    return true;
 +}
