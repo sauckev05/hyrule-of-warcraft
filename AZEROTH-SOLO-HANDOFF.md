@@ -2569,3 +2569,16 @@ installed on the PC with models in `E:\.ollama` (unused).
   - mangosd.exe c00fbaa0, professions.lua 1c45a13f, ZeldaHUD.toc 15d8e64b. Backups *.before-shops (mangosd.before-shops.exe 93f1b943, server\
     004_vendors.sql.before-shops da780977, professions.lua b1ce4cc2, ZeldaHUD.toc fd5ddbd1).
   - Known: Stratholme's back way in starts at a locked gate; its key is on the living side (Forresten) or behind it (Barthilas).
+
+## 2026-12-27 (01:45) - Darkmoon cards: the user's big idea, PROTOTYPE ONLY, nothing built or installed
+  - User: Professor Paleo (14847, who sells and takes the decks) gets a window: every card to collect, the cards held for the hero (not in
+    the bags), the trinkets; cards out of the auction house and off the enemies; a card mini game that uses the cards, only at the
+    Faire; a win gives the pack of 8 of that deck; more decks "like wild deck and undead deck".
+  - Now in the game: 32 cards (19227-19236, 19258-19284), all 32 in zelda_auction_item, dropped by mobs and references; decks 19228,
+    19257, 19267, 19277 -> quests 7907, 7928, 7929, 7927 -> trinkets 19288 Blue Dragon, 19287 Heroism, 19289 Maelstrom, 19290 Twisting Nether.
+  - Prototype: solo-wow/tools/moon_duel (engine.js the rules, page.html, build.py -> index.html, balance.js, page_test.py). Moon Duel: 8 cards
+    each, moons of 1 to 8 points, secret choice, higher card wins, a tie adds the moon to the next. Powers per deck. Balance with equal
+    players: every deck with a power wins 48-56%, the practice deck 33%.
+  - Suggested, not decided: Dragons and Demons decks, the 4 new trinkets and their effects, Blue Dragon changed to magic refill, cards stay
+    after the trinket, 5 prize tickets for a deck already won, who holds which deck, 1-8 keys choose a card.
+  - Saved list "To test" is at the top of the checklist. Next on the list after this: item buttons on keys 3 and 4.

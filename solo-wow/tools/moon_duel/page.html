@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moon Duel prototype</title>
+<meta name="claude:search" content="A playable prototype of Moon Duel, a card game for the Darkmoon Faire. You and an opponent each hold eight cards, Ace to Eight, and bid them in secret for moons worth one to eight points; winning gives you the opponent's deck. Dark game window with gold edges, a night sky, a card collection and trinkets. A bidding game like Goofspiel.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Marcellus&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#2a1330;--win:#1b1713;--panel:#110f0c;--line:#453a24;--gold:#d2a24a;--hi:#ffd66b;--ink:#efe6d2;--dim:#b3a37f;--red:#6d1f18;--good:#7bdc7b;--bad:#ff8a78}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:repeating-linear-gradient(90deg,#2a1330 0 70px,#331838 70px 140px);color:var(--ink);font:17px/1.4 "Alegreya Sans",system-ui,sans-serif;padding:clamp(8px,2vw,28px);min-height:100vh}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;line-height:1.1}
+button{font:inherit;color:#ffe39a;background:var(--red);border:1px solid var(--gold);min-height:44px;padding:6px 16px;cursor:pointer}
+button:hover{filter:brightness(1.2)}button:disabled{background:#2b2419;border-color:var(--line);color:#94886d;cursor:default;filter:none}
+button.plain{background:#2b2419;border-color:#56482b;color:#d8c9a4}button.on{background:var(--red);border-color:var(--gold);color:#ffe39a}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.win{max-width:1080px;margin:auto;background:var(--win);border:3px solid #8d713a;box-shadow:0 18px 60px #0009}
+.bar{background:#3b2d19;border-bottom:1px solid #8d713a;padding:9px 16px;text-align:center}.bar h1{font-size:25px;color:var(--hi)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}.tabs .sp{flex:1}
+.panel{background:var(--panel);border:1px solid var(--line)}
+.dim{color:var(--dim)}.gold{color:var(--gold)}.good{color:var(--good)}.bad{color:var(--bad)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="win"><div class="bar"><h1 id="title">Professor Thaddeus Paleo</h1></div>
+<div class="tabs" id="tabs"><button id="tPlay">Play</button><button id="tCards">My cards</button><span class="sp"></span><button class="plain" id="tAll">Test: give me every deck</button><button class="plain" id="tNew">Start over</button></div>
+<main id="main"></main></div>
+<style>
+main{padding:0 14px 16px}
+.lobby{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}
+.foes{display:grid}.foe{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #2a2219;color:var(--ink);padding:7px 12px}
+.foe.on{background:#3a2d18;outline:1px solid var(--gold);outline-offset:-1px}.foe small{display:block;color:var(--dim);font-size:15px;line-height:1.2}.foe svg{width:40px;height:40px}
+.side{padding:16px;display:flex;flex-direction:column;gap:12px}.side h2{font-size:23px;color:var(--hi)}.side p{margin:0}.side ol{margin:0;padding-left:20px}.side li{margin:3px 0}
+.pick{display:flex;flex-wrap:wrap;gap:6px}.pick button{padding:4px 10px;font-size:15px}
+.big{font-size:20px;min-height:52px}
+@media(max-width:760px){.lobby{grid-template-columns:minmax(0,1fr)}}
+/* the table */
+.sky{position:relative;height:292px;background:linear-gradient(#0e1330,#2b2150 62%,#4a2b57);border:1px solid var(--line);overflow:hidden}
+.sky svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.moonbox{position:absolute;left:50%;top:14px;transform:translateX(-50%);text-align:center;width:180px}
+.moonbox svg{width:112px;height:112px;display:block;margin:auto}.moonbox svg.new{animation:rise .7s ease-out}@keyframes rise{from{transform:translateY(120px)}}
+.moonbox b{position:absolute;left:0;right:0;top:32px;font:46px/1 Marcellus,serif;color:#3a2c4e}.moonbox span{display:block;margin-top:4px;color:#e9ddff;font-size:15px}
+.duel{position:absolute;bottom:14px;width:88px}.duel.you{left:calc(50% - 168px)}.duel.he{right:calc(50% - 168px)}.duel p{margin:0 -30px 4px;text-align:center;font-size:15px;color:#f3e8ff}
+.say{position:absolute;left:0;right:0;bottom:0;padding:0 6px 8px;text-align:center;font:21px/1.15 Marcellus,serif;color:#fff;text-shadow:0 2px 6px #000}
+.who{position:absolute;top:12px;width:min(27%,210px)}.who.you{left:14px}.who.he{right:14px;text-align:right}.who h3{font-size:19px;color:var(--hi)}.who .pts{font:44px/1.05 Marcellus,serif;color:#fff}.who small{display:block;color:#d9cdee;font-size:15px;line-height:1.2}
+.strip{display:flex;gap:5px;justify-content:center;align-items:center;padding:9px 6px;flex-wrap:wrap}.strip i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#f4e6b4;color:#3a2c4e;font-weight:700}.strip i.gone{background:#2b2419;color:#6f644c}
+.hold{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.he .hold{justify-content:flex-end}.hold i{font-style:normal;font-size:14px;width:21px;height:26px;display:grid;place-items:center;background:#e7d9b6;color:#33251a;border-radius:3px;font-weight:700}.hold i.gone{background:#ffffff1c;color:#ffffff55}
+.hand{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:7px;padding-top:10px}.hand.n8{grid-template-columns:repeat(8,minmax(0,1fr))}
+.card{position:relative;display:block;width:100%;aspect-ratio:5/7;padding:0;border:0;background:none;min-height:0}.card svg{width:100%;height:100%;display:block}
+button.card{transition:transform .15s}button.card:not(:disabled):hover,button.card:not(:disabled):focus-visible{transform:translateY(-8px)}button.card:disabled{opacity:.45}
+.flip{animation:flip .45s ease-out}@keyframes flip{from{transform:rotateY(90deg)}}
+.under{display:flex;gap:10px;align-items:center;justify-content:space-between;padding-top:12px;flex-wrap:wrap}.under p{margin:0;flex:1 1 300px}
+@media(max-width:760px){.sky{height:338px}.who .pts{font-size:34px}.who{width:32%}.who h3{font-size:16px}.moonbox{width:120px;top:52px}.moonbox svg{width:84px;height:84px}.moonbox b{top:24px;font-size:36px}.moonbox span{font-size:14px}.duel{width:66px}.duel.you{left:calc(50% - 128px)}.duel.he{right:calc(50% - 128px)}.hand,.hand.n8{grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}.who small.pw{display:none}}
+/* the end and the book */
+.end{text-align:center;padding:22px 14px;background:linear-gradient(#0e1330,#3a2450)}.end h2{font-size:34px;color:var(--hi);margin-bottom:6px}.end p{margin:4px 0 14px}.fan{display:flex;justify-content:center;gap:6px;max-width:760px;margin:0 auto 18px}.fan .card{flex:1 1 0;max-width:88px;animation:deal .5s backwards ease-out}@keyframes deal{from{opacity:0;transform:translateY(40px)}}
+.book{display:grid;gap:8px}.deck{display:grid;grid-template-columns:150px minmax(0,1fr) 250px;gap:14px;align-items:center;padding:10px 12px}.deck h3{font-size:20px;color:var(--hi)}.deck small{color:var(--dim);font-size:15px;display:block;line-height:1.25}
+.set{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}.set .card.no{opacity:.2;filter:grayscale(1)}
+.tk b{display:block;line-height:1.2}.tk button{margin-top:6px;padding:4px 12px;min-height:38px}
+@media(max-width:760px){.deck{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script>
+/*ENGINE*/
+</script>
+<script>
+{
+const $ = id => document.getElementById(id), main = $('main'), RANK = ['', 'Ace', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
+// the decks: colour, light, name, power, trinket (real: already in the game), its effect
+const INFO = {
+  practice: { c: '#5b5346', l: '#e6dcc4', name: 'Practice', pow: 'No power', does: 'The Faire lends you this one until you win your own.' },
+  beasts: { c: '#7a3f1c', l: '#ffc27a', name: 'Beasts', pow: 'Pack hunt', does: 'After you win a moon, your next card counts 1 more.', tk: 'Blue Dragon', fx: 'Idea: your hits sometimes refill your magic for 15 seconds.' },
+  warlords: { c: '#7d1c1c', l: '#ffb1a0', name: 'Warlords', pow: 'Last stand', does: 'You win every tie.', tk: 'Heroism', fx: 'Your hits sometimes heal you.' },
+  elementals: { c: '#1d4a86', l: '#a9dcff', name: 'Elementals', pow: 'Lightning', does: 'Your Ace beats a Seven or an Eight.', tk: 'Maelstrom', fx: 'Your hits sometimes strike with lightning.' },
+  portals: { c: '#4b2a86', l: '#d9b8ff', name: 'Portals', pow: 'Portal', does: 'Once a duel, after the cards turn over, change yours for one up to 2 higher.', tk: 'Twisting Nether', fx: 'When you die, you sometimes stand up again.' },
+  wild: { c: '#1f6137', l: '#b6f0a6', name: 'Wild', pow: 'Regrowth', does: 'After you lose a moon, your next card counts 1 more.', tk: 'Wild Heart', fx: 'Idea: use it to heal over 10 seconds.' },
+  undead: { c: '#38474a', l: '#c9efe4', name: 'Undead', pow: 'Rise again', does: 'The first two cards you lose with come back, each 2 stronger.', tk: 'Grave Oath', fx: 'Idea: a deadly blow leaves you at 1 health, once every 10 minutes.' },
+  dragons: { c: '#8a5a0c', l: '#ffe48c', name: 'Dragons', pow: 'Hoard', does: 'The moons worth 7 and 8 give you 3 more points.', tk: 'Dragon\u2019s Breath', fx: 'Idea: your next charge attack also breathes fire.' },
+  demons: { c: '#5d1550', l: '#ffa9e6', name: 'Demons', pow: 'Curse', does: 'Once a duel, the other card counts 2 less. Use it before you play.', tk: 'Dark Bargain', fx: 'Idea: more damage for 10 seconds, for some of your health.' },
+};
+const HIS = {
+  beasts: 'after a won moon, the next card counts 1 more.', warlords: 'wins every tie.', elementals: 'an Ace beats your Seven or Eight.',
+  portals: 'once a duel, after the cards turn over, can change to a card up to 2 higher.', wild: 'after a lost moon, the next card counts 1 more.',
+  undead: 'the first two cards that lose come back, each 2 stronger.', dragons: 'the moons worth 7 and 8 give 3 more points.',
+  demons: 'once a duel, your card counts 2 less.' };
+// who holds which deck: easy to hard. guess: how often he plays any card at all; skill: how often he thinks ahead
+const FOES = [
+  { d: 'beasts', n: 'Flik', guess: .4, skill: 0 }, { d: 'wild', n: 'Morja', guess: .22, skill: 0 }, { d: 'warlords', n: 'Kerri Hicks', guess: .1, skill: 0 },
+  { d: 'elementals', n: 'Rinling', guess: 0, skill: .1 }, { d: 'undead', n: 'Burth', guess: 0, skill: .25 }, { d: 'portals', n: 'Yebb Neblegear', guess: 0, skill: .4 },
+  { d: 'demons', n: 'Sayge', guess: 0, skill: .6 }, { d: 'dragons', n: 'Silas Darkmoon', guess: 0, skill: .85 }];
+const ART = {
+  practice: '<path d="M50 24l9 22 24 1-19 15 7 23-21-13-21 13 7-23-19-15 24-1z"/>',
+  beasts: '<ellipse cx="50" cy="72" rx="20" ry="16"/><ellipse cx="24" cy="51" rx="8" ry="11"/><ellipse cx="41" cy="37" rx="8" ry="12"/><ellipse cx="60" cy="37" rx="8" ry="12"/><ellipse cx="77" cy="51" rx="8" ry="11"/>',
+  warlords: '<path d="M50 14l8 12v34H42V26z"/><path d="M30 60h40v7H30zM46 67h8v17h-8z"/><circle cx="50" cy="88" r="6"/>',
+  elementals: '<path d="M58 14L28 56h18l-8 34 34-45H53z"/>',
+  portals: '<path fill-rule="evenodd" d="M50 18c18 0 28 16 28 34S68 88 50 88 22 71 22 52s10-34 28-34zm0 10c-12 0-18 12-18 25s6 25 18 25 18-12 18-25-6-25-18-25z"/><path d="M50 38c8 0 11 8 11 15s-3 15-11 15c5-4 6-9 6-15s-1-11-6-15z"/>',
+  wild: '<path d="M80 18C38 20 18 42 24 76c10-22 24-32 40-40-14 12-26 24-34 46l6 4c4-8 7-13 11-17 27 2 37-20 33-51z"/>',
+  undead: '<path fill-rule="evenodd" d="M50 18c21 0 32 13 32 30 0 11-6 18-13 22v14H31V70c-7-4-13-11-13-22 0-17 11-30 32-30zM37 44a8 8 0 100 16 8 8 0 000-16zm26 0a8 8 0 100 16 8 8 0 000-16zm-13 16l-5 9h10z"/>',
+  dragons: '<path fill-rule="evenodd" d="M8 50c12-22 28-30 42-30s30 8 42 30c-12 22-28 30-42 30S20 72 8 50zm42-22c-7 6-10 14-10 22s3 16 10 22c7-6 10-14 10-22s-3-16-10-22z"/><path d="M22 22l10 8-14 8zM78 22l-10 8 14 8zM50 6l7 10H43z"/>',
+  demons: '<path d="M22 16c2 14 8 20 16 22 8-3 16-3 24 0 8-2 14-8 16-22 10 20 6 34-4 42-2 16-12 28-24 32-12-4-22-16-24-32-10-8-14-22-4-42z"/><path fill="#5d1550" d="M34 52l13 6-9 5zM66 52l-13 6 9 5z"/>' };
+const art = d => `<g fill="${INFO[d].l}">${ART[d]}</g>`;
+const emblem = d => `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="10" fill="${INFO[d].c}"/>${art(d)}</svg>`;
+const face = (d, r) => `<svg viewBox="0 0 100 140" aria-hidden="true"><rect width="100" height="140" rx="9" fill="#d9c79b"/><rect x="5" y="5" width="90" height="130" rx="6" fill="${INFO[d].c}"/><path d="M5 11a6 6 0 016-6h78a6 6 0 016 6v124z" fill="#fff" opacity=".07"/><g transform="translate(13 40) scale(.74)">${art(d)}</g><g font-family="Marcellus,serif" fill="#fff"><text x="13" y="38" font-size="33">${r === 1 ? 'A' : r}</text><text x="50" y="129" font-size="15" text-anchor="middle" fill="${INFO[d].l}">${RANK[r]}</text></g></svg>`;
+const back = '<svg viewBox="0 0 100 140" aria-hidden="true"><rect width="100" height="140" rx="9" fill="#d9c79b"/><rect x="5" y="5" width="90" height="130" rx="6" fill="#43205a"/><path d="M50 12l36 58-36 58-36-58z" fill="#5c2f78"/><circle cx="50" cy="70" r="23" fill="#f4e6b4"/><circle cx="60" cy="64" r="20" fill="#5c2f78"/></svg>';
+const SCENE = `<svg class="scene" viewBox="0 0 1000 292" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="#fff">${[[60, 120], [130, 170], [210, 90], [300, 40], [350, 140], [420, 24], [610, 30], [680, 120], [740, 60], [830, 150], [905, 95], [960, 180], [260, 190], [790, 200]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${1 + i % 3 * .6}" opacity="${.5 + i % 2 * .4}"/>`).join('')}</g><path d="M0 236c120-30 230-34 380-14s320 24 620-16v86H0z" fill="#2b1838"/>${[[90, 1, '#7d2433', '#a8374a'], [880, 1.1, '#5a2a7c', '#7b3fa3'], [235, .62, '#4a2366', '#633184'], [745, .6, '#6d1f2f', '#8d3042']].map(([x, s, a, b]) => `<g transform="translate(${x} 292) scale(${s})"><path d="M0-150L-76-70v70h152v-70z" fill="${a}"/><path d="M0-150L-25-70v70h50v-70zM76-70v70H52v-70z" fill="${b}"/><path d="M-14 0v-46q14-16 28 0V0z" fill="#1a0f22"/><path d="M0-150v-24l22 8-22 8" fill="#ffd66b"/></g>`).join('')}</svg>`;
+const MOON = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#f7ecc3"/><path d="M50 2a48 48 0 010 96 60 60 0 000-96z" fill="#e2cf98"/><g fill="#dcc68c"><circle cx="24" cy="30" r="6"/><circle cx="74" cy="76" r="8"/><circle cx="20" cy="66" r="4"/></g></svg>`;
+
+let save = { won: [], trinkets: [], mine: 'practice', foe: 0, wins: 0 }, g = null, view = 'play', timers = [];
+try { save = { ...save, ...JSON.parse(localStorage.getItem('moon-duel') || '{}') }; } catch (e) {}
+const keep = () => { try { localStorage.setItem('moon-duel', JSON.stringify(save)); } catch (e) {} };
+const later = (f, ms) => timers.push(setTimeout(f, matchMedia('(prefers-reduced-motion:reduce)').matches ? Math.min(ms, 700) : ms));
+const stop = () => { timers.forEach(clearTimeout); timers = []; };
+
+function lobby() {
+  const f = FOES[save.foe], i = INFO[f.d], own = save.won.includes(f.d);
+  main.innerHTML = `<div class="lobby"><div class="panel foes">${FOES.map((o, k) => `<button class="foe${k === save.foe ? ' on' : ''}" data-foe="${k}">${emblem(o.d)}<span>${o.n}<small>${INFO[o.d].name} deck: ${INFO[o.d].pow}</small></span><span class="${save.won.includes(o.d) ? 'good' : 'dim'}">${save.won.includes(o.d) ? 'You won it' : ['Easy', 'Easy', 'Easy', 'Fair', 'Fair', 'Hard', 'Hard', 'Master'][k]}</span></button>`).join('')}</div>
+  <div class="panel side"><h2>Play ${f.n} for the ${i.name} deck</h2><p>${f.n}’s power, <b class="gold">${i.pow}</b>: ${HIS[f.d]}</p>
+  <p class="gold">Play with</p><div class="pick">${['practice', ...save.won].map(d => `<button class="plain${save.mine === d ? ' on' : ''}" data-mine="${d}">${INFO[d].name}</button>`).join('')}</div><p><b class="gold">${INFO[save.mine].pow}.</b> ${INFO[save.mine].does}</p>
+  <button class="big" id="go">Play</button>
+  <div><p class="gold">How to play</p><ol><li>You both hold eight cards, Ace to Eight, and play each one once.</li><li>A moon rises, worth 1 to 8 points. You both choose a card in secret.</li><li>The higher card takes the moon. After a tie, the moon waits and the next one is added to it.</li><li>Most points after eight moons wins, and you get the whole deck.</li></ol></div></div></div>`;
+  main.querySelectorAll('[data-foe]').forEach(b => b.onclick = () => { save.foe = +b.dataset.foe; keep(); draw(); main.querySelector('.foe.on').focus(); });
+  main.querySelectorAll('[data-mine]').forEach(b => b.onclick = () => { save.mine = b.dataset.mine; keep(); draw(); });
+  $('go').onclick = begin;
+}
+function begin() {
+  stop(); const f = FOES[save.foe];
+  g = { d: newDuel(save.mine, f.d), foe: f, phase: 'choose', say: 'Choose a card.', curse: false, mc: 0, hc: 0, all: [] };
+  g.all = g.d.moons.slice().sort((a, b) => a - b); rise(g.d); draw();
+}
+function choose(c) {
+  if (!g || g.phase !== 'choose' || !g.d.a.hand.includes(c)) return;
+  const f = g.foe, d = g.d, turned = flip(d);
+  const p = Math.random() < f.guess ? { card: d.b.hand[Math.floor(Math.random() * d.b.hand.length)], curse: d.b.deck === 'demons' && d.b.power && worth(d) >= 6 } : think(turned, f.skill);
+  Object.assign(g, { mc: c, hc: p.card, hcurse: !!p.curse, phase: 'down', say: '' }); draw();
+  later(() => { g.phase = 'up'; g.say = g.hcurse ? `${f.n} curses your card: it counts 2 less.` : ''; draw(); later(portals, g.hcurse ? 1300 : 700); }, 550);
+}
+function portals() {
+  const d = g.d;
+  if (d.b.deck === 'portals' && d.b.power) { const s = portal(flip(d), g.hc, g.mc, g.curse); if (s) { d.b.power = false; g.say = `${g.foe.n} opens a portal: the ${RANK[g.hc]} becomes ${RANK[s]}.`; g.hc = s; draw(); return later(myPortal, 1500); } }
+  myPortal();
+}
+function myPortal() {
+  const d = g.d; g.swaps = d.a.deck === 'portals' && d.a.power ? d.a.hand.filter(c => c > g.mc && c <= g.mc + TUNE.step) : [];
+  if (g.swaps.length && compare(d, g.mc, g.hc, g.curse, g.hcurse) <= 0) { g.phase = 'portal'; g.say = 'Open your portal?'; draw(); } else end();
+}
+function end() {
+  const d = g.d, pts = worth(d), before = [d.a.score, d.b.score], r = settle(d, g.mc, g.hc, g.curse, g.hcurse); g.curse = false; g.phase = 'done'; g.took = r;
+  g.say = r > 0 ? `You take ${d.a.score - before[0]} points!` : r < 0 ? `${g.foe.n} takes ${d.b.score - before[1]} points.` : d.moons.length ? `A tie. The ${pts} points wait for the next moon.` : 'A tie. Nobody gets the last moon.';
+  draw(); later(() => { if (!d.moons.length || !d.a.hand.length || !d.b.hand.length) return over(); rise(d); Object.assign(g, { phase: 'choose', say: 'Choose a card.', mc: 0, hc: 0, took: 0 }); draw(); }, 1700);
+}
+function over() {
+  const d = g.d, w = Math.sign(d.a.score - d.b.score); g.phase = 'over'; g.res = w; g.fresh = w > 0 && !save.won.includes(g.foe.d);
+  if (w > 0) { save.wins++; if (g.fresh) save.won.push(g.foe.d); } keep(); draw();
+}
+function table() {
+  const d = g.d, f = g.foe, me = INFO[d.a.deck], he = INFO[f.d];
+  if (g.phase === 'over') {
+    main.innerHTML = `<div class="panel end"><h2>${g.res > 0 ? 'You win!' : g.res ? f.n + ' wins' : 'A draw'}</h2><p>You ${d.a.score}, ${f.n} ${d.b.score}. ${g.fresh ? `The ${he.name} deck is yours: ${he.pow}. ${he.does}` : g.res > 0 ? 'You already have this deck, so you get 5 prize tickets.' : `${f.n} keeps the deck. Try again?`}</p>${g.res > 0 ? `<div class="fan">${[1, 2, 3, 4, 5, 6, 7, 8].map(r => `<span class="card" style="animation-delay:${r * 70}ms">${face(f.d, r)}</span>`).join('')}</div>` : ''}<button class="big" id="again">Play ${f.n} again</button> <button class="big plain" id="leave">Choose another</button></div>`;
+    $('again').onclick = begin; $('leave').onclick = () => { if (g.res > 0) { const n = FOES.findIndex(o => !save.won.includes(o.d)); if (n >= 0) save.foe = n; } g = null; keep(); draw(); }; return;
+  }
+  if (d.pot.length) g.last = worth(d);
+  const holds = h => [1, 2, 3, 4, 5, 6, 7, 8].map(c => { const n = h.filter(x => x === c).length; return `<i class="${n ? '' : 'gone'}">${c === 1 ? 'A' : c}</i>` + (n > 1 ? `<i>${c}</i>` : ''); }).join('');
+  const shown = g.phase !== 'choose' && g.phase !== 'down', plus = s => s.plus ? `<small class="good">Next card counts ${s.plus} more</small>` : '';
+  const slot = (cls, deck, c, up, label) => c ? `<div class="duel ${cls}"><p>${label}</p><span class="card ${up ? 'flip' : ''}">${up ? face(deck, c) : back}</span></div>` : '';
+  const hand = d.a.hand.slice(); if (g.mc && g.phase !== 'choose' && g.phase !== 'done') hand.splice(hand.indexOf(g.mc), 1);
+  main.innerHTML = `<div class="sky">${SCENE}<div class="who you"><h3>You</h3><div class="pts">${d.a.score}</div><small class="pw">${me.name}: ${me.pow}</small>${plus(d.a)}</div>
+  <div class="who he"><h3>${f.n}</h3><div class="pts">${d.b.score}</div><small class="pw">${he.name}: ${he.pow}${(f.d === 'portals' || f.d === 'demons') && !d.b.power ? ' (used)' : ''}</small>${plus(d.b)}<div class="hold" title="The cards he still has">${holds(d.b.hand)}</div></div>
+  <div class="moonbox">${g.risen === d.moons.length ? MOON : MOON.replace('<svg', '<svg class="new"')}<b>${d.pot.length ? worth(d) : g.last || ''}</b><span>${d.pot.length > 1 ? d.pot.length + ' moons together' : ''}</span></div>
+  ${slot('you', d.a.deck, g.mc, shown || g.phase === 'down', '')}${slot('he', f.d, g.hc, shown, '')}<div class="say" role="status">${g.say}</div></div>
+  <div class="strip"><span class="dim">Moons still to rise</span>${g.all.map(m => `<i class="${d.moons.includes(m) ? '' : 'gone'}">${m}</i>`).join('')}</div>
+  ${g.phase === 'portal' ? `<div class="under"><p>${f.n}’s card wins. Your portal changes your ${RANK[g.mc]} for a card up to 2 higher, once a duel.</p>${g.swaps.map(c => `<button data-swap="${c}">Play the ${RANK[c]}</button>`).join('')}<button class="plain" data-swap="0">Keep the ${RANK[g.mc]}</button></div>`
+    : `<div class="hand${hand.length < 9 ? ' n8' : ''}">${hand.map(c => `<button class="card" data-card="${c}" aria-label="${RANK[c]} of ${me.name}" ${g.phase === 'choose' ? '' : 'disabled'}>${face(d.a.deck, c)}</button>`).join('')}</div>
+  <div class="under"><p class="dim"><b class="gold">${me.pow}.</b> ${me.does}</p>${d.a.deck === 'demons' ? `<button id="curse" class="${g.curse ? 'on' : 'plain'}" ${d.a.power && g.phase === 'choose' ? '' : 'disabled'}>${d.a.power ? g.curse ? 'Curse is ready' : 'Use the curse' : 'Curse used'}</button>` : ''}<button class="plain" id="quit">Give up</button></div>`}`;
+  g.risen = d.moons.length;
+  main.querySelectorAll('[data-card]').forEach(b => b.onclick = () => choose(+b.dataset.card));
+  main.querySelectorAll('[data-swap]').forEach(b => b.onclick = () => { const c = +b.dataset.swap; if (c) { g.mc = c; d.a.power = false; g.say = `Your portal brings the ${RANK[c]}.`; } g.phase = 'up'; draw(); later(end, c ? 900 : 200); });
+  if ($('curse')) $('curse').onclick = () => { g.curse = !g.curse; draw(); };
+  if ($('quit')) $('quit').onclick = () => { stop(); g = null; draw(); };
+}
+function book() {
+  main.innerHTML = `<div class="book"><p class="dim" style="margin:0">The professor keeps your cards here, so they take no room in your bags. A whole deck earns its trinket, and you keep the cards to play with.</p>${FOES.map(o => { const i = INFO[o.d], own = save.won.includes(o.d), t = save.trinkets.includes(o.d); return `<div class="panel deck"><div><h3>${i.name}</h3><small>${own ? '8 of 8 cards' : `0 of 8. Win it from ${o.n}`}</small></div><div class="set">${[1, 2, 3, 4, 5, 6, 7, 8].map(r => `<span class="card${own ? '' : ' no'}">${face(o.d, r)}</span>`).join('')}</div><div class="tk"><b class="gold">Darkmoon Card: ${i.tk}</b><small>${i.fx}</small><button data-tk="${o.d}" ${own && !t ? '' : 'disabled'}>${t ? 'You have it' : own ? 'Get the trinket' : 'Needs the whole deck'}</button></div></div>`; }).join('')}</div>`;
+  main.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { save.trinkets.push(b.dataset.tk); keep(); draw(); });
+}
+function draw() {
+  $('tPlay').className = view === 'play' ? '' : 'plain'; $('tCards').className = view === 'cards' ? '' : 'plain';
+  $('tCards').textContent = `My cards (${save.won.length * 8} of 64)`;
+  if (view === 'cards') book(); else if (g) table(); else lobby();
+}
+$('tPlay').onclick = () => { view = 'play'; draw(); }; $('tCards').onclick = () => { view = 'cards'; draw(); };
+$('tAll').onclick = () => { save.won = FOES.map(o => o.d); keep(); draw(); };
+$('tNew').onclick = () => { stop(); g = null; view = 'play'; save = { won: [], trinkets: [], mine: 'practice', foe: 0, wins: 0 }; keep(); draw(); };
+addEventListener('keydown', e => { if (view !== 'play' || !g || e.ctrlKey || e.metaKey) return; const n = +e.key; if (n >= 1 && n <= 8) choose(n); else if (n === 9 && $('curse')) $('curse').click(); });
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ save, view }));
+const start = s => { if (s?.save) { save = s.save; view = s.view || 'play'; } draw(); };
+hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script></body></html>
