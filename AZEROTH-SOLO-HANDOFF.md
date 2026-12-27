@@ -2675,3 +2675,12 @@ installed on the PC with models in `E:\.ollama` (unused).
     3626d421, ZeldaHUD.toc fccd2ce7 (backup .before-cards 15d8e64b), media\card_*.tga (14 new). Client, patch-Z and mangosd.conf not changed.
   - This start is also the first one with profession stages 2 and 3 (installed 01:10): their test list is still open.
   - Not tried in the running server: the professor's walk (points measured from the building events, height 59.0), the weekday/weekend swap, the drops.
+
+## 2026-12-27 (16:05) - Darkmoon cards, two fixes after his first test. INSTALLED (server and game closed, files read back)
+  - User (15:43): no victory sound for taking a card, only for winning the game; ".zcard test" did nothing. He did not say anything about the rest of step 1.
+  - Sound: igQuestListComplete is the same file as QUESTCOMPLETED (iQuestComplete.wav); taking a card is PutDownWoodLarge now.
+  - Test: the command answered only in hidden lines and left the deck as it was, so nothing was to be seen (the likely reason; his Server.log had no error). Now it says so on the screen, lends a strong
+    deck (87878978) and there is a button in My deck, "Test: borrow every card" / "Give the cards back". New hidden line ZCARD:T:<1 or 0>.
+  - mangosd.exe ec3e0ddd (backup mangosd.before-borrow.exe 7a351a46), ZeldaHUD\cards.lua e996c912 (backup cards.lua.before-borrow 3626d421).
+  - His Server.log of 15:31: 379 enemies carry a card, the auction house sells 881 things (32 old cards fewer), no error about the cards.
+  - Asked, not answered yet: 16 card players in the world, one for each Dragon and Demon card, or fewer with more cards each.
