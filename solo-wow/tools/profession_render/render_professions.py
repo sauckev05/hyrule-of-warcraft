@@ -29,7 +29,7 @@ d4=f'<div class=dt>{ic(28849,52,3)}<div><b style="color:{Q[3]}">Annihilator</b><
 chk='<div class=chk><span class=bx></span>Only what I can make now</div>'; chk2='<div class=chk><span class=bx></span>Only for my level</div>'
 foot='<span>Your money</span>'+money(12483560)
 pr=[('Blacksmithing',285),('Engineering',150),('Alchemy',210),('Enchanting',75),('Outfitting',120),('Smelting',300),('Cooking',225),('First Aid',300)]
-left='<h4>Shop</h4><div class="cat on">Potions</div><div class=cat>Food and drink</div><div class=cat>Arrows and shot</div><div class=cat>Repair all</div><h4>Professions</h4>'+''.join(f'<div class=cat>{n}<i>{v}</i></div>' for n,v in pr)
+left='<h4>Shop</h4><div class="cat on">Potions</div><div class=cat>Food and drink</div><div class=cat>Arrows and shot</div><h4>Professions</h4>'+''.join(f'<div class=cat>{n}<i>{v}</i></div>' for n,v in pr)
 S=[('Minor Healing Potion',15710,200,1),('Lesser Healing Potion',15711,1000,3),('Healing Potion',15712,3000,12),('Greater Healing Potion',15713,5000,21),('Superior Healing Potion',15714,10000,35),('Major Healing Potion',24152,40000,45),('Minor Mana Potion',15715,400,5),('Lesser Mana Potion',15716,1200,14)]
 sh=''.join(f'<div class="row{" on" if i==5 else ""}">{ic(d,30)}<span class=n>{n}</span><span class=c>{l}</span><span class=a>{money(p)}</span></div>' for i,(n,d,p,l) in enumerate(S))
 d3=f'<div class=dt>{ic(24152,52)}<div><b>Major Healing Potion</b><i>Potion, level 45</i></div></div><div class=st>Heals 1,050 to 1,750 health.</div><div class=cmp><h5>You have</h5><div>3 in your bags</div></div><div class=note style="text-align:center">How many?</div><div class=qty><span>−</span><span>1</span><span>+</span><span>5</span></div><div class=pr>{money(40000)}</div><div class=btn>Buy</div>'

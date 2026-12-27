@@ -2540,3 +2540,15 @@ installed on the PC with models in `E:\.ollama` (unused).
     database.
   - Next: stage 2 dungeons (goblin's camp at the entrance only, bonfire, anvil, forge, his window with every profession and his shop, no
     repair; keys that drop inside for rogue doors, cages, altars; show a picture first), stage 3 every vendor's window.
+
+## 2026-12-27 (00:45) - Stage 1 tested by the user: "i tested it looks perfect". Stage 2 (dungeons): planned, NOT BUILT
+  - tools/plan_goblin_camps.py <mmaps folder> <AreaTrigger.dbc> <socket> <db> [pictures] -> content/goblin_camps.json: a camp (forge 306, anvil 273,
+    bonfire 200, crate 275, barrel 288, the goblin) for all 33 entrances on the server's own floor data (mmtile, 64-bit references): by a wall, the
+    way past stays open, out of the enemies' sight, on the near side of the way out. Checked on maps of every entrance.
+  - Pictures shown: tools/camp_render/render.py (the Deadmines' cave and the game's own models, colours by hand; copy scene.py and
+    render.py to /tmp/camp, wmoread/m2x/m2anim from content/valemont to /tmp/wmo), professions_goblin_concept.png without "Repair all".
+  - Keys, as they are now: already drop inside: Workshop Key (Electrocutioner), Executioner's Key, Prison Cell Key (Gerstahn), Dark
+    Keeper Key (Doomgrip), Relic Coffer Key (guards 8.5%), Shadowforge Torch, Viewing Room Key (Rattlegore), Key to the City (Barthilas),
+    postbox keys (couriers). No source inside: Shadowforge Key 11000 (quest only), Grim Guzzler Key 11602 (none), The Scarlet Key 7146
+    in Stratholme (only the monastery's), Mallet of Zul'Farrak 9240 (outside). Proposed homes: Fineous Darkvire, Plugger Spazzring, Timmy
+    the Cruel, Hydromancer Velratha; Key to the City also on the living side (Hearthsinger Forresten).
