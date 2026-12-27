@@ -1,0 +1,37 @@
+lua AuctionFrame_LoadUI() AuctionFrame_Show()
+shot waiting
+LIST
+items
+tick 0.3
+say ZAUCTION:D:14555^sDagger, level 58^t57-107 damage, speed 1.8^t45.6 damage per second^hYou have nothing in this slot
+shot effect
+money 90000000
+click 560 255
+say ZAUCTION:D:5267^sDagger, level 58^t52-97 damage, speed 1.8^t41.4 damage per second^t+10 Agility^t+10 Stamina^hAgainst your Ironfoe^r-1.2 damage per second^g+10 Agility
+items
+tick 0.3
+click 1000 551
+shot sure
+click 1000 551
+say ZAUCTION:O:5267^-1
+items
+tick 0.3
+shot bought
+click 380 144
+tick 0.1
+items
+tick 0.3
+click 560 369
+say ZAUCTION:D:14047^sCrafting and quests^tA pack of 20.^tOne pack for sale at a time.^hYou have^t37 in your bags
+click 1000 551
+say ZAUCTION:O:14047^3600
+tick 1.1
+shot sold
+click 1000 551
+click 940 144
+shot hidden
+lua ZeldaAuctionSearch:SetText("zzz")
+tick 0.1
+shot none
+say ZAUCTION:X:Your bags are full.
+lua AuctionFrame_Hide() return tostring(ZeldaAuctionFrame:IsVisible())

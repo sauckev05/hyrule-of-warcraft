@@ -21,3 +21,4 @@ spur.lua
 bgleave.lua
 daggerslot.lua
 belthangs.lua
+auction.lua

@@ -1886,8 +1886,28 @@ index d4e75252f..5bbe70c5e 100644
      AddSC_war_effort();
      AddSC_scourge_invasion();
      AddSC_lunar_festival();
+diff --git a/src/game/AuctionHouse/AuctionHouseHandler.cpp b/src/game/AuctionHouse/AuctionHouseHandler.cpp
+index 6d8182d8d..d82dde9b9 100644
+--- a/src/game/AuctionHouse/AuctionHouseHandler.cpp
++++ b/src/game/AuctionHouse/AuctionHouseHandler.cpp
+@@ -28,6 +28,7 @@
+ #include "Mails/Mail.h"
+ #include "Util/Util.h"
+ #include "Chat/Chat.h"
++#include "Chat/ZeldaCommands.h"
+ 
+ // please DO NOT use iterator++, because it is slower than ++iterator!!!
+ // post-incrementation is always slower than pre-incrementation !
+@@ -57,6 +58,7 @@ void WorldSession::SendAuctionHello(Unit* unit) const
+     WorldPacket data(MSG_AUCTION_HELLO, 12);
+     data << unit->GetObjectGuid();
+     data << uint32(ahEntry->houseId);
++    ZeldaAuctionHello(GetPlayer(), unit->GetObjectGuid());  // Zelda of Warcraft: the shop window's auctioneer
+     SendPacket(data);
+ }
+ 
 diff --git a/src/game/AuctionHouseBot/AuctionHouseBot.cpp b/src/game/AuctionHouseBot/AuctionHouseBot.cpp
-index 811d227d9..3a0535421 100644
+index 811d227d9..32e62744d 100644
 --- a/src/game/AuctionHouseBot/AuctionHouseBot.cpp
 +++ b/src/game/AuctionHouseBot/AuctionHouseBot.cpp
 @@ -25,6 +25,7 @@
@@ -1898,10 +1918,14 @@ index 811d227d9..3a0535421 100644
  
  // Format is YYYYMMDDRR where RR is the change in the conf file
  // for that day.
-@@ -158,6 +159,39 @@ void AuctionHouseBot::Initialize()
+@@ -158,6 +159,43 @@ void AuctionHouseBot::Initialize()
  
  void AuctionHouseBot::Update()
  {
++    // Zelda of Warcraft: the auction house is a shop with one of each thing; the bot neither sells nor buys
++    if (ZeldaAuctionShop())
++        return;
++
 +    // Zelda of Warcraft: every in-game day the auction houses restock: the bot's unbid auctions
 +    // go and new goods (other weapons, armor and the rest) take their place
 +    static uint32 s_day = 0;
@@ -1938,7 +1962,7 @@ index 811d227d9..3a0535421 100644
      if (++m_houseAction >= MAX_AUCTION_HOUSE_TYPE * 2)
          m_houseAction = 0;
  
-@@ -226,6 +260,8 @@ void AuctionHouseBot::Update()
+@@ -226,6 +264,8 @@ void AuctionHouseBot::Update()
              ItemPrototype const* prototype = ObjectMgr::GetItemPrototype(itemEntry.first);
              if (!prototype || prototype->GetMaxStackSize() == 0)
                  continue; // really shouldn't happen, but better safe than sorry
@@ -2140,10 +2164,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..347f2986c 100644
+index ffa25ba3d..af4feba14 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,30 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,31 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2169,16 +2193,17 @@ index ffa25ba3d..347f2986c 100644
 +        { "zboomerang",     SEC_PLAYER,         false, &ChatHandler::HandleZeldaBoomerangCommand,      "", nullptr },
 +        { "zlock",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaLockCommand,           "", nullptr },
 +        { "zjump",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaJumpAttackCommand,     "", nullptr },
++        { "zauction",       SEC_PLAYER,         false, &ChatHandler::HandleZeldaAuctionCommand,        "", nullptr },
 +        // TEST (enemy damage and movement): remove after it
 +        { "ztest",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaTestCommand,           "", nullptr },
          { "guid",           SEC_GAMEMASTER,     false, &ChatHandler::HandleGUIDCommand,                "", nullptr },
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..3d7903628 100644
+index 00fde0a85..66347f3ef 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,30 @@ class ChatHandler
+@@ -679,6 +679,31 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2205,6 +2230,7 @@ index 00fde0a85..3d7903628 100644
 +        bool HandleZeldaBoomerangCommand(char* args);
 +        bool HandleZeldaLockCommand(char* args);
 +        bool HandleZeldaJumpAttackCommand(char* args);
++        bool HandleZeldaAuctionCommand(char* args);
 +        bool HandleZeldaTestCommand(char* args);               // TEST (enemy damage and movement): remove after it
          bool HandleTaxiCheatCommand(char* args);
          bool HandleWhispersCommand(char* args);
@@ -2252,10 +2278,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..b0b5ffe3a
+index 000000000..0b9c015a2
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,11011 @@
+@@ -0,0 +1,11409 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2384,6 +2410,8 @@ index 000000000..b0b5ffe3a
 +        // the pawnbroker's book: what this hero sold since logging in
 +        std::vector<ZeldaSoldItem> sold;
 +        uint32 soldNextId = 1;
++        ObjectGuid auctioneer;                          // the auctioneer he talked to last (the auction house window)
++        std::unordered_map<uint32, uint64> auctionBought; // bought this session: the database write may still be on its way
 +        // solo battlegrounds: the armies marching in the battleground this hero is in
 +        uint32 bgInstance = 0;
 +        int32 bgWaveTimer = 0;
@@ -7069,6 +7097,402 @@ index 000000000..b0b5ffe3a
 +{
 +    static bool const on = sConfig.GetBoolDefault("Zelda.AuctionDailyRestock", true);
 +    return on;
++}
++
++// ---------------------------------------------------------------------------------- auction house
++// The auction house is a shop (user, 2026-12-26): one of each thing in the world table zelda_auction_item
++// (build_auction.py), no bids, nothing random. Goods come in a pack and are back 24 in-game hours after they are bought;
++// gear (categories below AUCTION_CAT_GOODS) never comes back for that hero. The price is the old auction price
++// times Zelda.AuctionPriceRate (10). What a hero bought is in the character table zelda_auction_bought. The window is
++// ZeldaHUD/auction.lua, which talks with ".zauction list|look <entry>|buy <entry>" and hidden "ZAUCTION:" lines:
++//   B:<real seconds in 24 in-game hours>    a list begins
++//   L:<thing>~<thing>...                    entry^category^quality^level^value^price^pack^seconds left^use^name
++//                                           (value: damage per second x10, or armor; seconds left -1: never again)
++//   E:                                      the list is whole
++//   D:<entry>^<kind><text>^...              the panel's lines: s subtitle, t text, h heading, g better, r worse, n neither
++//   O:<entry>^<seconds left>                bought
++//   X:<text>                                not bought, and why
++namespace
++{
++    uint32 const AUCTION_CAT_GOODS = 20;
++
++    struct ZeldaAuctionThing
++    {
++        uint32 entry;
++        uint32 cat;
++        uint32 price;                                   // the whole pack, in copper
++        uint32 pack;
++        uint32 use;                                     // 1 crafting, 2 quests
++    };
++    std::vector<ZeldaAuctionThing> s_auctionThings;
++
++    uint32 AuctionDaySeconds()
++    {
++        static float const dayMinutes = sConfig.GetFloatDefault("Zelda.DayLengthMinutes", 60.0f);
++        return (dayMinutes <= 0.0f || dayMinutes >= 1440.0f) ? 86400 : std::max<uint32>(1, uint32(dayMinutes * 60.0f));
++    }
++
++    // what this hero bought, and when (real time)
++    std::unordered_map<uint32, uint64> AuctionBought(Player* player)
++    {
++        std::unordered_map<uint32, uint64> bought;
++        if (auto result = CharacterDatabase.PQuery("SELECT `item`, `bought` FROM `zelda_auction_bought` WHERE `guid` = '%u'", player->GetGUIDLow()))
++        {
++            do
++            {
++                Field* f = result->Fetch();
++                bought[f[0].GetUInt32()] = f[1].GetUInt64();
++            }
++            while (result->NextRow());
++        }
++        for (auto const& one : StateFor(player).auctionBought)
++            bought[one.first] = std::max(bought[one.first], one.second);
++        return bought;
++    }
++
++    // real seconds until it is for sale again: 0 now, -1 never
++    int32 AuctionLeft(ZeldaAuctionThing const& thing, std::unordered_map<uint32, uint64> const& bought)
++    {
++        auto itr = bought.find(thing.entry);
++        if (itr == bought.end())
++            return 0;
++        if (thing.cat < AUCTION_CAT_GOODS)
++            return -1;
++        uint64 const back = itr->second + AuctionDaySeconds();
++        uint64 const now = uint64(time(nullptr));
++        return back > now ? int32(std::min<uint64>(back - now, AuctionDaySeconds())) : 0;
++    }
++
++    ZeldaAuctionThing const* AuctionThing(uint32 entry)
++    {
++        for (ZeldaAuctionThing const& thing : s_auctionThings)
++            if (thing.entry == entry)
++                return &thing;
++        return nullptr;
++    }
++
++    float AuctionDps(ItemPrototype const* proto)
++    {
++        if (proto->Class != ITEM_CLASS_WEAPON || !proto->Delay)
++            return 0.0f;
++        float sum = 0.0f;
++        for (auto const& damage : proto->Damage)
++            sum += damage.DamageMin + damage.DamageMax;
++        return sum * 500.0f / float(proto->Delay);
++    }
++
++    // every number of an item that can be compared, in the panel's order
++    std::vector<std::pair<std::string, float>> AuctionNumbers(ItemPrototype const* proto)
++    {
++        std::vector<std::pair<std::string, float>> out;
++        auto add = [&out](char const* name, float value) { out.emplace_back(name, value); };
++        auto stat = [proto](uint32 type)
++        {
++            float sum = 0.0f;
++            for (auto const& s : proto->ItemStat)
++                if (s.ItemStatType == type)
++                    sum += float(s.ItemStatValue);
++            return sum;
++        };
++        add("damage per second", AuctionDps(proto));
++        add("Armor", float(proto->Armor));
++        add("Block", float(proto->Block));
++        add("Strength", stat(ITEM_MOD_STRENGTH));
++        add("Agility", stat(ITEM_MOD_AGILITY));
++        add("Stamina", stat(ITEM_MOD_STAMINA));
++        add("Intellect", stat(ITEM_MOD_INTELLECT));
++        add("Spirit", stat(ITEM_MOD_SPIRIT));
++        add("Health", stat(ITEM_MOD_HEALTH));
++        add("Mana", stat(ITEM_MOD_MANA));
++        add("Fire Resistance", float(proto->FireRes));
++        add("Frost Resistance", float(proto->FrostRes));
++        add("Nature Resistance", float(proto->NatureRes));
++        add("Shadow Resistance", float(proto->ShadowRes));
++        add("Arcane Resistance", float(proto->ArcaneRes));
++        return out;
++    }
++
++    std::string AuctionNumber(float value)
++    {
++        char text[32];
++        float const tenths = std::floor(value * 10.0f + 0.5f) / 10.0f;
++        snprintf(text, sizeof(text), tenths == std::floor(tenths) ? "%.0f" : "%.1f", tenths);
++        return text;
++    }
++
++    char const* AuctionKind(ZeldaAuctionThing const& thing, ItemPrototype const* proto)
++    {
++        if (proto->Class == ITEM_CLASS_WEAPON)
++        {
++            switch (proto->SubClass)
++            {
++                case ITEM_SUBCLASS_WEAPON_AXE:      return "One-handed axe";
++                case ITEM_SUBCLASS_WEAPON_AXE2:     return "Two-handed axe";
++                case ITEM_SUBCLASS_WEAPON_BOW:      return "Bow";
++                case ITEM_SUBCLASS_WEAPON_GUN:      return "Gun";
++                case ITEM_SUBCLASS_WEAPON_MACE:     return "One-handed mace";
++                case ITEM_SUBCLASS_WEAPON_MACE2:    return "Two-handed mace";
++                case ITEM_SUBCLASS_WEAPON_POLEARM:  return "Polearm";
++                case ITEM_SUBCLASS_WEAPON_SWORD:    return "One-handed sword";
++                case ITEM_SUBCLASS_WEAPON_SWORD2:   return "Two-handed sword";
++                case ITEM_SUBCLASS_WEAPON_STAFF:    return "Staff";
++                case ITEM_SUBCLASS_WEAPON_FIST:     return "Fist weapon";
++                case ITEM_SUBCLASS_WEAPON_DAGGER:   return "Dagger";
++                case ITEM_SUBCLASS_WEAPON_THROWN:   return "Throwing weapon";
++                case ITEM_SUBCLASS_WEAPON_CROSSBOW: return "Crossbow";
++                default:                            return "Weapon";
++            }
++        }
++        // the addon's categories, in build_auction.py's order
++        static char const* const gear[] = { "Shield", "Head", "Shoulders", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Cloak", "Necklace", "Ring", "Trinket" };
++        if (thing.cat >= 4 && thing.cat <= 16)
++            return gear[thing.cat - 4];
++        switch (thing.cat)
++        {
++            case 31: return "Scroll or food";
++            case 32: return "Recipe";
++            case 33: return "Bag";
++            case 34: return "Pet";
++            default: break;
++        }
++        return thing.use == 3 ? "Crafting and quests" : thing.use == 2 ? "Quests" : "Crafting";
++    }
++
++    // the worn item a piece of gear would take the place of (of two rings or trinkets, an empty slot or the lesser one)
++    Item* AuctionWorn(Player const* player, ZeldaAuctionThing const& thing)
++    {
++        auto at = [player](uint8 slot) { return player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot); };
++        auto lesser = [&at](uint8 one, uint8 two) -> Item*
++        {
++            Item* a = at(one);
++            Item* b = at(two);
++            if (!a || !b)
++                return nullptr;
++            return a->GetProto()->ItemLevel <= b->GetProto()->ItemLevel ? a : b;
++        };
++        switch (thing.cat)
++        {
++            case 1: case 2: return at(EQUIPMENT_SLOT_MAINHAND);
++            case 3:  return at(EQUIPMENT_SLOT_RANGED);
++            case 4:
++            {
++                Item* off = at(EQUIPMENT_SLOT_OFFHAND);
++                return off && off->GetProto()->InventoryType == INVTYPE_SHIELD ? off : nullptr;
++            }
++            case 5:  return at(EQUIPMENT_SLOT_HEAD);
++            case 6:  return at(EQUIPMENT_SLOT_SHOULDERS);
++            case 7:  return at(EQUIPMENT_SLOT_CHEST);
++            case 8:  return at(EQUIPMENT_SLOT_WRISTS);
++            case 9:  return at(EQUIPMENT_SLOT_HANDS);
++            case 10: return at(EQUIPMENT_SLOT_WAIST);
++            case 11: return at(EQUIPMENT_SLOT_LEGS);
++            case 12: return at(EQUIPMENT_SLOT_FEET);
++            case 13: return at(EQUIPMENT_SLOT_BACK);
++            case 14: return at(EQUIPMENT_SLOT_NECK);
++            case 15: return lesser(EQUIPMENT_SLOT_FINGER1, EQUIPMENT_SLOT_FINGER2);
++            case 16: return lesser(EQUIPMENT_SLOT_TRINKET1, EQUIPMENT_SLOT_TRINKET2);
++            default: return nullptr;
++        }
++    }
++
++    // the auctioneer whose window is open, if the hero still stands by him
++    Creature* AuctioneerOf(Player* player)
++    {
++        return player->GetNPCIfCanInteractWith(StateFor(player).auctioneer, UNIT_NPC_FLAG_AUCTIONEER);
++    }
++
++    void AuctionSendList(ChatHandler& chat, Player* player)
++    {
++        std::unordered_map<uint32, uint64> const bought = AuctionBought(player);
++        chat.SendSysMessage(("ZAUCTION:B:" + std::to_string(AuctionDaySeconds())).c_str());
++        std::string line;
++        for (ZeldaAuctionThing const& thing : s_auctionThings)
++        {
++            ItemPrototype const* proto = ObjectMgr::GetItemPrototype(thing.entry);
++            int32 const left = AuctionLeft(thing, bought);
++            if (!proto || left < 0)
++                continue;                               // gear he bought is gone for good
++            uint32 const value = proto->Class == ITEM_CLASS_WEAPON ? uint32(AuctionDps(proto) * 10.0f + 0.5f) : proto->Armor;
++            std::ostringstream ss;
++            ss << thing.entry << '^' << thing.cat << '^' << proto->Quality << '^' << proto->RequiredLevel << '^' << value << '^'
++               << thing.price << '^' << thing.pack << '^' << left << '^' << thing.use << '^' << proto->Name1;
++            std::string const one = ss.str();
++            if (!line.empty() && line.size() + one.size() > 1400)
++            {
++                chat.SendSysMessage(line.c_str());
++                line.clear();
++            }
++            line += line.empty() ? "ZAUCTION:L:" : "~";
++            line += one;
++        }
++        if (!line.empty())
++            chat.SendSysMessage(line.c_str());
++        chat.SendSysMessage("ZAUCTION:E:");
++    }
++
++    void AuctionSendDetail(ChatHandler& chat, Player* player, ZeldaAuctionThing const& thing)
++    {
++        ItemPrototype const* proto = ObjectMgr::GetItemPrototype(thing.entry);
++        if (!proto)
++            return;
++        std::ostringstream ss;
++        ss << "ZAUCTION:D:" << thing.entry << "^s" << AuctionKind(thing, proto);
++        if (proto->RequiredLevel > 1)
++            ss << ", level " << proto->RequiredLevel;
++        if (thing.cat < AUCTION_CAT_GOODS)
++        {
++            auto const mine = AuctionNumbers(proto);
++            if (proto->Class == ITEM_CLASS_WEAPON)
++                ss << "^t" << uint32(proto->Damage[0].DamageMin) << "-" << uint32(proto->Damage[0].DamageMax) << " damage, speed "
++                   << AuctionNumber(float(proto->Delay) / 1000.0f);
++            for (size_t i = 0; i < mine.size(); ++i)
++                if (mine[i].second != 0.0f)
++                    ss << "^t" << (i > 2 && mine[i].second > 0.0f ? "+" : "") << AuctionNumber(mine[i].second) << " " << mine[i].first;
++            if (Item* worn = AuctionWorn(player, thing))
++            {
++                ss << "^hAgainst your " << worn->GetProto()->Name1;
++                auto const his = AuctionNumbers(worn->GetProto());
++                bool same = true;
++                for (size_t i = 0; i < mine.size(); ++i)
++                {
++                    float const diff = mine[i].second - his[i].second;
++                    if (std::fabs(diff) < 0.05f)
++                        continue;
++                    same = false;
++                    ss << (diff > 0.0f ? "^g+" : "^r-") << AuctionNumber(std::fabs(diff)) << " " << mine[i].first;
++                }
++                if (same)
++                    ss << "^nThe same numbers";
++            }
++            else
++                ss << "^hYou have nothing in this slot";
++        }
++        else
++        {
++            if (thing.pack > 1)
++                ss << "^tA pack of " << thing.pack << ".^tOne pack for sale at a time.";
++            else
++                ss << "^tOne for sale at a time.";
++            if (proto->ContainerSlots)
++                ss << "^t" << uint32(proto->ContainerSlots) << " slots";
++            if (proto->RequiredSkill)
++                if (SkillLineEntry const* skill = sSkillLineStore.LookupEntry(proto->RequiredSkill))
++                {
++                    bool const knows = player->GetSkillValue(uint16(proto->RequiredSkill)) >= proto->RequiredSkillRank;
++                    ss << (knows ? "^t" : "^r") << "Needs " << skill->name[0] << " " << proto->RequiredSkillRank;
++                }
++            ss << "^hYou have^t" << player->GetItemCount(thing.entry, false) << " in your bags";
++        }
++        chat.SendSysMessage(ss.str().c_str());
++    }
++
++    // buys one thing; the reason why not, or an empty string
++    std::string AuctionBuy(Player* player, ZeldaAuctionThing const& thing)
++    {
++        ItemPrototype const* proto = ObjectMgr::GetItemPrototype(thing.entry);
++        if (!proto || AuctionLeft(thing, AuctionBought(player)) != 0)
++            return "That is sold out.";
++        if (player->GetMoney() < thing.price)
++            return "You don't have enough money.";
++        ItemPosCountVec dest;
++        InventoryResult const result = player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, thing.entry, thing.pack);
++        if (result == EQUIP_ERR_CANT_CARRY_MORE_OF_THIS)
++            return "You can't carry any more of those.";
++        if (result != EQUIP_ERR_OK)
++            return "Your bags are full.";
++        Item* item = player->StoreNewItem(dest, thing.entry, true);
++        if (!item)
++            return "Your bags are full.";
++        player->ModifyMoney(-int32(thing.price));
++        player->SendNewItem(item, thing.pack, true, false);
++        uint64 const now = uint64(time(nullptr));
++        StateFor(player).auctionBought[thing.entry] = now;
++        // the item, the money and the note that it is sold go to disk together
++        CharacterDatabase.BeginTransaction();
++        CharacterDatabase.PExecute("REPLACE INTO `zelda_auction_bought` (`guid`, `item`, `bought`) VALUES ('%u', '%u', '" UI64FMTD "')",
++                                   player->GetGUIDLow(), thing.entry, now);
++        player->SaveInventoryAndGoldToDB();
++        CharacterDatabase.CommitTransaction();
++        return std::string();
++    }
++}
++
++void ZeldaLoadAuctionShop()
++{
++    CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `zelda_auction_bought` (`guid` INT UNSIGNED NOT NULL, `item` INT UNSIGNED NOT NULL, "
++                                    "`bought` BIGINT UNSIGNED NOT NULL, PRIMARY KEY (`guid`, `item`)) ENGINE=InnoDB DEFAULT CHARSET=utf8");
++    s_auctionThings.clear();
++    float const rate = std::max(0.01f, sConfig.GetFloatDefault("Zelda.AuctionPriceRate", 10.0f));
++    if (auto result = WorldDatabase.Query("SELECT `entry`, `cat`, `price`, `pack`, `use` FROM `zelda_auction_item` ORDER BY `cat`, `entry`"))
++    {
++        do
++        {
++            Field* f = result->Fetch();
++            ZeldaAuctionThing thing;
++            thing.entry = f[0].GetUInt32();
++            thing.cat = f[1].GetUInt32();
++            thing.pack = std::max<uint32>(1, f[3].GetUInt32());
++            thing.use = f[4].GetUInt32();
++            double const price = double(f[2].GetUInt32()) * thing.pack * rate;
++            thing.price = uint32(std::max(1.0, std::min(price, 2000000000.0)));
++            if (ObjectMgr::GetItemPrototype(thing.entry) && !ZeldaItemRemoved(thing.entry))
++                s_auctionThings.push_back(thing);
++        }
++        while (result->NextRow());
++    }
++    sLog.outString(">> Zelda: the auction house sells %u things", uint32(s_auctionThings.size()));
++}
++
++bool ZeldaAuctionShop()
++{
++    static bool const on = sConfig.GetBoolDefault("Zelda.AuctionShop", true);
++    return on && !s_auctionThings.empty();
++}
++
++void ZeldaAuctionHello(Player* player, ObjectGuid auctioneer)
++{
++    StateFor(player).auctioneer = auctioneer;
++}
++
++void ZeldaAuctionForget(uint32 guidLow)
++{
++    CharacterDatabase.PExecute("DELETE FROM `zelda_auction_bought` WHERE `guid` = '%u'", guidLow);
++}
++
++bool ChatHandler::HandleZeldaAuctionCommand(char* args)
++{
++    Player* player = m_session->GetPlayer();
++    char* what = ExtractLiteralArg(&args);
++    if (!what || !ZeldaAuctionShop())
++        return true;
++    if (!AuctioneerOf(player))
++    {
++        SendSysMessage("ZAUCTION:X:You are too far from the auctioneer.");
++        return true;
++    }
++    std::string const word = what;
++    if (word == "list")
++    {
++        AuctionSendList(*this, player);
++        return true;
++    }
++    uint32 entry = 0;
++    if (!ExtractUInt32(&args, entry))
++        return true;
++    ZeldaAuctionThing const* thing = AuctionThing(entry);
++    if (!thing)
++        return true;
++    if (word == "look")
++        AuctionSendDetail(*this, player, *thing);
++    else if (word == "buy")
++    {
++        std::string const why = AuctionBuy(player, *thing);
++        if (!why.empty())
++            SendSysMessage(("ZAUCTION:X:" + why).c_str());
++        else
++            SendSysMessage(("ZAUCTION:O:" + std::to_string(entry) + "^" + std::to_string(AuctionLeft(*thing, { { entry, uint64(time(nullptr)) } }))).c_str());
++    }
++    return true;
 +}
 +
 +// ---------------------------------------------------------------------------------- guard: parry
@@ -13269,10 +13693,10 @@ index 000000000..b0b5ffe3a
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..ce2a6c295
+index 000000000..2febeacbc
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,402 @@
+@@ -0,0 +1,408 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -13561,6 +13985,12 @@ index 000000000..ce2a6c295
 +// and the real seconds until the next in-game day (when it may change) in nextCheck. -1: not ours.
 +int ZeldaFaireEventState(uint16 entry, time_t now, uint32* nextCheck);
 +bool ZeldaAuctionDailyRestock();
++// Zelda of Warcraft: the auction house is a shop with one of each thing (Zelda.AuctionShop, zelda_auction_item): the bot
++// lists nothing, the addon's window asks with .zauction. ZeldaAuctionForget: a new character starts with a full house.
++void ZeldaLoadAuctionShop();
++bool ZeldaAuctionShop();
++void ZeldaAuctionHello(Player* player, ObjectGuid auctioneer);
++void ZeldaAuctionForget(uint32 guidLow);
 +
 +// Zelda of Warcraft: whether heroes regain health on their own (Zelda.NaturalHealthRegen, 0)
 +bool ZeldaNaturalHealthRegen();
@@ -13676,7 +14106,7 @@ index 000000000..ce2a6c295
 +
 +#endif
 diff --git a/src/game/Entities/CharacterHandler.cpp b/src/game/Entities/CharacterHandler.cpp
-index 06567441e..40ccbe604 100644
+index 06567441e..6046a32e9 100644
 --- a/src/game/Entities/CharacterHandler.cpp
 +++ b/src/game/Entities/CharacterHandler.cpp
 @@ -17,6 +17,7 @@
@@ -13687,7 +14117,15 @@ index 06567441e..40ccbe604 100644
  #include "Database/DatabaseEnv.h"
  #include "Server/WorldPacket.h"
  #include "Globals/SharedDefines.h"
-@@ -339,6 +340,11 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recv_data)
+@@ -26,6 +27,7 @@
+ #include "World/World.h"
+ #include "Globals/ObjectMgr.h"
+ #include "Entities/Player.h"
++#include "Chat/ZeldaCommands.h"
+ #include "Guilds/Guild.h"
+ #include "Guilds/GuildMgr.h"
+ #include "Entities/UpdateMask.h"
+@@ -339,6 +341,11 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recv_data)
      recv_data >> race_;
      recv_data >> class_;
  
@@ -13699,6 +14137,14 @@ index 06567441e..40ccbe604 100644
      // extract other data required for player creating
      uint8 gender, skin, face, hairStyle, hairColor, facialHair, outfitId;
      recv_data >> gender >> skin >> face;
+@@ -510,6 +517,7 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recv_data)
+ 
+     // Player created, save it now
+     pNewChar->SaveToDB();
++    ZeldaAuctionForget(pNewChar->GetGUIDLow());             // Zelda of Warcraft: a new hero, a full auction house
+     charcount += 1;
+ 
+     LoginDatabase.PExecute("DELETE FROM realmcharacters WHERE acctid= '%u' AND realmid = '%u'", GetAccountId(), realmID);
 diff --git a/src/game/Entities/Creature.cpp b/src/game/Entities/Creature.cpp
 index a10fdbb08..f33e33650 100644
 --- a/src/game/Entities/Creature.cpp
@@ -16442,7 +16888,7 @@ index 903a916e1..cd94fd3ab 100644
                  trigger_spell_id = 12721;
                  break;
 diff --git a/src/game/World/World.cpp b/src/game/World/World.cpp
-index e344c52c1..c5084ddd5 100644
+index e344c52c1..47cec0ce3 100644
 --- a/src/game/World/World.cpp
 +++ b/src/game/World/World.cpp
 @@ -21,6 +21,7 @@
@@ -16472,7 +16918,7 @@ index e344c52c1..c5084ddd5 100644
      ///- Loading strings. Getting no records means core load has to be canceled because no error message can be output.
      sLog.outString("Loading MaNGOS strings...");
      if (!sObjectMgr.LoadMangosStrings())
-@@ -1100,6 +1104,13 @@ void World::SetInitialWorldSettings()
+@@ -1100,6 +1104,14 @@ void World::SetInitialWorldSettings()
      sLog.outString("Loading Quests...");
      sObjectMgr.LoadQuests();                                // must be loaded after DBCs, creature_template, item_template, gameobject tables
  
@@ -16481,12 +16927,13 @@ index e344c52c1..c5084ddd5 100644
 +    ZeldaLoadItemSets();
 +    ZeldaLoadWaivedReagents();
 +    ZeldaLoadRemovedItems();
++    ZeldaLoadAuctionShop();
 +    ZeldaLoadDungeonClears();
 +
      sLog.outString("Loading Quests Relations...");
      sObjectMgr.LoadQuestRelations();                        // must be after quest load
      sLog.outString(">>> Quests Relations loaded");
-@@ -1442,6 +1453,8 @@ void World::SetInitialWorldSettings()
+@@ -1442,6 +1454,8 @@ void World::SetInitialWorldSettings()
      PlayerbotMgr::SetInitialWorldSettings();
  #endif
  
@@ -16495,7 +16942,7 @@ index e344c52c1..c5084ddd5 100644
  #ifdef ENABLE_PLAYERBOTS
      sPlayerbotAIConfig.Initialize();
  #ifndef BUILD_AHBOT
-@@ -2173,7 +2186,12 @@ void World::UpdateSessions(uint32 diff)
+@@ -2173,7 +2187,12 @@ void World::UpdateSessions(uint32 diff)
              delete pSession;
          }
          else
