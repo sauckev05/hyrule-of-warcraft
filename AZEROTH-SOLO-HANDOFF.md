@@ -2552,3 +2552,20 @@ installed on the PC with models in `E:\.ollama` (unused).
     postbox keys (couriers). No source inside: Shadowforge Key 11000 (quest only), Grim Guzzler Key 11602 (none), The Scarlet Key 7146
     in Stratholme (only the monastery's), Mallet of Zul'Farrak 9240 (outside). Proposed homes: Fineous Darkvire, Plugger Spazzring, Timmy
     the Cruel, Hydromancer Velratha; Key to the City also on the living side (Hearthsinger Forresten).
+
+## 2026-12-27 (01:10) - Stages 2 and 3: INSTALLED, not played yet (windows tested off the game, SQL on the local database, server only compiled)
+  - User: "the camps is fine also the bosses for the keys". The 50% for Relic Coffer Keys was asked with it and not objected to.
+  - Goblin: build_vendors.py -> 004_vendors.sql (6d23ca54): 33 Beedles, one at each beginning (goblin_camps.json), none in the middle, no
+    repair flag; camps = gameobjects 191530-191534 (guids 9104001+, type 5, only to look at).
+  - His window: shop.lua, sections + professions with the skill; a click sends ".zprof open <skill>", "< His shop" in professions.lua
+    sends ".zprof shop" (the server sends the vendor list again). Skills start when a profession is first opened.
+  - Every vendor: ZeldaHUD/shop.lua (54de952a) draws the stock shop. MerchantFrame stays open 2000 off the screen (out of UIPanelWindows),
+    so right-click selling, buying back, stock and repair are the game's own. Server ZeldaShop.cpp (called in SendListInventory) sends
+    hidden "ZSHOP:" lines: sections, levels, qualities; ".zshop look <entry>" the panel. Conf Zelda.ShopWindow (code default 1; it only stops
+    those lines). Repair button for vendors that mend.
+  - Keys: build_dungeon_keys.py -> 034_dungeon_keys.sql (5b367c2a): Shadowforge Key = Fineous Darkvire, Grim Guzzler Key = Plugger
+    Spazzring, The Scarlet Key = Timmy the Cruel, Key to the City = Hearthsinger Forresten (and Barthilas), Mallet of Zul'Farrak = Hydromancer
+    Velratha, all 100%; Relic Coffer Key 50%. Dark Iron Legacy no longer gives the Shadowforge Key (a second one would block the reward).
+  - mangosd.exe c00fbaa0, professions.lua 1c45a13f, ZeldaHUD.toc 15d8e64b. Backups *.before-shops (mangosd.before-shops.exe 93f1b943, server\
+    004_vendors.sql.before-shops da780977, professions.lua b1ce4cc2, ZeldaHUD.toc fd5ddbd1).
+  - Known: Stratholme's back way in starts at a locked gate; its key is on the living side (Forresten) or behind it (Barthilas).
