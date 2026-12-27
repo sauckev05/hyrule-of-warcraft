@@ -2518,3 +2518,25 @@ installed on the PC with models in `E:\.ollama` (unused).
     Read as the recipe item's colour: white 100, green 50, blue 25, purple 10 (droppable now: 13, 161, 27, 6).
   - Problem found (recipe_carriers.py): 2,833 enemies share the recipes, 14 kinds each in the middle, 54 at most. At these rates a
     first kill gives about 7 recipes, the worst 26. Proposed: each recipe gets one home (a boss, rare or named enemy); asked.
+
+## 2026-12-27 (00:05) - Professions stage 1: INSTALLED, not played yet (the window was tested off the game, the server side only compiled)
+  - User's rules (2026-12-26 23:28): crafting, learning, disenchanting only with a trainer; the trainer makes the item with his own
+    tools; every profession at once; making takes the skill (what takes more is not in Make, the foot says how many), learning does not;
+    first time 10 points, then 5; one home per recipe, bosses first, same level range, with a map button; 100/50/25/10% by the recipe's
+    colour, never again once learned or carried; the same window for every vendor (stage 3).
+  - content/build_professions.py -> zelda-sql/096_professions.sql (c2d5a212, new): table zelda_recipe, 826 recipes (21 from the start,
+    335 trainer, 265 enemy, 162 vendor, 40 quest, 3 chest); takes the shared drops out of the loot tables and the skill off the recipes.
+  - Server: src/game/Chat/ZeldaProfessions.cpp (".zprof", hidden "ZPROF:" lines, described at its top), hooks in SendTrainerList,
+    HandleCastSpellOpcode (no crafting elsewhere), LootMgr (the drops), ZeldaPlayerUpdate. Character table zelda_recipe_made. Conf
+    Zelda.Professions (code default 1).
+  - ZeldaHUD: widgets.lua (05effd58, the shared look, out of auction.lua), professions.lua (b1ce4cc2), auction.lua b659fed4, .toc
+    fd5ddbd1. A Lua function may use 60 outside names at most: the window's parts sit in the table ui.
+  - patch-Z (6b68632d) by tools/professions_client.py: 44 profession spells and Disenchant marked "do not display" (out of the
+    spellbook), Tailoring -> Outfitting (SkillLine 197, ItemSubClass 9/1 and 9/2).
+  - Map button: the pin is the spot in the zone; for a dungeon or raid its entrance (the client has no maps of the insides).
+  - Test off the game: tools/auction_render/shot_window.py ... <steps> professions, with steps_professions/enchanting/making.txt.
+  - mangosd.exe 93f1b943. Backups: *.before-professions (mangosd.before-professions.exe d42b571f, patch-Z 448a37c5, auction.lua 382be60a,
+    ZeldaHUD.toc abcce3d5). To undo: put those back, delete 096_professions.sql; the shared drops come back only with a fresh world
+    database.
+  - Next: stage 2 dungeons (goblin's camp at the entrance only, bonfire, anvil, forge, his window with every profession and his shop, no
+    repair; keys that drop inside for rogue doors, cages, altars; show a picture first), stage 3 every vendor's window.
