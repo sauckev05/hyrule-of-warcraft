@@ -1,3 +1,4 @@
+// Removed 2026-12-26 (user: golem, elemental, undead look off when moving back): the walk played in reverse for a body without WalkBackwards. It ran after drive_animations; events.rs scanned (cur, prev] for a clip at a negative speed (commit 73fd67cf).
 //! Zelda of Warcraft: an enemy backing away from the hero ([`crate::net::Footwork`]) walks backwards. The
 //! character bodies, bears and wolves have a clip for it (WalkBackwards, 13); the others - ogres, golems,
 //! kobolds, skeletons, elementals - would fall back to their walk and glide back while stepping forward, so

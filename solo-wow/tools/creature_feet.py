@@ -44,3 +44,12 @@ for i,p in m.items():
 print('NONE',none); print('BIG',bigs); print(sorted(q for q in used if not big.search(q) and q.startswith('creature'))) 
 print('QUAD',[(i,p) for i,p in m.items() if re.search(r'(felhound|darkhound|nightmare|felbeast|undeadbeast|corehound|cryptfiend|cryptscarab|silithid|dryder|worm\\|ragnaros|steamtonk|wisp\\|cannon)',p.lower())])
 print('MURKY',[(d,disp.get(d)) for d in (12168,12189,5048,415,10714,11554)])
+back=[]
+for i,p in sorted(m.items()):
+    q=p.lower().replace('.mdx','.m2').replace('.mdl','.m2')
+    try: d=a.read(q)
+    except Exception: d=None
+    if d:
+        na,oa=struct.unpack_from('<2I',d,0x1c)
+        if 13 in {struct.unpack_from('<H',d,oa+68*k)[0] for k in range(na)}: back.append((i,q))
+print('BACK',[i for i,_ in back]); print('BACKNAMES',sorted({q.split('\\')[-1] for _,q in back}))

@@ -2252,10 +2252,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..510ef1a0f
+index 000000000..8c01a4a07
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,10969 @@
+@@ -0,0 +1,11003 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -2606,8 +2606,7 @@ index 000000000..510ef1a0f
 +    {
 +        switch (style)
 +        {
-+            // reach in yards past the enemy's own size (halved from the first tuning: hits had
-+            // landed from too far away)
++            // reach in yards past both bodies (InReach below)
 +            case Style::TwoHanded: return { 3.5f, M_PI_F * 5.0f / 6.0f, 650, 4.75f, 3 }; // Biggoron's Sword
 +            case Style::DualWield: return { 2.75f, M_PI_F * 2.0f / 3.0f, 420, 3.75f, 2 };
 +            case Style::Unarmed:   return { 2.25f, M_PI_F / 2.0f, 380, 3.0f, 1 };
@@ -2635,6 +2634,14 @@ index 000000000..510ef1a0f
 +        float const c = std::cos(player->GetOrientation()), s = std::sin(player->GetOrientation());
 +        float const ahead = dx * c + dy * s, aside = std::fabs(dy * c - dx * s);
 +        return ahead > 0.0f && aside <= STAB_LANE + std::min(unit->GetObjectBoundingRadius(), 3.0f);
++    }
++
++    // `reach` yards past both bodies. IsWithinDistInMap counts both their combat reaches itself; until 2026-12-26 the
++    // enemy's was added once more, so a sword reached a man's 1.5 yd too far and a giant's 3 or more (user: "i can hit from
++    // far away")
++    bool InReach(Player* player, Unit* unit, float reach)
++    {
++        return player->IsWithinDistInMap(unit, reach);
 +    }
 +
 +    // whether the sword press reaches this enemy's side: the weapon's cone (the selected enemy always), the dagger's lane
@@ -8564,7 +8571,8 @@ index 000000000..510ef1a0f
 +static uint32 const FOOTWORK_PATIENCE_MS = 2500;         // how long one waits for it before it sidesteps instead
 +static float const BEAST_CIRCLE_SPEED = 4.2f;            // over the client's PROWL_SPEED: the body goes along the way
 +static float const BEAST_LUNGE_SPEED = 13.0f;
-+static float const RING_KEEP = 6.0f;                     // how far off the hero those who wait their turn keep
++static float const RING_KEEP = 7.0f;                     // how far off the hero those who wait their turn keep, or more: out of
++                                                         // his longest sword's reach (3.5 yd past both bodies) and of their own
 +static uint32 const RING_TURN_MS = 4500;                 // a turn at least this long, waiting or attacking
 +
 +namespace
@@ -8592,6 +8600,16 @@ index 000000000..510ef1a0f
 +    // no walk of their own, or nothing that should stroll about
 +    std::set<uint32> const s_stillModels =
 +        { 199, 207, 219, 223, 224, 227, 270, 271, 290, 377, 712, 911, 1131, 1492, 1571, 1831, 2201, 2218, 2268 };
++
++    // the bodies with a clip for walking backwards (13). The others only step aside (user, 2026-12-26: "golem, elemental,
++    // undead when moving back looks so off so remove it for those")
++    std::set<uint32> const s_backwardModels =
++    {
++        8, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23, 43, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 65, 73, 82, 83,
++        94, 112, 113, 115, 125, 126, 143, 163, 180, 182, 183, 185, 186, 207, 213, 214, 215, 216, 217, 229, 310, 311,
++        312, 313, 314, 315, 316, 317, 457, 458, 491, 552, 751, 831, 832, 852, 912, 1191, 1231, 1232, 1331, 1371, 1511,
++        1532, 1711, 1731, 1752
++    };
 +
 +    struct ZeldaFootwork
 +    {
@@ -8624,6 +8642,20 @@ index 000000000..510ef1a0f
 +    if (type == CREATURE_TYPE_GIANT || s_bigModels.count(model))
 +        return Feet::Big;
 +    return type == CREATURE_TYPE_BEAST || s_beastModels.count(model) ? Feet::Beast : Feet::Hand;
++}
++
++// whether it may back away with its face to the hero: a body made for it, and no undead
++static bool ZeldaBacksOff(Creature const* c)
++{
++    CreatureDisplayInfoEntry const* display = sCreatureDisplayInfoStore.LookupEntry(c->GetDisplayId());
++    return ZeldaTypeOf(c) != CREATURE_TYPE_UNDEAD && display && s_backwardModels.count(display->ModelId);
++}
++
++// the chance that its next move is the one away from him: a beast's circle and lunge, the others' step back
++static uint32 ZeldaAwayChance(Creature const* c)
++{
++    Feet const feet = ZeldaFeetOf(c);
++    return feet == Feet::Beast || ZeldaBacksOff(c) ? s_feetWays[size_t(feet)].backChance : 0;
 +}
 +
 +static bool ZeldaStepping(Unit const* enemy)
@@ -8822,7 +8854,7 @@ index 000000000..510ef1a0f
 +
 +static float ZeldaRingOf(Creature* c, Player* player)
 +{
-+    return std::min(std::max(RING_KEEP, c->GetCombinedCombatReach(player, true) + 1.5f), 9.0f);
++    return std::min(std::max(RING_KEEP, c->GetCombatReach() + player->GetCombatReach() + 4.2f), 11.0f);
 +}
 +
 +static void ZeldaRingLeave(Creature* c, uint32 now, bool fighting)
@@ -8849,16 +8881,18 @@ index 000000000..510ef1a0f
 +    std::vector<G3D::Vector3> path;
 +    float length = 0.0f;
 +    int side = 0;
-+    bool const out = distance < ring - 1.5f;
++    bool const out = distance < ring - 1.0f;
 +    bool const back = out && feet != Feet::Beast;
 +    bool const found = back ? ZeldaBackPath(c, player, std::min(ring - distance + frand(0.0f, 0.8f), 4.5f), path, length)
 +                            : ZeldaRoundPath(c, player, frand(ways.sideLow, ways.sideHigh) + 0.8f, ring - distance, path, length, side);
 +    // hemmed in behind: aside, at least
-+    if (!found && !(back && ZeldaRoundPath(c, player, 2.5f, 1.0f, path, length, side)))
++    if (!found && !(back && ZeldaRoundPath(c, player, 2.5f, 0.5f, path, length, side)))
 +        return false;
-+    float const speed = back && found ? ways.back : feet == Feet::Hand ? 2.4f : ways.side;
++    // one that cannot walk backwards turns and walks out, and faces him again there
++    bool const turnsAway = back && found && !ZeldaBacksOff(c);
++    float const speed = turnsAway ? (feet == Feet::Big ? 2.4f : 3.6f) : back && found ? ways.back : feet == Feet::Hand ? 2.4f : ways.side;
 +    uint32 const steps = uint32(length / speed * 1000.0f);
-+    c->GetMotionMaster()->MoveFootwork(path, speed, *player);
++    c->GetMotionMaster()->MoveFootwork(path, speed, *player, turnsAway);
 +    ZeldaHoldSwings(c, steps + 300);
 +    std::lock_guard<std::mutex> lock(s_footworkLock);
 +    ZeldaFootwork& f = s_footwork[c->GetObjectGuid().GetRawValue()];
@@ -8992,7 +9026,7 @@ index 000000000..510ef1a0f
 +                std::lock_guard<std::mutex> lock(s_footworkLock);
 +                ZeldaFootwork& f = s_footwork[m.c->GetObjectGuid().GetRawValue()];
 +                f.ringAt = now + 500;
-+                if (m.distance < ring - 1.5f)
++                if (m.distance < ring - 1.0f)
 +                    ++f.fails;                          // cornered against the hero; out there it may stand
 +            }
 +        }
@@ -9067,7 +9101,7 @@ index 000000000..510ef1a0f
 +        ZeldaFootwork& live = s_footwork[entry.first];
 +        live.until = 0;
 +        live.held = live.lunge = false;
-+        live.wantsBack = roll_chance_i(s_feetWays[size_t(ZeldaFeetOf(c))].backChance);
++        live.wantsBack = roll_chance_i(ZeldaAwayChance(c));
 +        live.nextAt = again(c);
 +    }
 +    if (!player->IsAlive() || player->IsMounted() || player->IsTaxiFlying() || player->GetTransport())
@@ -9093,7 +9127,7 @@ index 000000000..510ef1a0f
 +        if (!f.nextAt || now - f.seenAt > 15000)
 +        {
 +            f.nextAt = now + urand(1500, 4000);         // a new fight
-+            f.wantsBack = roll_chance_i(s_feetWays[size_t(ZeldaFeetOf(c))].backChance);
++            f.wantsBack = roll_chance_i(ZeldaAwayChance(c));
 +            f.turnAt = f.stuckUntil = 0;
 +        }
 +        f.seenAt = now;
@@ -9150,7 +9184,7 @@ index 000000000..510ef1a0f
 +        else
 +        {
 +            f.nextAt = now + 700;                       // no room: again in a moment, the other way
-+            f.wantsBack = !f.wantsBack && s_feetWays[size_t(ZeldaFeetOf(c))].backChance;
++            f.wantsBack = !f.wantsBack && ZeldaAwayChance(c);
 +        }
 +    }
 +}
@@ -9587,7 +9621,7 @@ index 000000000..510ef1a0f
 +        t_meleeMultiplier = FLURRY_DAMAGE_SHARE;
 +        for (Unit* unit : enemies)
 +        {
-+            if (!player->IsWithinDistInMap(unit, stats.slashRange + unit->GetCombatReach()))
++            if (!InReach(player, unit, stats.slashRange))
 +                continue;
 +            if (!InSwing(player, unit, stats.slashArc, selected))
 +                continue;
@@ -9638,7 +9672,7 @@ index 000000000..510ef1a0f
 +    t_finisherScale = !finisher ? 1.0f : style == Style::DualWield ? crossCutDamage : finisherDamage;
 +    for (Unit* unit : enemies)
 +    {
-+        bool inReach = player->IsWithinDistInMap(unit, stats.slashRange + unit->GetCombatReach());
++        bool inReach = InReach(player, unit, stats.slashRange);
 +        bool inFront = InSwing(player, unit, stats.slashArc, selected);
 +        if (!inReach || !inFront)
 +            continue;
@@ -9710,7 +9744,7 @@ index 000000000..510ef1a0f
 +    uint32 hit = 0;
 +    for (Unit* unit : enemies)
 +    {
-+        if (!player->IsWithinDistInMap(unit, reach.slashRange + unit->GetCombatReach()))
++        if (!InReach(player, unit, reach.slashRange))
 +            continue;
 +        if (!player->HasInArc(unit, reach.slashArc) && unit != selected)
 +            continue;
@@ -9978,7 +10012,7 @@ index 000000000..510ef1a0f
 +    std::vector<ObjectGuid> hitGuids;
 +    for (Unit* unit : enemies)
 +    {
-+        if (player->IsWithinDistInMap(unit, stats.spinRange + unit->GetCombatReach()))
++        if (InReach(player, unit, stats.spinRange))
 +        {
 +            victims.push_back(unit);
 +            hitGuids.push_back(unit->GetObjectGuid());

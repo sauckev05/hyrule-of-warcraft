@@ -59,9 +59,13 @@ impl Footwork {
 
 /// The walk's direction bits and the body's turn off the aim, for a path going `along` while the eyes are
 /// on `aim` (yaws, left positive); `stiff`: a body that cannot twist.
-fn stance(along: f32, aim: f32, stiff: bool) -> (u32, f32) {
+fn stance(along: f32, aim: f32, stiff: bool, prowls: bool) -> (u32, f32) {
     use std::f32::consts::{FRAC_PI_2, PI};
     let off = wrap_pi(along - aim);
+    if prowls {
+        // a beast goes where its nose points, out as well as round
+        return (move_flags::FORWARD, off);
+    }
     let (flags, turn) = if off.abs() > BACK_ANGLE {
         // backwards: the body's back leads
         (move_flags::BACKWARD, wrap_pi(off - PI))
@@ -129,7 +133,7 @@ pub(in crate::net) fn pose_footwork(
             }
             (Some(aim), Some(along)) => {
                 let prowls = spline.is_some_and(|s| s.speed() > PROWL_SPEED);
-                let (flags, turn) = stance(along, aim, twist.is_none() && !prowls);
+                let (flags, turn) = stance(along, aim, twist.is_none(), prowls);
                 steps.flags = flags;
                 let from = steps.yaw.unwrap_or(aim);
                 let yaw = ease_strafe_yaw(from, aim, turn, dt);
@@ -174,19 +178,26 @@ mod tests {
     #[test]
     fn a_circle_is_a_sidestep_and_a_retreat_a_walk_backwards() {
         // the enemy to the north (0), stepping west (left)
-        let (flags, turn) = stance(FRAC_PI_2, 0.0, false);
+        let (flags, turn) = stance(FRAC_PI_2, 0.0, false, false);
         assert_eq!(flags, move_flags::STRAFE_LEFT);
         assert!((turn - FRAC_PI_2).abs() < 1e-5);
         // a little past the tangent it is still a sidestep
-        assert_eq!(stance(-1.7, 0.0, false).0, move_flags::STRAFE_RIGHT);
+        assert_eq!(stance(-1.7, 0.0, false, false).0, move_flags::STRAFE_RIGHT);
         // straight away: backwards, the body square to him
-        let (flags, turn) = stance(PI, 0.0, false);
+        let (flags, turn) = stance(PI, 0.0, false, false);
         assert_eq!(flags, move_flags::BACKWARD);
         assert!(turn.abs() < 1e-4);
     }
 
     #[test]
+    fn a_beast_circling_out_never_walks_backwards() {
+        let (flags, turn) = stance(2.4, 0.0, true, true);
+        assert_eq!(flags, move_flags::FORWARD);
+        assert!((turn - 2.4).abs() < 1e-5);
+    }
+
+    #[test]
     fn a_stiff_body_only_leans() {
-        assert!((stance(FRAC_PI_2, 0.0, true).1 - STIFF_TURN).abs() < 1e-5);
+        assert!((stance(FRAC_PI_2, 0.0, true, false).1 - STIFF_TURN).abs() < 1e-5);
     }
 }
