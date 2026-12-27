@@ -1,4 +1,4 @@
-"""Concept: the championship mount as a Darkmoon dreadsteed (2026-12-27). render_dreadsteed.py <run|stand> <out.png> [samples] [scale%]
+"""Concept: the championship mount as a Darkmoon dreadsteed (2026-12-27). render_dreadsteed.py <run|stand|ride|sit> <out.png> [samples] [scale%] (ride, sit: with Galahad)
 The body is the game's felsteed (Nightmare.m2: the dreadsteed's own file can't be staged), colours by hand; new armour, moon crest,
 violet and gold fire on mane, tail and hooves, and a trail of glowing crescent hoofprints. Needs m2x.py, m2anim.py in /tmp/wmo and Nightmare.npz."""
 import math, sys
@@ -8,7 +8,7 @@ import m2x, m2anim, bpy
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 WHAT, OUT = sys.argv[1], sys.argv[2]; SAMPLES = int(sys.argv[3]) if len(sys.argv) > 3 else 24; PCT = int(sys.argv[4]) if len(sys.argv) > 4 else 100
-RUN = WHAT == 'run'; rng = np.random.default_rng(7)
+RUN = WHAT in ('run', 'ride'); RIDER = WHAT in ('ride', 'sit'); rng = np.random.default_rng(7)
 M = m2anim.M2(m2x.find('Nightmare')); F0 = np.load('/tmp/mount/Nightmare.npz')['F']; R = M.V
 
 def bones(anim, frac):
@@ -104,6 +104,61 @@ for sx in (-.42, -.58, -.70):
     j = near(sx, 0, 2.05); n0 = npz[j]; mesh(*tube([p[j] - n0 * .02, p[j] + n0 * .05, p[j] + n0 * .15 - np.array([.06, 0, 0])], [.036, .026, .002], 8), [gold], smooth=True)
 for sd in (-1, 1):
     j = near(.95, sd * .42, 1.52); n0 = npz[j]; up = np.array([0, 0, 1.]) - n0 * n0[2]; up /= np.linalg.norm(up); fr = np.cross(up, n0) * 1.; fr = fr if fr[0] > 0 else -fr; V, Fc = crescent(.17, .014); mesh([p[j] + n0 * (.03 + v[1]) + fr * v[0] + up * v[2] for v in V], Fc, [glow])
+# Galahad in the game's riding pose (91) on the saddle's own point: his face, hair and cape textures; plain steel painted over the skin
+def rider():
+    import struct
+    from PIL import Image
+    sys.path.insert(0, __file__.rsplit('/', 2)[0] if '/' in __file__ else '..'); import mpq
+    raw = mpq.Archive('/mnt/user-data/uploads/New folder/SoloCraft 1.12.1/Data/patch-Z.MPQ').read('Character\\Human\\Male\\HumanMaleHero.m2'); keep = m2x.mpq.read_chain; m2x.mpq.read_chain = lambda *a: raw
+    h = m2anim.M2('hero'); m2x.mpq.read_chain = keep; b = h.b; u = lambda o: struct.unpack_from('<II', b, o); n, ov = u(0x44)
+    UV = np.array([struct.unpack_from('<2f', b, ov + k * 48 + 32) for k in range(n)]); X = h.pose(91, .3) * .90
+    seat = B[29] @ np.array([.213, 0, 1.866, 1]); X = X + seat[:3] + np.array([-.02, 0, .02])
+    body = np.asarray(Image.open('/tmp/hero/out/galahad_body.png').convert('RGB').resize((1024, 1024), Image.LANCZOS), float) / 255; yy, xx = np.mgrid[0:1024, 0:1024] / 4.; lum = body.mean(2)
+    armour = ~((xx < 128) & (yy >= 160)); g = np.clip((lum - .30) * 1.5, .05, 1)[..., None]; g = np.where((yy > 222)[..., None], .62, g); steel = (.12 + g) * np.array([.60, .65, .78]); st = steel.copy()
+    for cond in ((yy < 5) & (xx < 128), np.abs(yy - 64) < 3.2, np.abs(yy - 126) < 3, (xx >= 128) & (np.abs(yy - 160) < 3.5), (xx >= 128) & (yy > 222) & (yy < 228)): st[cond & armour] = (g * np.array([.95, .70, .25]))[cond & armour]
+    belt = (xx >= 128) & (yy > 86) & (yy < 97); st[belt] = np.array([.23, .12, .06]); cloth = (xx >= 128) & (yy > 97) & (yy < 128); st[cloth] = (g * np.array([.22, .30, .75]))[cloth]
+    body[armour] = st[armour]; Image.fromarray((np.clip(body, 0, 1) * 255).astype('u1')).save('/tmp/mount/rider_body.png')
+    cl = np.asarray(Image.open('/tmp/hero/out/galahad_cape.png').convert('RGB'), float) / 255; bl = (cl[..., 2] > cl[..., 0] * 1.15) | (cl.mean(2) < .12); k2 = np.clip(cl.mean(2) * 1.9 + .16, 0, 1)[..., None]   # a little brighter for the night
+    Image.fromarray((np.clip(np.where(bl[..., None], k2 * np.array([.30, .42, 1.]), cl * 1.2), 0, 1) * 255).astype('u1')).save('/tmp/mount/rider_cape.png')
+    def tex(f, rough, metal=0., alpha=False):
+        m = mat((1, 1, 1), rough, metal); t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f); q = m.node_tree.nodes['Principled BSDF']; m.node_tree.links.new(t.outputs[0], q.inputs['Base Color'])
+        if alpha: m.node_tree.links.new(t.outputs[1], q.inputs['Alpha'])
+        return m
+    ms = [tex('/tmp/mount/rider_body.png', .42, .25), tex('/tmp/hero/out/galahad_hair.png', .55, alpha=True), tex('/tmp/mount/rider_cape.png', .75)]
+    vo = u(0x4C)[1]; ni, oi = struct.unpack_from('<II', b, vo); nt, ot = struct.unpack_from('<II', b, vo + 8); ns, osub = struct.unpack_from('<II', b, vo + 24)
+    idx = np.frombuffer(b, '<u2', ni, oi); tri = np.frombuffer(b, '<u2', nt, ot); fs, mi = [], []
+    for k in range(ns):
+        f = struct.unpack_from('<10H', b, osub + k * 32)
+        if f[0] in (0, 7, 101, 201, 301, 403, 503, 701, 1301, 1504):
+            if f[0] == 1504 and f[5] // 3 < 100: continue
+            q = idx[tri[f[4]:f[4] + f[5]]].reshape(-1, 3); fs.append(q); mi += [1 if f[0] == 7 else 2 if f[0] == 1504 else 0] * len(q)
+    # the cape flows behind him and lies over the horse, never through it
+    cp = np.unique(np.concatenate([q for q in fs if len(q) > 2000])); C = X[cp]; top = C[:, 2].max() - .28; dn = np.clip(top - C[:, 2], 0, None)
+    if RUN: C[:, 0] -= dn * .85; C[:, 2] += dn * .50 + .05 * np.sin(dn * 7) * np.minimum(dn, .5)
+    else: C[:, 0] -= dn * .10
+    gx, gy = ((p[:, 0] + 2) / .05).astype(int), ((p[:, 1] + 1) / .05).astype(int); hg = np.full((90, 42), -1.); np.maximum.at(hg, (np.clip(gx, 0, 89), np.clip(gy, 0, 41)), p[:, 2])
+    hg = cv2.GaussianBlur(cv2.dilate(hg.astype('f'), np.ones((5, 5))), (0, 0), 1.2); fl = hg[np.clip(((C[:, 0] + 2) / .05).astype(int), 0, 89), np.clip(((C[:, 1] + 1) / .05).astype(int), 0, 41)]
+    low = (dn > .25) & (C[:, 2] < fl + .03) & (np.abs(C[:, 1]) < .42); C[low, 2] = fl[low] + .03; X[cp] = C
+    o = mesh(X, np.concatenate(fs), ms, mi, True); me = o.data; l = me.uv_layers.new(); v = np.empty(len(me.loops), 'i'); me.loops.foreach_get('vertex_index', v); w = UV[v].copy(); w[:, 1] = 1 - w[:, 1]; l.data.foreach_set('uv', w.ravel().astype('f'))
+    na, oa = u(0xFC); blue = mat((.10, .15, .42), .4, .5); stl = mat((.42, .46, .56), .3, .9)
+    def bone_at(bi, q):
+        return hb[bi][:3, :3] @ q + hb[bi][:3, 3]
+    ai = [k for k, a in enumerate(h.anims) if a[0] == 91][0]; t = h.anims[ai][2] + (h.anims[ai][3] - h.anims[ai][2]) * .3; hb = []
+    for par, tr, piv in h.bones:
+        T = h.val(tr[0], ai, t, 12, '<3f', np.zeros(3)); q = m2anim.qmat(h.val(tr[1], ai, t, 16, '<4f', np.array([0, 0, 0, 1.]))) * h.val(tr[2], ai, t, 12, '<3f', np.ones(3)); m = np.eye(4); m[:3, :3] = q; m[:3, 3] = piv + T - q @ piv; hb.append(hb[par] @ m if par >= 0 else m)
+    for k in range(na):
+        aid, bi, _, ax, ay_, az = struct.unpack_from('<Ihh3f', b, oa + k * 48)
+        if aid in (5, 6):                                   # shoulder plates, three lames each
+            dv = np.argsort(np.linalg.norm(h.V - np.array([ax, ay_, az]), axis=1))[:8]; sd = 1 if ay_ > 0 else -1; c = X[dv].mean(0) + np.array([.01, sd * .055, -.075])
+            for lame, (rad, dz) in enumerate(((.165, .0), (.148, -.062), (.128, -.118))):
+                V, Fc = [], []; nu, nv = 18, 7
+                for a in range(nv):
+                    ph = a / (nv - 1) * 1.35
+                    for e in range(nu):
+                        th = 2 * math.pi * e / nu; V.append(c + np.array([rad * math.sin(ph) * math.cos(th), sd * (.05 + .02 * lame) + rad * math.sin(ph) * math.sin(th) * .95, dz + rad * .80 * math.cos(ph) - .03]))
+                for a in range(nv - 1): Fc += [(a * nu + e, a * nu + (e + 1) % nu, (a + 1) * nu + (e + 1) % nu, (a + 1) * nu + e) for e in range(nu)]
+                mesh(V, Fc, [stl, gold], [1 if q // nu == nv - 2 else 0 for q in range(len(Fc))], True)
+if RIDER: rider()
 # the Faire
 def tent(x, y, r, h, a, c):
     n = 24; ring = lambda rr, z: [(x + rr * math.cos(t), y + rr * math.sin(t), z) for t in np.linspace(0, 2 * math.pi, n, endpoint=False)]; V = ring(r, 0) + ring(r * 1.08, h * .42) + ring(.05, h); F, I = [], []
@@ -136,9 +191,11 @@ if RUN:
         mesh([(qx + v[0] * ca - v[2] * sa, qy + v[0] * sa + v[2] * ca, .014 + v[1]) for v in V], Fc, [mat(cc, .5, 0, 2.0 * (1 - f) ** 1.2 + .15)])
         if f < .5: light((qx, qy, .16), 5 * (1 - f * 2) + .6, tuple(cc), .1)
 for h in hoofs: light(h + np.array([-.1, 0, .12]), 16, (1, .55, .5), .12)
-light(at(27, (1.0, 0, 2.7)), 22, (.75, .35, 1), .2); light(P[np.argmin(R[:, 0])] + np.array([0, 0, .3]), 22, (.85, .3, .8), .2)
+light(at(27, (1.15, 0, 2.62)), 9 if RIDER else 22, (.75, .35, 1), .2)
+if RIDER: light((2.2, -2.6, 3.6), 150, (1, .88, .76), .6); light(P[np.argmin(R[:, 0])] + np.array([0, 0, .3]), 22, (.85, .3, .8), .2)
 if RUN: light((5, -5, 5.5), 1300, (1, .86, .72), 1.2); light((-3, -5, 4), 420, (.62, .48, 1), 1.5); light((-2, 6, 4.5), 700, (.85, .5, 1), 1.); tgt, cam, lens = (-1.45, .35, 1.22), (4.9, -6.2, 2.75), 34
 else: light((3.5, -5, 5.5), 1200, (1, .86, .72), 1.2); light((-5, -3, 4), 420, (.62, .48, 1), 1.5); light((0, 5, 4.5), 500, (.85, .5, 1), 1.); tgt, cam, lens = (.12, 0, 1.42), (3.1, -5.6, 1.75), 40
+if RIDER: tgt, cam, lens = ((-1.05, .35, 1.50), (4.7, -6.2, 2.9), 36) if RUN else ((.12, 0, 1.66), (3.2, -5.6, 2.3), 42)
 c = bpy.data.cameras.new('c'); c.lens = lens; o = bpy.data.objects.new('c', c); o.location = cam; o.rotation_euler = (Vector(tgt) - o.location).to_track_quat('-Z', 'Y').to_euler(); bpy.context.collection.objects.link(o); S.camera = o
 S.render.filepath = OUT; bpy.ops.render.render(write_still=True)
 

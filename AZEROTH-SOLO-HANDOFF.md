@@ -2623,3 +2623,11 @@ installed on the PC with models in `E:\.ollama` (unused).
     picture is drawn on the felsteed; its armour is new, so a build would add the armour to Nightmare.m2 with a new texture.
   - Trail: benilla already draws hoofprints (benilla-app/src/footprints.rs: ink per model from CreatureModelData.FootprintTextureID, 6 s, a mount
     prints its own), but only on snow and sand and unlit. It needs: a moon texture, all ground for this mount, glow and the colour fade.
+
+## 2026-12-27 (03:10) - Darkmoon dreadsteed: LOOK APPROVED ("It's so beautiful you did a wonderful job"). NOT BUILT, nothing installed
+  - The approved look is darkmoon_dreadsteed_concept.png (render_dreadsteed.py run, stand). Second picture, with Galahad riding: darkmoon_dreadsteed_galahad.png
+    (render_dreadsteed.py ride, sit). Both in the outputs only.
+  - The rider: HumanMaleHero.m2 from patch-Z in clip 91 (Mount) at 0.90, on the felsteed's attachment 0 (bone 29): the seat fits. His face, hair and cape textures
+    are his own, the steel armour is painted for the picture.
+  - Seen in the picture: the mane's fire covers his hands. Suggested, not decided: end the mane's fire a little before the saddle.
+  - The cape hangs through the horse in the plain clip; the picture lays it over the horse by hand. Check it in the game.
