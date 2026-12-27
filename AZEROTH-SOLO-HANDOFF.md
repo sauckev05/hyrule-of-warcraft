@@ -2599,3 +2599,16 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Suggested, not decided: the 8 heroes (Durotan, Grom, Orgrim, Uther, Mograine, Lothar, Illidan, Medivh) and their powers, practice cards for missing
     numbers, a clearer hint for prize tickets, build order.
   - darkmoon_cards_concept.png holds the game's icons: only in the outputs, never in the repo.
+
+## 2026-12-27 (02:45) - Darkmoon rewards decided, mount concepts. PICTURES ONLY, nothing built or installed
+  - Decided by the user: the 8 heroes (Durotan, Grom, Orgrim, Uther, Alexandros Mograine, Lothar, Illidan, Medivh). A Darkmoon TRINKET for owning ALL 72 cards;
+    a Darkmoon MOUNT for winning the championship.
+  - Trinket ("I like the card idea"): it draws a random card, the kind decides. Suggested: Beasts wolf form 18%, Wild heal over 10 s 18%, Warlords damage 14%,
+    Elementals random spells 14%, Portals small, faster, harder to hit 10%, Undead a helper 10%, Dragons big, health and damage 6%, Demons one big
+    hit 6%, Heroes one of the 8 heroes helps 4%. About 15 s, 2 min cooldown, always helpful, never the same card twice in a row, key 3 or 4.
+  - Mount, NOT CHOSEN YET: tools/mount_render/render_mounts.py makes both pictures. A = carousel horse: the armoured warhorse (WarHorse.mdx, model 1191) with
+    the ZeldaScarletWarHorse texture recoloured (purple and plum stripes, white coat, violet tail) plus a new pole, moon and ribbons. B = the AQ beetle.
+  - Facts: the rideable beetle is Creature\RidingSilithid\RidingSilithid.mdx (model 2220, RidingSilithidTankSkinArmored<Colour> + an eye glow). Neither its model nor
+    its skins are in any archive we can stage, so they should be in patch.MPQ (1.9 GB, over the 400 MB limit; not checked). Picture B
+    uses the plain SilithidTank body with flat colours, not the armoured mount.
+  - darkmoon_mounts_concept.png uses the game's texture: only in the outputs, never in the repo.
