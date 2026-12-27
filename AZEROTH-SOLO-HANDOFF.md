@@ -2582,3 +2582,20 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Suggested, not decided: Dragons and Demons decks, the 4 new trinkets and their effects, Blue Dragon changed to magic refill, cards stay
     after the trinket, 5 prize tickets for a deck already won, who holds which deck, 1-8 keys choose a card.
   - Saved list "To test" is at the top of the checklist. Next on the list after this: item buttons on keys 3 and 4.
+
+## 2026-12-27 (02:40) - Darkmoon cards, the user's rules, second prototype. PROTOTYPE ONLY, nothing built or installed
+  - User's rules: no trinkets; winning a duel gives no deck; two rewards, one epic for the championship (at the Faire), one for owning every card.
+    Common cards drop from enemies (10% each); uncommon are sold by vendors, once each; rare lie in Darkmoon chests hidden very well in
+    the world and in dungeons; epic are won from strong card players in the world who use epic decks; the 8 legendary heroes come at the
+    end of 8 long quest chains that tell their stories, with a fight against the hero. Paleo's list gives hints, never the place.
+    More rarity = more power; kinds are weak against others (Warlords to Portals); decks can be mixed, one legendary at most.
+    Art: guild tabard symbols for the kinds, spell icons for the cards, or the target pictures of NPCs and enemies (02:02).
+  - Prototype: tools/moon_duel (engine.js, cards.js with names, icons, powers and sample hints, page.html, card_sheet.py). 72 cards: Beasts, Wild (common),
+    Warlords, Elementals (uncommon), Portals, Undead (rare), Dragons, Demons (epic), Heroes (legendary). A deck = 8 cards, one of each number.
+    +2 against the weaker kind, a ring of eight. Balance (equal players, mixed decks): uncommon beats common 74%, rare beats uncommon 59%, epic beats
+    rare 54%, epic beats common 95%; a rare deck beats the champion's 69% (Undead beat Dragons).
+  - Facts: 443 spell and ability icons in interface.MPQ. The tabard symbols are in texture.MPQ (665 MB, too big to stage; the client can show
+    them). Target pictures: benilla's portrait booth has PortraitStandIn(display id), so a face without a unit is possible with client work.
+  - Suggested, not decided: the 8 heroes (Durotan, Grom, Orgrim, Uther, Mograine, Lothar, Illidan, Medivh) and their powers, practice cards for missing
+    numbers, a clearer hint for prize tickets, build order.
+  - darkmoon_cards_concept.png holds the game's icons: only in the outputs, never in the repo.

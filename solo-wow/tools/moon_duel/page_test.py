@@ -1,35 +1,29 @@
+"""Plays the page in a browser: page_test.py <picture folder>"""
+import os, sys
 from playwright.sync_api import sync_playwright
-import random
-P='file:///home/claude/hyrule-of-warcraft/solo-wow/tools/moon_duel/index.html'
+O = sys.argv[1]; P = 'file://' + os.path.join(os.path.dirname(os.path.abspath(__file__)), 'index.html')
 with sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); err=[]
-    pg=b.new_page(viewport={'width':1100,'height':860}); pg.on('pageerror',lambda e:err.append(str(e)))
-    pg.route('**/*',lambda r:r.continue_() if r.request.url.startswith('file') else r.abort())
-    pg.goto(P); pg.screenshot(path='/tmp/dw/d1.png')
-    def duel(shot=None):
-        pg.click('#go'); n=0
+    b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox']); err = []
+    def page(w, h):
+        pg = b.new_page(viewport={'width': w, 'height': h}); pg.on('pageerror', lambda e: err.append(str(e)))
+        pg.route('**/*', lambda r: r.continue_() if r.request.url.startswith('file') else r.abort()); pg.goto(P); return pg
+    pg = page(1100, 900); pg.screenshot(path=O + '/e1.png', full_page=True)
+    def duel(shot=None, start='#go'):
+        pg.click(start); n = 0
         while True:
-            pg.wait_for_selector('button.card:not([disabled]), #again, [data-swap]',timeout=9000)
-            if pg.query_selector('#again'): break
-            s=pg.query_selector('[data-swap]')
-            if s:
-                if shot: pg.screenshot(path='/tmp/dw/dswap.png')
-                s.click(); continue
-            if pg.query_selector('#curse:not([disabled])') and n==2: pg.click('#curse')
-            moon=int(pg.inner_text('.moonbox b')); cs=[int(c.get_attribute('data-card')) for c in pg.query_selector_all('button.card')]
-            c=min(cs,key=lambda x:abs(x-moon)); pg.click(f'button.card[data-card="{c}"]'); n+=1
-            if shot and n==4: pg.wait_for_timeout(1000); pg.screenshot(path=shot)
-        r=pg.inner_text('.end h2'); 
-        return r,pg.inner_text('.end p')
-    for k in range(6):
-        r=duel('/tmp/dw/d2.png' if k==0 else None); print(r)
-        if r[0].startswith('You win'): pg.wait_for_timeout(1100); pg.screenshot(path='/tmp/dw/d3.png'); pg.click('#leave'); break
-        pg.click('#leave')
-    pg.click('#tAll'); 
-    for deck,foe in (('portals',6),('demons',5),('undead',7),('warlords',4)):
-        pg.click(f'[data-foe="{foe}"]'); pg.click(f'[data-mine="{deck}"]'); print(deck,foe,duel('/tmp/dw/d5.png')); pg.click('#leave')
-    pg.click('#tCards'); pg.click('[data-tk="wild"]'); pg.screenshot(path='/tmp/dw/d4.png',full_page=True)
-    m=b.new_page(viewport={'width':390,'height':800}); m.route('**/*',lambda r:r.continue_() if r.request.url.startswith('file') else r.abort()); m.goto(P); m.click('#go'); m.click('button.card[data-card="5"]'); m.wait_for_timeout(1000); m.screenshot(path='/tmp/dw/d6.png'); print('wide',m.evaluate('document.documentElement.scrollWidth'))
-    for i in range(8):
-        pg.click('#tPlay'); pg.click(f'[data-foe="{i}"]'); print(pg.inner_text('.side p'))
-    print('errors',err); b.close()
+            pg.wait_for_selector('button.card[data-card]:not([disabled]), #again', timeout=9000)
+            if pg.query_selector('#again'): return pg.inner_text('.end h2'), pg.inner_text('.end p')
+            moon = int(pg.inner_text('.moonbox b')); cs = [int(c.get_attribute('data-card')) for c in pg.query_selector_all('button.card')]
+            c = min(cs, key=lambda x: abs(x - moon)); pg.click(f'button.card[data-card="{c}"]'); n += 1
+            if shot and n == 3: pg.wait_for_timeout(1100); pg.screenshot(path=O + shot)
+    print(duel('/e2.png')); pg.click('#leave')
+    pg.click('#tAll'); pg.click('#tDeck'); pg.click('#best'); pg.screenshot(path=O + '/e3.png', full_page=True); pg.click('#tPlay')
+    for k in (3, 4):
+        pg.click(f'[data-foe="{k}"]'); print(duel()); pg.click('#leave')
+    pg.click('[data-foe="5"]'); r = duel('/e4.png'); print(r)
+    for i in range(3):
+        if pg.inner_text('#again').startswith('Play again'): break
+        pg.screenshot(path=O + '/e5.png'); r = duel(None, '#again'); print(r)
+    pg.click('#leave'); pg.click('#tNew'); pg.click('#tCards'); pg.click('[data-look="portals 6"]'); pg.screenshot(path=O + '/e6.png', full_page=True); pg.click('#found')
+    m = page(390, 800); m.click('#go'); m.click('button.card[data-card="5"]'); m.wait_for_timeout(1000); m.screenshot(path=O + '/e7.png'); w = [m.evaluate('document.documentElement.scrollWidth')]
+    m.click('#tDeck'); w.append(m.evaluate('document.documentElement.scrollWidth')); m.click('#tCards'); w.append(m.evaluate('document.documentElement.scrollWidth')); print('phone width', w, 'errors', err); b.close()

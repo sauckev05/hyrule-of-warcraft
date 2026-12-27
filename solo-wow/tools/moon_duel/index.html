@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Moon Duel prototype</title>
-<meta name="claude:search" content="A playable prototype of Moon Duel, a card game for the Darkmoon Faire. You and an opponent each hold eight cards, Ace to Eight, and bid them in secret for moons worth one to eight points; winning gives you the opponent's deck. Dark game window with gold edges, a night sky, a card collection and trinkets. A bidding game like Goofspiel.">
+<meta name="claude:search" content="A playable prototype of Moon Duel, a card game for the Darkmoon Faire. You build a deck of eight cards from 72, in five rarities, and bid them in secret for moons worth one to eight points against Faire players, card masters and a four-round championship. Dark game window with gold edges, night sky, deck builder and card collection with hints. A bidding game like Goofspiel.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Marcellus&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#2a1330;--win:#1b1713;--panel:#110f0c;--line:#453a24;--gold:#d2a24a;--hi:#ffd66b;--ink:#efe6d2;--dim:#b3a37f;--red:#6d1f18;--good:#7bdc7b;--bad:#ff8a78}
@@ -21,7 +21,7 @@ button.plain{background:#2b2419;border-color:#56482b;color:#d8c9a4}button.on{bac
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <div class="win"><div class="bar"><h1 id="title">Professor Thaddeus Paleo</h1></div>
-<div class="tabs" id="tabs"><button id="tPlay">Play</button><button id="tCards">My cards</button><span class="sp"></span><button class="plain" id="tAll">Test: give me every deck</button><button class="plain" id="tNew">Start over</button></div>
+<div class="tabs" id="tabs"><button id="tPlay">Play</button><button id="tDeck">My deck</button><button id="tCards">Collection</button><span class="sp"></span><button class="plain" id="tAll">Test: give me every card</button><button class="plain" id="tNew">Start over</button></div>
 <main id="main"></main></div>
 <style>
 main{padding:0 14px 16px}
@@ -55,115 +55,149 @@ button.card{transition:transform .15s}button.card:not(:disabled):hover,button.ca
 .set{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}.set .card.no{opacity:.2;filter:grayscale(1)}
 .tk b{display:block;line-height:1.2}.tk button{margin-top:6px;padding:4px 12px;min-height:38px}
 @media(max-width:760px){.deck{grid-template-columns:minmax(0,1fr)}}
+.foes h2{font-size:18px;color:var(--gold);padding:9px 12px 4px}.foe{padding:5px 12px}
+.rules{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.build{display:grid;gap:7px}.slot{display:grid;grid-template-columns:58px repeat(10,minmax(0,1fr));gap:6px;align-items:center;padding:6px 10px}.slot h3{font-size:17px;color:var(--hi)}.slot .card{border-radius:8px}.slot .card.in{outline:3px solid #fff}.slot .card:disabled{opacity:.13}
+.info{padding:12px 14px;display:flex;gap:16px;align-items:center;min-height:128px}.info .card{flex:0 0 72px}.info p{margin:2px 0}.info h3{font-size:21px;color:var(--hi)}
+.col{display:grid;grid-template-columns:190px minmax(0,1fr);gap:14px;align-items:center;padding:8px 12px}.col h3{font-size:20px}.col small{display:block;color:var(--dim);font-size:15px;line-height:1.25}.set button.card.no{opacity:.22;filter:grayscale(1)}.set button.card{cursor:pointer}
+.cups{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0 0 14px}.cups span{border:1px solid var(--line);padding:4px 12px;background:#0006}.cups .ok{border-color:var(--good);color:var(--good)}.cups .now{border-color:var(--gold);color:var(--hi)}
+.duel p b{font-size:19px;color:#fff}
+@media(max-width:760px){.slot{grid-template-columns:repeat(5,minmax(0,1fr))}.slot h3{grid-column:1/-1}.col{grid-template-columns:minmax(0,1fr)}}
 </style>
 <script>
-// Moon Duel, the rules (Darkmoon card game, prototype 2026-12-27). No page code here: the same rules can go to the server.
-// Each side holds the eight cards of its deck, Ace (1) to Eight. A moon worth 1 to 8 points rises each round; both choose a
-// card in secret; the higher card takes the moon. A tie: the moon waits and is added to the next. Every card is played once.
-const DECKS = ['practice', 'beasts', 'warlords', 'elementals', 'portals', 'wild', 'undead', 'dragons', 'demons'];
-const TUNE = { pack: 1, regrow: 1, hoard: 3, curse: 2, rise: 2, stronger: 2, step: 2 };
-const side = deck => ({ deck, hand: [1, 2, 3, 4, 5, 6, 7, 8], score: 0, plus: 0, power: deck === 'portals' || deck === 'demons', risen: 0 });
+// Moon Duel, the rules, second version (2026-12-27: rarity, weaknesses, mixed decks). No page code: the same can go to the server.
+// A deck is eight cards, one of each number, Ace (1) to Eight, of any kind, with one legendary at most. A moon worth 1 to 8
+// points rises each round; both choose a card in secret; the stronger card takes it. A tie: the moon waits for the next one.
+const KINDS = {                         // rarity 1 common to 5 legendary; beats: the kind it is strong against
+  practice: { rarity: 0 },
+  beasts: { rarity: 1, beats: 'wild' }, wild: { rarity: 1, beats: 'elementals' },
+  warlords: { rarity: 2, beats: 'beasts' }, elementals: { rarity: 2, beats: 'undead' },
+  portals: { rarity: 3, beats: 'warlords' }, undead: { rarity: 3, beats: 'dragons' },
+  dragons: { rarity: 4, beats: 'demons' }, demons: { rarity: 4, beats: 'portals' },
+  heroes: { rarity: 5 },
+};
+// what rarity adds to a card, by its number (Ace first). Even one point on every card would win nearly every duel, so only some get it
+const TUNE = { beats: 2, rarity: ['00000000', '00000000', '00000011', '00010111', '00010112', '02323315'] };
+const HERO = ['', 'durotan', 'grom', 'orgrim', 'uther', 'mograine', 'lothar', 'illidan', 'medivh'];
+const card = (kind, rank) => ({ kind, rank, risen: false });
+const hero = c => c.kind === 'heroes' ? HERO[c.rank] : '';
+const base = c => c.rank + +TUNE.rarity[KINDS[c.kind].rarity][c.rank - 1];
+const pure = kind => [1, 2, 3, 4, 5, 6, 7, 8].map(r => card(kind, r));
+const mixed = text => text.split(' ').map((k, i) => card(k, i + 1));
+const side = deck => ({ hand: deck.map(c => ({ ...c })), score: 0, plus: 0, last: '', lost: 0, sees: false });
 function shuffle(a, rnd) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-function newDuel(deckA, deckB, rnd = Math.random) { return { a: side(deckA), b: side(deckB), moons: shuffle([1, 2, 3, 4, 5, 6, 7, 8], rnd), pot: [] }; }
-const copy = d => ({ a: { ...d.a, hand: d.a.hand.slice() }, b: { ...d.b, hand: d.b.hand.slice() }, moons: d.moons.slice(), pot: d.pot.slice() });
+const newDuel = (deckA, deckB, rnd = Math.random) => ({ a: side(deckA), b: side(deckB), moons: shuffle([1, 2, 3, 4, 5, 6, 7, 8], rnd), pot: [] });
+const copy = d => ({ a: { ...d.a, hand: d.a.hand.map(c => ({ ...c })) }, b: { ...d.b, hand: d.b.hand.map(c => ({ ...c })) }, moons: d.moons.slice(), pot: d.pot.slice() });
 const rise = d => { d.pot.push(d.moons.shift()); };
 const worth = d => d.pot.reduce((x, y) => x + y, 0);
-// who wins with these cards: 1 for a, -1 for b, 0 a tie
-function compare(d, ca, cb, curseA, curseB) {
-  const va = ca + d.a.plus - (curseB ? TUNE.curse : 0), vb = cb + d.b.plus - (curseA ? TUNE.curse : 0);
-  if (d.a.deck === 'elementals' && ca === 1 && cb >= 7) return 1;
-  if (d.b.deck === 'elementals' && cb === 1 && ca >= 7) return -1;
-  if (va !== vb) return va > vb ? 1 : -1;
-  if (d.a.deck === 'warlords' && d.b.deck !== 'warlords') return 1;
-  if (d.b.deck === 'warlords' && d.a.deck !== 'warlords') return -1;
-  return 0;
-}
-function settle(d, ca, cb, curseA, curseB) {
-  const r = compare(d, ca, cb, curseA, curseB), won = [];
-  for (const [me, c, cursed] of [[d.a, ca, curseA], [d.b, cb, curseB]]) { me.hand.splice(me.hand.indexOf(c), 1); if (cursed) me.power = false; me.plus = 0; }
-  for (const [me, c, win] of [[d.a, ca, r > 0], [d.b, cb, r < 0]]) {
-    if (win) {
-      me.score += worth(d) + (me.deck === 'dragons' ? d.pot.filter(m => m >= 7).length * TUNE.hoard : 0);
-      if (me.deck === 'beasts') me.plus = TUNE.pack;
-    } else if (r) {
-      if (me.deck === 'wild') me.plus = TUNE.regrow;
-      if (me.deck === 'undead' && me.risen < TUNE.rise) { me.risen++; me.hand.push(Math.min(8, c + TUNE.stronger)); me.hand.sort((x, y) => x - y); }
-    }
-  }
-  if (r) d.pot = [];
-  return r;
-}
-// a natural player: a card about as strong as the moon is worth
-function natural(d, me, foe, rnd) {
-  const left = d.moons.concat(worth(d)).sort((x, y) => x - y), place = left.indexOf(worth(d)) / Math.max(1, left.length - 1);
-  const at = place * (me.hand.length - 1) + (rnd() - 0.5) * 3.2;
-  return me.hand[Math.max(0, Math.min(me.hand.length - 1, Math.round(at)))];
-}
 const flip = d => ({ a: d.b, b: d.a, moons: d.moons, pot: d.pot });
-// the portal: a card up to two higher than the one played. What a side that sees both cards would play instead, or 0 to stay
-function portal(d, mine, theirs, curseFoe) {
-  if (compare(d, mine, theirs, false, curseFoe) > 0 || worth(d) < 5) return 0;
-  const wins = d.a.hand.filter(c => c > mine && c <= mine + TUNE.step && compare(d, c, theirs, false, curseFoe) > 0);
-  return wins.length ? Math.min(...wins) : 0;
+// how strong my card is against his
+function strength(c, me, his) {
+  let v = base(c) + me.plus;
+  if (his && KINDS[c.kind].beats === his.kind) v += TUNE.beats;
+  if (c.kind === 'beasts' && me.last === 'won') v += 1;
+  if (c.kind === 'wild' && me.last === 'lost') v += 1;
+  const h = hero(c);
+  if (h === 'grom') v += me.lost;
+  if (h === 'mograine' && his && (his.kind === 'undead' || his.kind === 'demons')) v += 4;
+  return v;
+}
+const ties = c => c.kind === 'warlords' || hero(c) === 'lothar';
+function compare(d, ca, cb) {
+  const da = hero(ca) === 'durotan' && KINDS[cb.kind].rarity === 4, db = hero(cb) === 'durotan' && KINDS[ca.kind].rarity === 4;
+  if (da !== db) return da ? 1 : -1;
+  const va = strength(ca, d.a, cb), vb = strength(cb, d.b, ca);
+  if (va !== vb) return va > vb ? 1 : -1;
+  return ties(ca) === ties(cb) ? 0 : ties(ca) ? 1 : -1;
+}
+function settle(d, ca, cb) {
+  const r = compare(d, ca, cb), pts = worth(d); let waits = !r;
+  for (const [me, c] of [[d.a, ca], [d.b, cb]]) { me.hand.splice(me.hand.indexOf(c), 1); me.plus = 0; me.sees = false; }
+  for (const [me, foe, c, res] of [[d.a, d.b, ca, r], [d.b, d.a, cb, -r]]) {
+    const h = hero(c); me.last = res > 0 ? 'won' : res < 0 ? 'lost' : '';
+    if (res < 0) {
+      me.lost++;
+      if (h === 'uther') waits = true;
+      if (c.kind === 'portals') me.score += 2;
+      if (c.kind === 'undead' && !c.risen) { me.hand.push({ ...c, risen: true }); me.hand.sort((x, y) => x.rank - y.rank); }
+    }
+    if (h === 'lothar') me.plus += 2;
+    if (h === 'medivh') me.sees = true;
+    if (c.kind === 'demons') foe.plus -= 1;
+  }
+  if (r && !waits) {
+    const [me, foe, c] = r > 0 ? [d.a, d.b, ca] : [d.b, d.a, cb], h = hero(c);
+    me.score += pts + (c.kind === 'dragons' ? 2 : 0) + (h === 'illidan' ? 4 : 0);
+    const take = Math.min(foe.score, c.kind === 'elementals' ? 1 : h === 'orgrim' ? 3 : 0); foe.score -= take; me.score += take;
+  }
+  if (!waits) d.pot = [];
+  return waits && r ? 0 : r;
+}
+const byStrength = me => me.hand.slice().sort((x, y) => base(x) - base(y));
+// a natural player: a card about as strong as the moon is worth
+function natural(d, me, rnd) {
+  const left = d.moons.concat(worth(d)).sort((x, y) => x - y), place = left.indexOf(worth(d)) / Math.max(1, left.length - 1), h = byStrength(me);
+  return h[Math.max(0, Math.min(h.length - 1, Math.round(place * (h.length - 1) + (rnd() - 0.5) * 3.2)))];
+}
+// a player who sees the other card: the weakest that wins, or the weakest of all for a small moon
+function seen(d, his) {
+  const h = byStrength(d.a), wins = h.filter(c => compare(d, c, his) > 0);
+  return worth(d) >= 3 && wins.length ? wins[0] : h[0];
 }
 function finish(d, rnd) {
-  while (true) {
-    if (!d.pot.length || d.fresh) { if (!d.moons.length) break; rise(d); }
-    d.fresh = true;
-    if (!d.a.hand.length || !d.b.hand.length) break;
-    let ca = natural(d, d.a, d.b, rnd), cb = natural(d, d.b, d.a, rnd);
-    const ka = d.a.deck === 'demons' && d.a.power && worth(d) >= 6, kb = d.b.deck === 'demons' && d.b.power && worth(d) >= 6;
-    if (d.a.deck === 'portals' && d.a.power) { const p = portal(d, ca, cb, kb); if (p) { ca = p; d.a.power = false; } }
-    if (d.b.deck === 'portals' && d.b.power) { const p = portal(flip(d), cb, ca, ka); if (p) { cb = p; d.b.power = false; } }
-    settle(d, ca, cb, ka, kb);
+  while (d.moons.length && d.a.hand.length && d.b.hand.length) {
+    rise(d);
+    let ca = natural(d, d.a, rnd), cb = natural(d, d.b, rnd);
+    if (d.a.sees) ca = seen(d, cb); else if (d.b.sees) cb = seen(flip(d), ca);
+    settle(d, ca, cb);
   }
   return d.a.score - d.b.score;
 }
-// side a's choice: tries every card in its head many times. skill 0 to 1: how often it thinks rather than plays by feel
+// side a's choice: it tries every card in its head many times. skill 0 to 1: how often it thinks rather than plays by feel
 function think(d, skill, rnd = Math.random, tries = 90) {
-  const curse = d.a.deck === 'demons' && d.a.power && worth(d) >= 6;
-  if (rnd() > skill) return { card: natural(d, d.a, d.b, rnd), curse };
+  if (rnd() > skill) return natural(d, d.a, rnd);
   let best = null;
-  for (const c of d.a.hand) {
+  for (let k = 0; k < d.a.hand.length; k++) {
     let sum = 0;
-    for (let i = 0; i < tries; i++) {
-      const s = copy(d); let mine = c; const cb = natural(s, s.b, s.a, rnd), kb = s.b.deck === 'demons' && s.b.power && worth(s) >= 6;
-      if (s.a.deck === 'portals' && s.a.power) { const p = portal(s, mine, cb, kb); if (p) { mine = p; s.a.power = false; } }
-      settle(s, mine, cb, curse, kb); s.fresh = true;
-      const x = finish(s, rnd); sum += Math.sign(x) + x / 60;
-    }
-    if (!best || sum > best.sum) best = { sum, card: c, curse };
+    for (let i = 0; i < tries; i++) { const s = copy(d); settle(s, s.a.hand[k], natural(s, s.b, rnd)); const x = finish(s, rnd); sum += Math.sign(x) + x / 60; }
+    if (!best || sum > best.sum) best = { sum, card: d.a.hand[k] };
   }
-  return best;
+  return best.card;
 }
-if (typeof module !== 'undefined') module.exports = { DECKS, TUNE, newDuel, copy, rise, worth, compare, settle, natural, portal, flip, think };
+if (typeof module !== 'undefined') module.exports = { KINDS, TUNE, HERO, card, base, pure, mixed, newDuel, copy, rise, worth, compare, settle, natural, seen, flip, think };
 
 </script>
 <script>
-{
-const $ = id => document.getElementById(id), main = $('main'), RANK = ['', 'Ace', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
-// the decks: colour, light, name, power, trinket (real: already in the game), its effect
+// The 72 cards: names, the game's icon for each (used by card_sheet.py and later by the game), and what each kind does.
+const RANK = ['', 'Ace', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
+const RARITY = ['Practice', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'], RCOL = ['#a39a86', '#e9e4d8', '#3fd13f', '#4a9bff', '#b767ff', '#ff9a2e'];
 const INFO = {
-  practice: { c: '#5b5346', l: '#e6dcc4', name: 'Practice', pow: 'No power', does: 'The Faire lends you this one until you win your own.' },
-  beasts: { c: '#7a3f1c', l: '#ffc27a', name: 'Beasts', pow: 'Pack hunt', does: 'After you win a moon, your next card counts 1 more.', tk: 'Blue Dragon', fx: 'Idea: your hits sometimes refill your magic for 15 seconds.' },
-  warlords: { c: '#7d1c1c', l: '#ffb1a0', name: 'Warlords', pow: 'Last stand', does: 'You win every tie.', tk: 'Heroism', fx: 'Your hits sometimes heal you.' },
-  elementals: { c: '#1d4a86', l: '#a9dcff', name: 'Elementals', pow: 'Lightning', does: 'Your Ace beats a Seven or an Eight.', tk: 'Maelstrom', fx: 'Your hits sometimes strike with lightning.' },
-  portals: { c: '#4b2a86', l: '#d9b8ff', name: 'Portals', pow: 'Portal', does: 'Once a duel, after the cards turn over, change yours for one up to 2 higher.', tk: 'Twisting Nether', fx: 'When you die, you sometimes stand up again.' },
-  wild: { c: '#1f6137', l: '#b6f0a6', name: 'Wild', pow: 'Regrowth', does: 'After you lose a moon, your next card counts 1 more.', tk: 'Wild Heart', fx: 'Idea: use it to heal over 10 seconds.' },
-  undead: { c: '#38474a', l: '#c9efe4', name: 'Undead', pow: 'Rise again', does: 'The first two cards you lose with come back, each 2 stronger.', tk: 'Grave Oath', fx: 'Idea: a deadly blow leaves you at 1 health, once every 10 minutes.' },
-  dragons: { c: '#8a5a0c', l: '#ffe48c', name: 'Dragons', pow: 'Hoard', does: 'The moons worth 7 and 8 give you 3 more points.', tk: 'Dragon\u2019s Breath', fx: 'Idea: your next charge attack also breathes fire.' },
-  demons: { c: '#5d1550', l: '#ffa9e6', name: 'Demons', pow: 'Curse', does: 'Once a duel, the other card counts 2 less. Use it before you play.', tk: 'Dark Bargain', fx: 'Idea: more damage for 10 seconds, for some of your health.' },
+  practice: { c: '#5b5346', l: '#e6dcc4', name: 'Practice', does: 'No power. The Faire lends you these for the numbers you miss.', where: 'Lent by the Faire' },
+  beasts: { c: '#7a3f1c', l: '#ffc27a', name: 'Beasts', does: 'Counts 1 more if you won the last moon.', where: 'Drops from enemies, 10% of the time',
+    hint: 'Tusks dig where the pumpkins grow, south of the king\u2019s road.', cards: ['Boar|Ability_Hunter_Pet_Boar', 'Wolf|Ability_Hunter_Pet_Wolf', 'Crocolisk|Ability_Hunter_Pet_Crocolisk', 'Lion|Ability_Hunter_Pet_Cat', 'Raptor|Ability_Hunter_Pet_Raptor', 'Gorilla|Ability_Hunter_Pet_Gorilla', 'Wind Serpent|Ability_Hunter_Pet_WindSerpent', 'Great Bear|Ability_Hunter_Pet_Bear'] },
+  wild: { c: '#1f6137', l: '#b6f0a6', name: 'Wild', does: 'Counts 1 more if you lost the last moon.', where: 'Drops from enemies, 10% of the time',
+    hint: 'What walks on roots guards it, under trees that glow at night.', cards: ['Thorns|Spell_Nature_Thorns', 'Healing Leaf|Spell_Nature_HealingTouch', 'Strangling Vines|Spell_Nature_StrangleVines', 'Young Branch|Spell_Nature_NatureTouchGrow', 'Moon Leaf|Spell_Nature_Preservation', 'Night Owl|Spell_Nature_Sentinal', 'Angry Tree|Spell_Nature_NaturesWrath', 'Falling Star|Spell_Nature_StarFall'] },
+  warlords: { c: '#7d1c1c', l: '#ffb1a0', name: 'Warlords', does: 'Wins every tie.', where: 'Sold once by one vendor in the world',
+    hint: 'A smith who sells to both sides keeps it under the counter.', cards: ['Recruit|Ability_SteelMelee', 'Duelist|Ability_Parry', 'Shield Bearer|Ability_Warrior_DefensiveStance', 'Headsman|Ability_Warrior_SavageBlow', 'Hammer Guard|Ability_ThunderBolt', 'Blade Master|Ability_DualWield', 'War Crier|Ability_Warrior_WarCry', 'Mountain King|Ability_Racial_Avatar'] },
+  elementals: { c: '#1d4a86', l: '#a9dcff', name: 'Elementals', does: 'When it wins, it also takes 1 point from the other player.', where: 'Sold once by one vendor in the world',
+    hint: 'Buy it where it is always cold and the ale is warm.', cards: ['Frost Wisp|Spell_Frost_Wisp', 'Living Flame|Spell_Fire_Fire', 'Whirlwind|Spell_Nature_EarthBind', 'Storm Shield|Spell_Nature_LightningShield', 'Great Wave|Spell_Frost_SummonWaterElemental', 'Earthquake|Spell_Nature_Earthquake', 'Volcano|Spell_Fire_Volcano', 'Lava Lord|Spell_Fire_LavaSpawn'] },
+  portals: { c: '#4b2a86', l: '#d9b8ff', name: 'Portals', does: 'When it loses, 2 points still come through to you.', where: 'In a well-hidden Darkmoon chest',
+    hint: 'Behind falling water, where the river forgets its name.', cards: ['Blink|Spell_Arcane_Blink', 'Moonglade|Spell_Arcane_TeleportMoonglade', 'Ironforge|Spell_Arcane_PortalIronForge', 'Thunder Bluff|Spell_Arcane_PortalThunderBluff', 'Darnassus|Spell_Arcane_PortalDarnassus', 'Stormwind|Spell_Arcane_PortalStormWind', 'Undercity|Spell_Arcane_PortalUnderCity', 'Twisting Nether|Spell_Nature_AstralRecalGroup'] },
+  undead: { c: '#38474a', l: '#c9efe4', name: 'Undead', does: 'When it loses, it comes back to your hand once.', where: 'In a well-hidden Darkmoon chest',
+    hint: 'Count the graves. One more than there should be.', cards: ['Grave Hand|Spell_Shadow_AnimateDead', 'Skeleton|Spell_Shadow_RaiseDead', 'Ghoul|Ability_GhoulFrenzy', 'Banshee|Spell_Shadow_Haunting', 'Abomination|Spell_Shadow_AbominationExplosion', 'Black Plague|Spell_Shadow_BlackPlague', 'Bone Reaper|Spell_Shadow_DeathScream', 'Death Charger|Ability_Mount_Undeadhorse'] },
+  dragons: { c: '#8a5a0c', l: '#ffe48c', name: 'Dragons', does: 'When it wins, you get 2 more points.', where: 'Won from a card master in the world',
+    hint: 'A master plays where the air smells of ash.', cards: ['Hatchling|Spell_Shadow_ImpPhaseShift', 'Dragon Scale|Spell_Nature_SpiritArmor', 'Green Breath|Spell_Nature_CorrosiveBreath', 'Frost Breath|Spell_Frost_FreezingBreath', 'Fire Breath|Spell_Fire_Fireball', 'Dragon\u2019s Eye|Ability_EyeOfTheOwl', 'Fire Storm|Spell_Fire_SelfDestruct', 'Elder Dragon|INV_Misc_Head_Dragon_01'] },
+  demons: { c: '#5d1550', l: '#ffa9e6', name: 'Demons', does: 'The other player\u2019s next card counts 1 less.', where: 'Won from a card master in the world',
+    hint: 'A master plays where nothing grows and the ground is green.', cards: ['Imp|Spell_Shadow_SummonImp', 'Voidwalker|Spell_Shadow_SummonVoidWalker', 'Succubus|Spell_Shadow_SummonSuccubus', 'Felhunter|Spell_Shadow_SummonFelHunter', 'Dreadlord|Spell_Shadow_AntiShadow', 'Infernal|Spell_Shadow_SummonInfernal', 'Doomguard|Spell_Shadow_Metamorphosis', 'Pit Lord|Spell_Shadow_CurseOfTounges'] },
+  heroes: { c: '#5a3a10', l: '#ffd66b', name: 'Heroes', does: 'Each hero has his own power. Only one in a deck.', where: 'At the end of the hero\u2019s own long quest chain',
+    hint: 'His story must be told to the end, and then he will test you himself.', cards: ['Durotan|Ability_Mount_WhiteDireWolf', 'Grom Hellscream|Ability_Warrior_Challange', 'Orgrim Doomhammer|Ability_Warrior_DecisiveStrike', 'Uther the Lightbringer|Spell_Holy_SealOfMight', 'Alexandros Mograine|Spell_Holy_SealOfFury', 'Anduin Lothar|Ability_Warrior_OffensiveStance', 'Illidan Stormrage|Ability_UpgradeMoonGlaive', 'Medivh|Spell_Nature_RavenForm'],
+    powers: ['Beats any epic card.', 'Counts 1 more for every moon you have lost.', 'When he wins, he takes 3 points from the other player.', 'When he loses, the moon waits and nobody gets it yet.', 'Counts 4 more against Undead and Demons.', 'Wins every tie, and your next card counts 2 more.', 'When he wins, you get 4 more points.', 'You see the other player\u2019s next card before you choose.'] },
 };
-const HIS = {
-  beasts: 'after a won moon, the next card counts 1 more.', warlords: 'wins every tie.', elementals: 'an Ace beats your Seven or Eight.',
-  portals: 'once a duel, after the cards turn over, can change to a card up to 2 higher.', wild: 'after a lost moon, the next card counts 1 more.',
-  undead: 'the first two cards that lose come back, each 2 stronger.', dragons: 'the moons worth 7 and 8 give 3 more points.',
-  demons: 'once a duel, your card counts 2 less.' };
-// who holds which deck: easy to hard. guess: how often he plays any card at all; skill: how often he thinks ahead
-const FOES = [
-  { d: 'beasts', n: 'Flik', guess: .4, skill: 0 }, { d: 'wild', n: 'Morja', guess: .22, skill: 0 }, { d: 'warlords', n: 'Kerri Hicks', guess: .1, skill: 0 },
-  { d: 'elementals', n: 'Rinling', guess: 0, skill: .1 }, { d: 'undead', n: 'Burth', guess: 0, skill: .25 }, { d: 'portals', n: 'Yebb Neblegear', guess: 0, skill: .4 },
-  { d: 'demons', n: 'Sayge', guess: 0, skill: .6 }, { d: 'dragons', n: 'Silas Darkmoon', guess: 0, skill: .85 }];
+const nameOf = c => c.kind === 'practice' ? 'Practice ' + RANK[c.rank] : INFO[c.kind].cards[c.rank - 1].split('|')[0];
+const iconOf = c => c.kind === 'practice' ? 'INV_Misc_Ticket_Tarot_Stack_01' : INFO[c.kind].cards[c.rank - 1].split('|')[1];
+const powerOf = c => c.kind === 'heroes' ? INFO.heroes.powers[c.rank - 1] : INFO[c.kind].does;
+const HUNT = ['practice', 'beasts', 'wild', 'warlords', 'elementals', 'portals', 'undead', 'dragons', 'demons', 'heroes'];
+// each kind's symbol: my own drawings, standing in for the guild tabard symbols of the game
 const ART = {
   practice: '<path d="M50 24l9 22 24 1-19 15 7 23-21-13-21 13 7-23-19-15 24-1z"/>',
   beasts: '<ellipse cx="50" cy="72" rx="20" ry="16"/><ellipse cx="24" cy="51" rx="8" ry="11"/><ellipse cx="41" cy="37" rx="8" ry="12"/><ellipse cx="60" cy="37" rx="8" ry="12"/><ellipse cx="77" cy="51" rx="8" ry="11"/>',
@@ -173,101 +207,126 @@ const ART = {
   wild: '<path d="M80 18C38 20 18 42 24 76c10-22 24-32 40-40-14 12-26 24-34 46l6 4c4-8 7-13 11-17 27 2 37-20 33-51z"/>',
   undead: '<path fill-rule="evenodd" d="M50 18c21 0 32 13 32 30 0 11-6 18-13 22v14H31V70c-7-4-13-11-13-22 0-17 11-30 32-30zM37 44a8 8 0 100 16 8 8 0 000-16zm26 0a8 8 0 100 16 8 8 0 000-16zm-13 16l-5 9h10z"/>',
   dragons: '<path fill-rule="evenodd" d="M8 50c12-22 28-30 42-30s30 8 42 30c-12 22-28 30-42 30S20 72 8 50zm42-22c-7 6-10 14-10 22s3 16 10 22c7-6 10-14 10-22s-3-16-10-22z"/><path d="M22 22l10 8-14 8zM78 22l-10 8 14 8zM50 6l7 10H43z"/>',
-  demons: '<path d="M22 16c2 14 8 20 16 22 8-3 16-3 24 0 8-2 14-8 16-22 10 20 6 34-4 42-2 16-12 28-24 32-12-4-22-16-24-32-10-8-14-22-4-42z"/><path fill="#5d1550" d="M34 52l13 6-9 5zM66 52l-13 6 9 5z"/>' };
-const art = d => `<g fill="${INFO[d].l}">${ART[d]}</g>`;
-const emblem = d => `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="10" fill="${INFO[d].c}"/>${art(d)}</svg>`;
-const face = (d, r) => `<svg viewBox="0 0 100 140" aria-hidden="true"><rect width="100" height="140" rx="9" fill="#d9c79b"/><rect x="5" y="5" width="90" height="130" rx="6" fill="${INFO[d].c}"/><path d="M5 11a6 6 0 016-6h78a6 6 0 016 6v124z" fill="#fff" opacity=".07"/><g transform="translate(13 40) scale(.74)">${art(d)}</g><g font-family="Marcellus,serif" fill="#fff"><text x="13" y="38" font-size="33">${r === 1 ? 'A' : r}</text><text x="50" y="129" font-size="15" text-anchor="middle" fill="${INFO[d].l}">${RANK[r]}</text></g></svg>`;
+  demons: '<path fill-rule="evenodd" d="M22 16c2 14 8 20 16 22 8-3 16-3 24 0 8-2 14-8 16-22 10 20 6 34-4 42-2 16-12 28-24 32-12-4-22-16-24-32-10-8-14-22-4-42zm12 36l3 11 10-5zm32 0l-13 6 10 5z"/>',
+  heroes: '<path d="M18 34l16 14 16-28 16 28 16-14-6 38H24zM24 77h52v9H24z"/>' };
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id), main = $('main'), R8 = [1, 2, 3, 4, 5, 6, 7, 8];
+const FOES = [
+  { n: 'Flik', tag: 'Common cards', g: 0, deck: 'beasts wild beasts wild practice wild beasts beasts', guess: .35, skill: 0 },
+  { n: 'Kerri Hicks', tag: 'Uncommon cards', g: 0, deck: 'warlords warlords elementals warlords elementals warlords elementals warlords', guess: .08, skill: 0 },
+  { n: 'Rinling', tag: 'Rare cards', g: 0, deck: 'undead portals undead portals portals undead portals undead', guess: 0, skill: .2 },
+  { n: 'Master of Dragons', tag: 'Epic cards. Win one from him', g: 1, wins: 'dragons', deck: 'dragons dragons dragons dragons dragons dragons dragons dragons', guess: 0, skill: .45 },
+  { n: 'Master of Demons', tag: 'Epic cards. Win one from him', g: 1, wins: 'demons', deck: 'demons demons demons demons demons demons demons demons', guess: 0, skill: .45 },
+  { n: 'The championship', tag: 'Four duels in a row', g: 2, cup: [
+    { n: 'Burth', deck: 'undead elementals warlords undead warlords portals undead portals', guess: 0, skill: .3 }, { n: 'Yebb Neblegear', deck: 'portals undead portals dragons portals undead demons portals', guess: 0, skill: .5 },
+    { n: 'Sayge', deck: 'demons undead demons portals demons dragons demons demons', guess: 0, skill: .7 }, { n: 'Silas Darkmoon', deck: 'dragons demons undead dragons demons dragons dragons heroes', guess: 0, skill: .95 }] }];
+const GROUP = ['At the Faire, for fun', 'Card masters, out in the world', 'Once each Faire'];
+const art = k => `<g fill="${INFO[k].l}">${ART[k]}</g>`, id = c => c.kind + c.rank;
+const emblem = k => `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="10" fill="${INFO[k].c}"/>${art(k)}</svg>`;
+const face = c => { const r = KINDS[c.kind].rarity, n = nameOf(c).split(' ').pop(), big = base(c); return `<svg viewBox="0 0 100 140" aria-hidden="true"><rect width="100" height="140" rx="10" fill="${RCOL[r]}"/><rect x="5" y="5" width="90" height="130" rx="6" fill="${INFO[c.kind].c}"/><path d="M5 11a6 6 0 016-6h78a6 6 0 016 6v124z" fill="#fff" opacity=".07"/><g transform="translate(15 36) scale(.7)">${art(c.kind)}</g><text x="12" y="37" font-family="Marcellus,serif" font-size="32" fill="#fff">${big}</text>${c.risen ? '<text x="88" y="30" font-size="16" text-anchor="end" fill="#c9efe4">back</text>' : ''}<text x="50" y="127" font-family="Marcellus,serif" font-size="${n.length > 9 ? 13 : 16}" text-anchor="middle" fill="${INFO[c.kind].l}">${n}</text></svg>`; };
 const back = '<svg viewBox="0 0 100 140" aria-hidden="true"><rect width="100" height="140" rx="9" fill="#d9c79b"/><rect x="5" y="5" width="90" height="130" rx="6" fill="#43205a"/><path d="M50 12l36 58-36 58-36-58z" fill="#5c2f78"/><circle cx="50" cy="70" r="23" fill="#f4e6b4"/><circle cx="60" cy="64" r="20" fill="#5c2f78"/></svg>';
 const SCENE = `<svg class="scene" viewBox="0 0 1000 292" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="#fff">${[[60, 120], [130, 170], [210, 90], [300, 40], [350, 140], [420, 24], [610, 30], [680, 120], [740, 60], [830, 150], [905, 95], [960, 180], [260, 190], [790, 200]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${1 + i % 3 * .6}" opacity="${.5 + i % 2 * .4}"/>`).join('')}</g><path d="M0 236c120-30 230-34 380-14s320 24 620-16v86H0z" fill="#2b1838"/>${[[90, 1, '#7d2433', '#a8374a'], [880, 1.1, '#5a2a7c', '#7b3fa3'], [235, .62, '#4a2366', '#633184'], [745, .6, '#6d1f2f', '#8d3042']].map(([x, s, a, b]) => `<g transform="translate(${x} 292) scale(${s})"><path d="M0-150L-76-70v70h152v-70z" fill="${a}"/><path d="M0-150L-25-70v70h50v-70zM76-70v70H52v-70z" fill="${b}"/><path d="M-14 0v-46q14-16 28 0V0z" fill="#1a0f22"/><path d="M0-150v-24l22 8-22 8" fill="#ffd66b"/></g>`).join('')}</svg>`;
 const MOON = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#f7ecc3"/><path d="M50 2a48 48 0 010 96 60 60 0 000-96z" fill="#e2cf98"/><g fill="#dcc68c"><circle cx="24" cy="30" r="6"/><circle cx="74" cy="76" r="8"/><circle cx="20" cy="66" r="4"/></g></svg>`;
 
-let save = { won: [], trinkets: [], mine: 'practice', foe: 0, wins: 0 }, g = null, view = 'play', timers = [];
-try { save = { ...save, ...JSON.parse(localStorage.getItem('moon-duel') || '{}') }; } catch (e) {}
-const keep = () => { try { localStorage.setItem('moon-duel', JSON.stringify(save)); } catch (e) {} };
-const later = (f, ms) => timers.push(setTimeout(f, matchMedia('(prefers-reduced-motion:reduce)').matches ? Math.min(ms, 700) : ms));
-const stop = () => { timers.forEach(clearTimeout); timers = []; };
+const FRESH = () => ({ have: ['beasts2', 'beasts5', 'wild3', 'wild6'], deck: 'practice beasts wild practice beasts wild practice practice'.split(' '), foe: 0, champ: 0, all: 0 });
+let save = FRESH(), g = null, view = 'play', timers = [], look = null;
+try { save = { ...save, ...JSON.parse(localStorage.getItem('moon-duel-2') || '{}') }; } catch (e) {}
+const keep = () => { try { localStorage.setItem('moon-duel-2', JSON.stringify(save)); } catch (e) {} };
+const has = c => c.kind === 'practice' || save.have.includes(id(c)), mine = () => mixed(save.deck.join(' '));
+const quick = matchMedia('(prefers-reduced-motion:reduce)'), later = (f, ms) => timers.push(setTimeout(f, quick.matches ? Math.min(ms, 700) : ms)), stop = () => { timers.forEach(clearTimeout); timers = []; };
+const strongIn = () => { const d = mine(), t = []; for (const c of d) if (KINDS[c.kind].beats && !t.includes(KINDS[c.kind].beats)) t.push(KINDS[c.kind].beats); return t; };
 
 function lobby() {
-  const f = FOES[save.foe], i = INFO[f.d], own = save.won.includes(f.d);
-  main.innerHTML = `<div class="lobby"><div class="panel foes">${FOES.map((o, k) => `<button class="foe${k === save.foe ? ' on' : ''}" data-foe="${k}">${emblem(o.d)}<span>${o.n}<small>${INFO[o.d].name} deck: ${INFO[o.d].pow}</small></span><span class="${save.won.includes(o.d) ? 'good' : 'dim'}">${save.won.includes(o.d) ? 'You won it' : ['Easy', 'Easy', 'Easy', 'Fair', 'Fair', 'Hard', 'Hard', 'Master'][k]}</span></button>`).join('')}</div>
-  <div class="panel side"><h2>Play ${f.n} for the ${i.name} deck</h2><p>${f.n}’s power, <b class="gold">${i.pow}</b>: ${HIS[f.d]}</p>
-  <p class="gold">Play with</p><div class="pick">${['practice', ...save.won].map(d => `<button class="plain${save.mine === d ? ' on' : ''}" data-mine="${d}">${INFO[d].name}</button>`).join('')}</div><p><b class="gold">${INFO[save.mine].pow}.</b> ${INFO[save.mine].does}</p>
-  <button class="big" id="go">Play</button>
-  <div><p class="gold">How to play</p><ol><li>You both hold eight cards, Ace to Eight, and play each one once.</li><li>A moon rises, worth 1 to 8 points. You both choose a card in secret.</li><li>The higher card takes the moon. After a tie, the moon waits and the next one is added to it.</li><li>Most points after eight moons wins, and you get the whole deck.</li></ol></div></div></div>`;
-  main.querySelectorAll('[data-foe]').forEach(b => b.onclick = () => { save.foe = +b.dataset.foe; keep(); draw(); main.querySelector('.foe.on').focus(); });
-  main.querySelectorAll('[data-mine]').forEach(b => b.onclick = () => { save.mine = b.dataset.mine; keep(); draw(); });
-  $('go').onclick = begin;
+  const f = FOES[save.foe], first = f.cup ? f.cup[0] : f, ks = [...new Set((f.cup ? f.cup.map(x => x.deck).join(' ') : f.deck).split(' '))].filter(k => k !== 'practice');
+  main.innerHTML = `<div class="lobby"><div class="panel foes">${FOES.map((o, k) => `${!k || FOES[k - 1].g !== o.g ? `<h2>${GROUP[o.g]}</h2>` : ''}<button class="foe${k === save.foe ? ' on' : ''}" data-foe="${k}">${emblem(o.cup ? 'heroes' : o.deck.split(' ')[7])}<span>${o.n}<small>${o.tag}</small></span><span class="dim">${o.cup ? save.champ ? '<span class="good">Won</span>' : 'Very hard' : ['Easy', 'Fair', 'Hard', 'Hard', 'Hard'][k]}</span></button>`).join('')}<h2>Your deck</h2><div class="set" style="padding:6px 12px 14px">${mine().map(c => `<span class="card">${face(c)}</span>`).join('')}</div></div>
+  <div class="panel side"><h2>${f.cup ? 'Play the championship' : 'Play ' + f.n}</h2><p>${f.cup ? 'Beat four players in a row: ' + f.cup.map(x => x.n).join(', ') + '. Lose once and you start again. The winner gets an epic reward.' : f.wins ? `Every time you win, you get one ${INFO[f.wins].name} card you don\u2019t have.` : 'A friendly game to try your deck. No cards to win.'}</p>
+  <p><span class="gold">Cards you will meet:</span> ${ks.map(k => INFO[k].name).join(', ')}</p><button class="big" id="go">Play</button>
+  <div><p class="gold">How to play</p><ol><li>You both hold eight cards and play each one once.</li><li>A moon rises, worth 1 to 8 points. You both choose a card in secret.</li><li>The stronger card takes the moon. After a tie, the moon waits and the next one is added.</li><li>Most points after eight moons wins.</li></ol></div>
+  <div><p class="gold">Who is strong against whom (+${TUNE.beats})</p><p class="dim">Portals beat Warlords, Warlords beat Beasts, Beasts beat Wild, Wild beats Elementals, Elementals beat Undead, Undead beat Dragons, Dragons beat Demons, Demons beat Portals. Heroes have no weakness.</p></div></div></div>`;
+  main.querySelectorAll('[data-foe]').forEach(b => b.onclick = () => { save.foe = +b.dataset.foe; keep(); draw(); main.querySelector('.foe.on').focus({ preventScroll: true }); });
+  $('go').onclick = () => begin(0);
 }
-function begin() {
-  stop(); const f = FOES[save.foe];
-  g = { d: newDuel(save.mine, f.d), foe: f, phase: 'choose', say: 'Choose a card.', curse: false, mc: 0, hc: 0, all: [] };
+function begin(round) {
+  stop(); const o = FOES[save.foe], f = o.cup ? o.cup[round] : o;
+  g = { d: newDuel(mine(), mixed(f.deck)), foe: f, top: o, round, phase: 'choose', say: 'Choose a card.', mc: null, hc: null };
   g.all = g.d.moons.slice().sort((a, b) => a - b); rise(g.d); draw();
 }
-function choose(c) {
-  if (!g || g.phase !== 'choose' || !g.d.a.hand.includes(c)) return;
-  const f = g.foe, d = g.d, turned = flip(d);
-  const p = Math.random() < f.guess ? { card: d.b.hand[Math.floor(Math.random() * d.b.hand.length)], curse: d.b.deck === 'demons' && d.b.power && worth(d) >= 6 } : think(turned, f.skill);
-  Object.assign(g, { mc: c, hc: p.card, hcurse: !!p.curse, phase: 'down', say: '' }); draw();
-  later(() => { g.phase = 'up'; g.say = g.hcurse ? `${f.n} curses your card: it counts 2 less.` : ''; draw(); later(portals, g.hcurse ? 1300 : 700); }, 550);
-}
-function portals() {
-  const d = g.d;
-  if (d.b.deck === 'portals' && d.b.power) { const s = portal(flip(d), g.hc, g.mc, g.curse); if (s) { d.b.power = false; g.say = `${g.foe.n} opens a portal: the ${RANK[g.hc]} becomes ${RANK[s]}.`; g.hc = s; draw(); return later(myPortal, 1500); } }
-  myPortal();
-}
-function myPortal() {
-  const d = g.d; g.swaps = d.a.deck === 'portals' && d.a.power ? d.a.hand.filter(c => c > g.mc && c <= g.mc + TUNE.step) : [];
-  if (g.swaps.length && compare(d, g.mc, g.hc, g.curse, g.hcurse) <= 0) { g.phase = 'portal'; g.say = 'Open your portal?'; draw(); } else end();
+const his = () => { const d = g.d, f = g.foe; return Math.random() < f.guess ? d.b.hand[Math.floor(Math.random() * d.b.hand.length)] : think(flip(d), f.skill); };
+function choose(rank) {
+  const d = g?.d, c = d && g.phase === 'choose' && d.a.hand.find(x => x.rank === rank); if (!c) return;
+  g.mc = c; g.hc = g.hc || (d.b.sees ? seen(flip(d), c) : his()); g.phase = 'down'; g.say = ''; draw();
+  later(() => {
+    g.phase = 'up'; g.va = strength(c, d.a, g.hc); g.vb = strength(g.hc, d.b, c);
+    const s = [[c, g.hc, 'your'], [g.hc, c, g.foe.n + '\u2019s']].find(([x, y]) => KINDS[x.kind].beats === y.kind);
+    g.say = s ? `${INFO[s[0].kind].name} are strong against ${INFO[s[1].kind].name}: ${s[2]} card counts ${TUNE.beats} more.`.replace('Wild are', 'Wild is') : ''; draw(); later(end, s ? 1700 : 900);
+  }, 550);
 }
 function end() {
-  const d = g.d, pts = worth(d), before = [d.a.score, d.b.score], r = settle(d, g.mc, g.hc, g.curse, g.hcurse); g.curse = false; g.phase = 'done'; g.took = r;
-  g.say = r > 0 ? `You take ${d.a.score - before[0]} points!` : r < 0 ? `${g.foe.n} takes ${d.b.score - before[1]} points.` : d.moons.length ? `A tie. The ${pts} points wait for the next moon.` : 'A tie. Nobody gets the last moon.';
-  draw(); later(() => { if (!d.moons.length || !d.a.hand.length || !d.b.hand.length) return over(); rise(d); Object.assign(g, { phase: 'choose', say: 'Choose a card.', mc: 0, hc: 0, took: 0 }); draw(); }, 1700);
+  const d = g.d, a0 = d.a.score, b0 = d.b.score, r = settle(d, g.mc, g.hc), n = g.foe.n; g.phase = 'done';
+  const lastly = !d.moons.length, back = [[g.mc, 'Your '], [g.hc, n + '\u2019s ']].find(([c], i) => c.kind === 'undead' && !c.risen && (i ? d.b : d.a).last === 'lost');
+  g.say = (r > 0 ? `You take ${d.a.score - a0} points!` : r < 0 ? `${n} takes ${d.b.score - b0} points.` : lastly ? 'Nobody gets the last moon.' : 'The moon waits for the next one.') + (r < 0 && d.a.score > a0 ? ` ${d.a.score - a0} come through your portal.` : '') + (back && !lastly ? ` ${back[1]}${nameOf(back[0])} comes back.` : '');
+  draw(); later(() => {
+    if (lastly || !d.a.hand.length || !d.b.hand.length) return over();
+    rise(d); Object.assign(g, { phase: 'choose', say: 'Choose a card.', mc: null, hc: null });
+    if (d.a.sees) { g.hc = his(); g.say = `Medivh shows you: ${n} plays ${nameOf(g.hc)}.`; } draw();
+  }, 1900);
 }
 function over() {
-  const d = g.d, w = Math.sign(d.a.score - d.b.score); g.phase = 'over'; g.res = w; g.fresh = w > 0 && !save.won.includes(g.foe.d);
-  if (w > 0) { save.wins++; if (g.fresh) save.won.push(g.foe.d); } keep(); draw();
+  const d = g.d, w = Math.sign(d.a.score - d.b.score), o = g.top; g.phase = 'over'; g.res = w;
+  if (w > 0 && o.wins) { const c = R8.map(r => card(o.wins, r)).find(c => !has(c)); if (c) { save.have.push(id(c)); g.prize = c; } }
+  if (w > 0 && o.cup && g.round === 3) { save.champ++; g.cup = true; } keep(); draw();
+}
+function ending() {
+  const d = g.d, f = g.foe, o = g.top, on = o.cup && g.res > 0 && !g.cup;
+  main.innerHTML = `<div class="panel end">${o.cup ? `<div class="cups">${o.cup.map((x, i) => `<span class="${i < g.round || (i === g.round && g.res > 0) ? 'ok' : i === g.round + 1 && on ? 'now' : ''}">${x.n}</span>`).join('')}</div>` : ''}<h2>${g.cup ? 'You are the Darkmoon champion!' : g.res > 0 ? 'You win!' : g.res ? f.n + ' wins' : 'A draw'}</h2><p>You ${d.a.score}, ${f.n} ${d.b.score}. ${g.cup ? 'The epic reward is yours. We still have to choose what it is.' : g.prize ? `${nameOf(g.prize)} is yours. ${powerOf(g.prize)}` : g.res > 0 ? on ? `Next: ${o.cup[g.round + 1].n}.` : 'Good game.' : o.cup ? 'The championship starts again from the first player.' : 'Change your deck and try again?'}</p>${g.prize ? `<div class="fan"><span class="card" style="max-width:130px">${face(g.prize)}</span></div>` : ''}<button class="big" id="again">${on ? 'Play ' + o.cup[g.round + 1].n : 'Play again'}</button> <button class="big plain" id="leave">${on ? 'Give up' : 'Back'}</button></div>`;
+  $('again').onclick = () => begin(on ? g.round + 1 : 0); $('leave').onclick = () => { g = null; draw(); };
 }
 function table() {
-  const d = g.d, f = g.foe, me = INFO[d.a.deck], he = INFO[f.d];
-  if (g.phase === 'over') {
-    main.innerHTML = `<div class="panel end"><h2>${g.res > 0 ? 'You win!' : g.res ? f.n + ' wins' : 'A draw'}</h2><p>You ${d.a.score}, ${f.n} ${d.b.score}. ${g.fresh ? `The ${he.name} deck is yours: ${he.pow}. ${he.does}` : g.res > 0 ? 'You already have this deck, so you get 5 prize tickets.' : `${f.n} keeps the deck. Try again?`}</p>${g.res > 0 ? `<div class="fan">${[1, 2, 3, 4, 5, 6, 7, 8].map(r => `<span class="card" style="animation-delay:${r * 70}ms">${face(f.d, r)}</span>`).join('')}</div>` : ''}<button class="big" id="again">Play ${f.n} again</button> <button class="big plain" id="leave">Choose another</button></div>`;
-    $('again').onclick = begin; $('leave').onclick = () => { if (g.res > 0) { const n = FOES.findIndex(o => !save.won.includes(o.d)); if (n >= 0) save.foe = n; } g = null; keep(); draw(); }; return;
-  }
+  if (g.phase === 'over') return ending();
+  const d = g.d, f = g.foe, up = g.phase === 'up' || g.phase === 'done', peek = g.phase === 'choose' && g.hc;
+  const note = s => (s.plus ? `<small class="${s.plus > 0 ? 'good' : 'bad'}">Next card counts ${Math.abs(s.plus)} ${s.plus > 0 ? 'more' : 'less'}</small>` : '');
+  const slot = (cls, c, show, v) => c ? `<div class="duel ${cls}"><p>${v !== undefined && up ? `<b>${v}</b>` : ''}</p><span class="card ${show && g.phase === 'up' ? 'flip' : ''}">${show ? face(c) : back}</span></div>` : '';
   if (d.pot.length) g.last = worth(d);
-  const holds = h => [1, 2, 3, 4, 5, 6, 7, 8].map(c => { const n = h.filter(x => x === c).length; return `<i class="${n ? '' : 'gone'}">${c === 1 ? 'A' : c}</i>` + (n > 1 ? `<i>${c}</i>` : ''); }).join('');
-  const shown = g.phase !== 'choose' && g.phase !== 'down', plus = s => s.plus ? `<small class="good">Next card counts ${s.plus} more</small>` : '';
-  const slot = (cls, deck, c, up, label) => c ? `<div class="duel ${cls}"><p>${label}</p><span class="card ${up ? 'flip' : ''}">${up ? face(deck, c) : back}</span></div>` : '';
-  const hand = d.a.hand.slice(); if (g.mc && g.phase !== 'choose' && g.phase !== 'done') hand.splice(hand.indexOf(g.mc), 1);
-  main.innerHTML = `<div class="sky">${SCENE}<div class="who you"><h3>You</h3><div class="pts">${d.a.score}</div><small class="pw">${me.name}: ${me.pow}</small>${plus(d.a)}</div>
-  <div class="who he"><h3>${f.n}</h3><div class="pts">${d.b.score}</div><small class="pw">${he.name}: ${he.pow}${(f.d === 'portals' || f.d === 'demons') && !d.b.power ? ' (used)' : ''}</small>${plus(d.b)}<div class="hold" title="The cards he still has">${holds(d.b.hand)}</div></div>
+  const hand = d.a.hand.filter(c => c !== g.mc), gone = g.foe.deck.split(' ').map((k, i) => ({ kind: k, rank: i + 1 }));
+  main.innerHTML = `<div class="sky">${SCENE}<div class="who you"><h3>You</h3><div class="pts">${d.a.score}</div>${note(d.a)}</div>
+  <div class="who he"><h3>${f.n}</h3><div class="pts">${d.b.score}</div>${note(d.b)}<div class="hold" title="The cards the other player still has">${gone.map(c => { const has = d.b.hand.some(x => x.rank === c.rank); return `<i class="${has ? '' : 'gone'}" style="${has ? `background:${INFO[c.kind].c};color:#fff;outline:1px solid ${RCOL[KINDS[c.kind].rarity]}` : ''}" title="${nameOf(c)}, ${INFO[c.kind].name}">${base(c)}</i>`; }).join('')}</div></div>
   <div class="moonbox">${g.risen === d.moons.length ? MOON : MOON.replace('<svg', '<svg class="new"')}<b>${d.pot.length ? worth(d) : g.last || ''}</b><span>${d.pot.length > 1 ? d.pot.length + ' moons together' : ''}</span></div>
-  ${slot('you', d.a.deck, g.mc, shown || g.phase === 'down', '')}${slot('he', f.d, g.hc, shown, '')}<div class="say" role="status">${g.say}</div></div>
+  ${slot('you', g.mc, true, g.va)}${slot('he', g.hc, up || peek, g.vb)}<div class="say" role="status">${g.say}</div></div>
   <div class="strip"><span class="dim">Moons still to rise</span>${g.all.map(m => `<i class="${d.moons.includes(m) ? '' : 'gone'}">${m}</i>`).join('')}</div>
-  ${g.phase === 'portal' ? `<div class="under"><p>${f.n}’s card wins. Your portal changes your ${RANK[g.mc]} for a card up to 2 higher, once a duel.</p>${g.swaps.map(c => `<button data-swap="${c}">Play the ${RANK[c]}</button>`).join('')}<button class="plain" data-swap="0">Keep the ${RANK[g.mc]}</button></div>`
-    : `<div class="hand${hand.length < 9 ? ' n8' : ''}">${hand.map(c => `<button class="card" data-card="${c}" aria-label="${RANK[c]} of ${me.name}" ${g.phase === 'choose' ? '' : 'disabled'}>${face(d.a.deck, c)}</button>`).join('')}</div>
-  <div class="under"><p class="dim"><b class="gold">${me.pow}.</b> ${me.does}</p>${d.a.deck === 'demons' ? `<button id="curse" class="${g.curse ? 'on' : 'plain'}" ${d.a.power && g.phase === 'choose' ? '' : 'disabled'}>${d.a.power ? g.curse ? 'Curse is ready' : 'Use the curse' : 'Curse used'}</button>` : ''}<button class="plain" id="quit">Give up</button></div>`}`;
+  <div class="hand n8">${hand.map(c => `<button class="card" data-card="${c.rank}" aria-label="${nameOf(c)}, strength ${base(c)}. ${powerOf(c)}" ${g.phase === 'choose' ? '' : 'disabled'}>${face(c)}</button>`).join('')}</div>
+  <div class="under"><p class="dim" id="tip">Point at a card to read what it does. The colors by the other player\u2019s name are the cards still to come.</p><button class="plain" id="quit">Give up</button></div>`;
   g.risen = d.moons.length;
-  main.querySelectorAll('[data-card]').forEach(b => b.onclick = () => choose(+b.dataset.card));
-  main.querySelectorAll('[data-swap]').forEach(b => b.onclick = () => { const c = +b.dataset.swap; if (c) { g.mc = c; d.a.power = false; g.say = `Your portal brings the ${RANK[c]}.`; } g.phase = 'up'; draw(); later(end, c ? 900 : 200); });
-  if ($('curse')) $('curse').onclick = () => { g.curse = !g.curse; draw(); };
-  if ($('quit')) $('quit').onclick = () => { stop(); g = null; draw(); };
+  main.querySelectorAll('[data-card]').forEach(b => { const c = hand.find(x => x.rank === +b.dataset.card), t = () => { $('tip').innerHTML = `<b class="gold">${nameOf(c)}</b>, ${RARITY[KINDS[c.kind].rarity].toLowerCase()}. ${powerOf(c)}${KINDS[c.kind].beats ? ` Strong against ${INFO[KINDS[c.kind].beats].name}.` : ''}`; }; b.onmouseenter = b.onfocus = t; b.onclick = () => choose(c.rank); });
+  $('quit').onclick = () => { stop(); g = null; draw(); };
+}
+function info(c, more) { return `<div class="panel info">${c ? `<span class="card">${face(c)}</span><div><h3>${nameOf(c)}</h3><p style="color:${RCOL[KINDS[c.kind].rarity]}">${RARITY[KINDS[c.kind].rarity]}, ${RANK[c.rank]} of ${INFO[c.kind].name}, strength ${base(c)}</p><p>${powerOf(c)}${KINDS[c.kind].beats ? ` Strong against ${INFO[KINDS[c.kind].beats].name}.` : ''}</p>${more || ''}</div>` : `<p class="dim">${more}</p>`}</div>`; }
+function builder() {
+  const total = mine().reduce((n, c) => n + base(c), 0);
+  main.innerHTML = `<div class="build">${info(look, look ? '' : `Eight cards, one of each number, any kinds you like, and one hero at most. Your deck: ${total} strength, strong against ${strongIn().map(k => INFO[k].name).join(', ') || 'nothing yet'}.`)}<div class="pick"><button class="plain" id="best">Strongest cards</button><button class="plain" id="none">Empty the deck</button></div>${R8.map(r => `<div class="panel slot"><h3>${RANK[r]}</h3>${HUNT.map(k => { const c = card(k, r), h = has(c); return `<button class="card${save.deck[r - 1] === k ? ' in' : ''}" data-put="${k} ${r}" ${h ? '' : 'disabled'} aria-label="${nameOf(c)}${h ? '' : ', not found yet'}">${face(c)}</button>`; }).join('')}</div>`).join('')}</div>`;
+  main.querySelectorAll('[data-put]').forEach(b => b.onclick = () => { const [k, r] = b.dataset.put.split(' '); if (k === 'heroes') save.deck = save.deck.map(x => x === 'heroes' ? 'practice' : x); save.deck[r - 1] = k; look = card(k, +r); keep(); draw(); main.querySelector(`[data-put="${k} ${r}"]`).focus({ preventScroll: true }); });
+  $('best').onclick = () => { save.deck = R8.map(r => HUNT.filter(k => k !== 'heroes' && has(card(k, r))).pop()); const h = R8.filter(r => has(card('heroes', r))).pop(); if (h) save.deck[h - 1] = 'heroes'; look = null; keep(); draw(); };
+  $('none').onclick = () => { save.deck = R8.map(() => 'practice'); look = null; keep(); draw(); };
 }
 function book() {
-  main.innerHTML = `<div class="book"><p class="dim" style="margin:0">The professor keeps your cards here, so they take no room in your bags. A whole deck earns its trinket, and you keep the cards to play with.</p>${FOES.map(o => { const i = INFO[o.d], own = save.won.includes(o.d), t = save.trinkets.includes(o.d); return `<div class="panel deck"><div><h3>${i.name}</h3><small>${own ? '8 of 8 cards' : `0 of 8. Win it from ${o.n}`}</small></div><div class="set">${[1, 2, 3, 4, 5, 6, 7, 8].map(r => `<span class="card${own ? '' : ' no'}">${face(o.d, r)}</span>`).join('')}</div><div class="tk"><b class="gold">Darkmoon Card: ${i.tk}</b><small>${i.fx}</small><button data-tk="${o.d}" ${own && !t ? '' : 'disabled'}>${t ? 'You have it' : own ? 'Get the trinket' : 'Needs the whole deck'}</button></div></div>`; }).join('')}</div>`;
-  main.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { save.trinkets.push(b.dataset.tk); keep(); draw(); });
+  const c = look, own = c && has(c);
+  main.innerHTML = `<div class="build">${info(c, c ? own ? '<p class="good">You have it.</p>' : `<p class="gold">${INFO[c.kind].where}</p><p>The professor says: \u201c${INFO[c.kind].hint}\u201d</p><button id="found">Test: find this card</button>` : 'Click a card you miss, and the professor gives you a hint. These hints are only examples. Finding all 72 earns the second reward.')}${HUNT.slice(1).map(k => { const n = R8.filter(r => has(card(k, r))).length; return `<div class="panel col"><div><h3 style="color:${RCOL[KINDS[k].rarity]}">${INFO[k].name}</h3><small>${RARITY[KINDS[k].rarity]}, ${n} of 8. ${INFO[k].where}</small></div><div class="set">${R8.map(r => { const x = card(k, r); return `<button class="card${has(x) ? '' : ' no'}" data-look="${k} ${r}" aria-label="${nameOf(x)}${has(x) ? '' : ', missing'}">${face(x)}</button>`; }).join('')}</div></div>`; }).join('')}</div>`;
+  main.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { const [k, r] = b.dataset.look.split(' '); look = card(k, +r); draw(); scrollTo({ top: 0 }); });
+  if ($('found')) $('found').onclick = () => { save.have.push(id(c)); keep(); draw(); };
 }
 function draw() {
-  $('tPlay').className = view === 'play' ? '' : 'plain'; $('tCards').className = view === 'cards' ? '' : 'plain';
-  $('tCards').textContent = `My cards (${save.won.length * 8} of 64)`;
-  if (view === 'cards') book(); else if (g) table(); else lobby();
+  for (const [b, v] of [['tPlay', 'play'], ['tDeck', 'deck'], ['tCards', 'cards']]) $(b).className = view === v ? '' : 'plain';
+  $('tCards').textContent = `Collection (${save.have.length} of 72)`;
+  if (view === 'cards') book(); else if (view === 'deck') builder(); else if (g) table(); else lobby();
 }
-$('tPlay').onclick = () => { view = 'play'; draw(); }; $('tCards').onclick = () => { view = 'cards'; draw(); };
-$('tAll').onclick = () => { save.won = FOES.map(o => o.d); keep(); draw(); };
-$('tNew').onclick = () => { stop(); g = null; view = 'play'; save = { won: [], trinkets: [], mine: 'practice', foe: 0, wins: 0 }; keep(); draw(); };
-addEventListener('keydown', e => { if (view !== 'play' || !g || e.ctrlKey || e.metaKey) return; const n = +e.key; if (n >= 1 && n <= 8) choose(n); else if (n === 9 && $('curse')) $('curse').click(); });
-const hot = window.claude?.hot; hot?.snapshot?.(() => ({ save, view }));
-const start = s => { if (s?.save) { save = s.save; view = s.view || 'play'; } draw(); };
+for (const [b, v] of [['tPlay', 'play'], ['tDeck', 'deck'], ['tCards', 'cards']]) $(b).onclick = () => { view = v; look = null; draw(); };
+$('tAll').onclick = () => { save.have = HUNT.slice(1).flatMap(k => R8.map(r => k + r)); keep(); draw(); };
+$('tNew').onclick = () => { stop(); g = null; look = null; view = 'play'; save = FRESH(); keep(); draw(); };
+addEventListener('keydown', e => { if (view === 'play' && g && !e.ctrlKey && !e.metaKey && +e.key >= 1 && +e.key <= 8) choose(+e.key); });
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ save2: save, view }));
+const start = s => { if (s?.save2) { save = s.save2; view = s.view || 'play'; } draw(); };
 hot?.ready ? hot.ready(start) : start(hot?.data);
 }
 </script></body></html>
