@@ -2491,3 +2491,20 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Installed: mangosd.exe 2a0d3a2b (mangosd.before-leather.exe 739c013d), 033_auction_house.sql ebbca046
     (server\033_auction_house.sql.before-leather 379a26d9).
   - Next: the professions revamp. Still to see in play: bought gear stays gone after logging in again.
+
+## 2026-12-26 (23:10) - disenchanting fixed, 5 skill points: INSTALLED. Professions revamp: concept sent, NOT BUILT
+  - Bug (user: a disenchanted item "doesn't go away"): when the last thing is taken Loot::SendItem closes the window from the server
+    and benilla answers with no CMSG_LOOT_RELEASE, so Loot::Release, which destroys the item, never ran. HandleAutostoreLootItemOpcode
+    now calls it for item loot (disenchanting, clams, boxes).
+  - Skill gain 10 -> 5: SkillGain.Crafting, SkillGain.Gathering, Zelda.FishingSkillGain in mangosd.conf (and the code default, and the workflow).
+  - Installed: mangosd.exe d42b571f (mangosd.before-disenchant.exe 2a0d3a2b), mangosd.conf 21aa6421 (.before-skill5 f6f72544).
+  - Professions, the user's rules: professions leave the spellbook; crafting only at a profession trainer (outside only mining, herbs,
+    fishing); own window with categories, sections by character level and skill, what can be made and learned; the dungeon goblin
+    (Beedle 190650) trains every profession, with his own window (professions + his shop); no exclusive specialties (sword/axe/
+    hammer/armor smith, gnome/goblin). "Better idea" (22:56): recipes STILL DROP (this replaces "beat the dungeon"); the trainer has a
+    section of every missing recipe that can be found; any recipe can be learned at any profession skill. (22:59) gathering stays
+    bound to the profession skill (CanOpenLock already does that: nothing to change).
+  - Pictures: solo-wow/tools/profession_render/render_professions.py -> professions_trainer_concept.png, professions_goblin_concept.png.
+    recipe_sources.py, recipe_finds.py: 833 recipes make something still in the game; 199 only drop from enemies, 141 of them under 2% a kill
+    at best (74 under 0.5%); about 60 have no source at all.
+  - Asked: does making still need the skill?; a dungeon's boss drops a missing recipe; disenchanting anywhere or at trainers only.

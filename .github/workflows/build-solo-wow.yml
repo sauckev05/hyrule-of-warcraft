@@ -242,9 +242,9 @@ jobs:
           # every profession can be learned, not just two
           $c = $c -replace '^MaxPrimaryTradeSkill\s*=.*', 'MaxPrimaryTradeSkill = 9'
           # professions level ten times faster, and old recipes and nodes still give points
-          $c = $c -replace '^SkillGain\.Crafting\s*=.*', 'SkillGain.Crafting = 10'
+          $c = $c -replace '^SkillGain\.Crafting\s*=.*', 'SkillGain.Crafting = 5'
           $c = $c -replace '^SkillGain\.Weapon\s*=.*', 'SkillGain.Weapon = 5'
-          $c = $c -replace '^SkillGain\.Gathering\s*=.*', 'SkillGain.Gathering = 10'
+          $c = $c -replace '^SkillGain\.Gathering\s*=.*', 'SkillGain.Gathering = 5'
           $c = $c -replace '^SkillChance\.Yellow\s*=.*', 'SkillChance.Yellow = 100'
           $c = $c -replace '^SkillChance\.Green\s*=.*', 'SkillChance.Green  = 100'
           $c = $c -replace '^SkillChance\.Grey\s*=.*', 'SkillChance.Grey   = 100'
@@ -315,7 +315,7 @@ jobs:
           $c += 'Zelda.ChestBoEChance = 50'
           $c += 'Zelda.RedSwingTrail = 1'
           $c += 'Zelda.PassiveBattleShout = 1'
-          $c += 'Zelda.FishingSkillGain = 10'
+          $c += 'Zelda.FishingSkillGain = 5'
           $c += 'Zelda.SellPriceRate = 5'
           $c += 'Zelda.QuestItemsAlwaysDrop = 1'
           $c += 'Zelda.RangedDamageRate = 2'
