@@ -2275,7 +2275,7 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..7eeddc39b
+index 000000000..4d286f4d0
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
 @@ -0,0 +1,11311 @@
@@ -4842,7 +4842,7 @@ index 000000000..7eeddc39b
 +
 +uint32 ZeldaFishingSkillGain()
 +{
-+    static uint32 const gain = uint32(std::max(0, sConfig.GetIntDefault("Zelda.FishingSkillGain", 10)));
++    static uint32 const gain = uint32(std::max(0, sConfig.GetIntDefault("Zelda.FishingSkillGain", 5)));
 +    return gain;
 +}
 +
@@ -15955,7 +15955,7 @@ index 0bde155d8..3e7dbf632 100644
      }
  
 diff --git a/src/game/Loot/LootHandler.cpp b/src/game/Loot/LootHandler.cpp
-index 4cf05c5e6..0f22d950a 100644
+index 4cf05c5e6..15eae0d25 100644
 --- a/src/game/Loot/LootHandler.cpp
 +++ b/src/game/Loot/LootHandler.cpp
 @@ -17,6 +17,7 @@
@@ -15966,7 +15966,22 @@ index 4cf05c5e6..0f22d950a 100644
  #include "Server/WorldPacket.h"
  #include "Log/Log.h"
  #include "Entities/Player.h"
-@@ -153,6 +154,9 @@ void WorldSession::HandleLootOpcode(WorldPacket& recv_data)
+@@ -68,7 +69,14 @@ void WorldSession::HandleAutostoreLootItemOpcode(WorldPacket& recv_data)
+     if (result == EQUIP_ERR_OK && lguid.IsItem())
+     {
+         if (Item* item = _player->GetItemByGuid(lguid))
++        {
+             item->SetLootState(ITEM_LOOT_CHANGED);
++            // Zelda of Warcraft: the last thing taken, the server closes the window itself (Loot::SendItem) and the
++            // client answers nothing, so what a closing window does is done here: a disenchanted item is destroyed
++            // (it stayed and could be disenchanted again and again), and so is an emptied clam or box
++            if (item->m_loot && item->m_loot->IsLootedFor(_player))
++                item->m_loot->Release(_player);
++        }
+     }
+ }
+ 
+@@ -153,6 +161,9 @@ void WorldSession::HandleLootOpcode(WorldPacket& recv_data)
          }
      }
  
