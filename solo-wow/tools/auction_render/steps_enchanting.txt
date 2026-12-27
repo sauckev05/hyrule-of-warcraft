@@ -1,0 +1,17 @@
+say ZPROF:T:333
+LIST
+items
+tick 0.3
+shot ench
+lua local r for _,f in pairs({ZeldaProfessionFrame:GetChildren()}) do for _,g in pairs({f:GetChildren()}) do if g.label and g.label:GetText()=="Disenchant" and g.cat then r=g end end end this=r r:GetScript("OnClick")()
+say ZPROF:Q:255:24:2099:3:Eaglehorn Long Bow~19:3:5267:3:Scarlet Kris
+tick 0.3
+shot dust
+click 1010 566
+shot dustsure
+click 1010 566
+say ZPROF:S:333^290^300
+say ZPROF:F:Eaglehorn Long Bow is now dust. +5 skill.
+say ZPROF:Q:19:3:5267:3:Scarlet Kris
+tick 0.3
+shot dusted

@@ -1,0 +1,22 @@
+say ZPROF:T:164
+shot waiting
+LIST
+items
+tick 0.3
+say ZPROF:D:16985^sTwo-handed sword, level 51^t100-200 damage, speed 4^hAgainst your Ironfoe^g+3.9 damage per second^r-2 Agility
+items
+tick 0.3
+shot make
+click 300 280
+items
+tick 0.3
+click 460 144
+items
+tick 0.3
+shot learn
+click 560 144
+items
+tick 0.3
+shot missing
+lua local b for _,f in pairs({ZeldaProfessionFrame:GetChildren()}) do for _,g in pairs({f:GetChildren()}) do if g.label and g.label:GetText()=="Show on the map" then b=g end end end this=b b:GetScript("OnClick")() return tostring(ZeldaRecipePin and ZeldaRecipePin:IsVisible())
+shot map

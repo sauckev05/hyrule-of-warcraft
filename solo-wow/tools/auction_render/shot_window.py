@@ -6,7 +6,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageChops
 from fontTools.ttLib import TTFont
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
 from mpq import Archive
-SOCK, DB, UI, BIN, OUT, STEPS = sys.argv[1:7]
+SOCK, DB, UI, BIN, OUT, STEPS = sys.argv[1:7]; WHAT = sys.argv[7] if len(sys.argv) > 7 else 'auction'
+ADDON = ','.join(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../package/addons/ZeldaHUD', f) for f in ('widgets.lua', WHAT + '.lua'))
 DATA = '/mnt/user-data/uploads/New folder/SoloCraft 1.12.1/Data/'
 ARCH = [Archive(DATA + n) for n in ('patch-Z.MPQ', 'patch-2.MPQ', 'dbc.MPQ', 'interface.MPQ')]
 def chain(p):
@@ -35,9 +36,26 @@ for r in q:
     if cur and len(cur) + len(one) > 1400: lines.append('say ' + cur); cur = ''
     cur += ('~' if cur else 'ZAUCTION:L:') + one
 lines += ['say ' + cur, 'say ZAUCTION:E:']
+if WHAT == 'professions':
+    # the lines ZeldaProfessions.cpp sends, for Blacksmithing (164) or whatever SKILL is
+    SKILL = int(os.environ.get('SKILL', 164)); KNOW = set(os.environ.get('KNOW', '').split(',')); waived = {(a, b) for a, b in rows('select spell,item from zelda_waived_reagent')}
+    ex = ','.join(f's.Reagent{i},s.ReagentCount{i}' for i in range(1, 9)); used = set(); items = {}
+    lines = [f'say ZPROF:B:{SKILL}^{os.environ.get("VALUE", 285)}^300^' + {164: 'Blacksmithing', 333: 'Enchanting', 171: 'Alchemy', 202: 'Engineering', 197: 'Outfitting'}.get(SKILL, '?')]; cur = ''
+    for r in rows(f"select r.spell,r.cat,r.need,r.how,r.cost,ifnull(p.Quality,1),r.chance,r.continent,r.x,r.y,r.who,r.place,r.zone,s.Effect1,s.EffectItemType1,s.EffectBasePoints1+1,s.SpellName,{ex} from zelda_recipe r join spell_template s on s.Id=r.spell left join item_template p on p.entry=r.paper where r.skill={SKILL} order by r.cat,r.need,r.spell"):
+        mats = [(r[17 + 2 * k], r[18 + 2 * k]) for k in range(8) if r[17 + 2 * k] not in ('0', '-1') and (r[0], r[17 + 2 * k]) not in waived]; used |= {m for m, _ in mats}
+        it = rows(f'select name,Quality,RequiredLevel,displayid from item_template where entry={r[14]}')[0] if r[13] == '24' else None
+        known = r[3] == '0' or r[0] in KNOW or (r[3] == '1' and int(r[2]) % 3 == 0) or (r[3] in '34' and int(r[2]) % 2 == 1)
+        one = '^'.join(map(str, (r[0], r[1], r[2], r[3], r[4], int(known), it[1] if it else r[5], it[2] if it else 0, 0, r[14] if it else 0, r[15] if it else 1, r[6], r[7], r[8], r[9], r[10], r[11], r[12], 0, ','.join(f'{a}:{b}' for a, b in mats), it[0] if it else r[16])))
+        if it: items[r[14]] = it
+        if cur and len(cur) + len(one) > 1400: lines.append('say ' + cur); cur = ''
+        cur += ('~' if cur else 'ZPROF:L:') + one
+    lines += ['say ' + cur, 'say ZPROF:H:' + ','.join(f'{m}:{(int(m) * 7) % 45}' for m in sorted(used)), 'say ZPROF:E:']
+    for m in used: items[m] = rows(f'select name,Quality,RequiredLevel,displayid from item_template where entry={m}')[0]
+    with open(OUT + '/items.tsv', 'w') as t:
+        for e, x in items.items(): t.write('\t'.join([e, x[0], x[1], icon.get(int(x[3]), ''), '']) + '\n')
 steps = open(STEPS).read().replace('LIST\n', '\n'.join(lines) + '\n')
 open(OUT + '/steps.txt', 'w').write(steps)
-p = subprocess.run([BIN, UI, OUT + '/adv.tsv', OUT + '/items.tsv', os.path.join(HERE, '../../package/addons/ZeldaHUD/auction.lua'), OUT + '/steps.txt', OUT + '/shot_'], capture_output=True, text=True)
+p = subprocess.run([BIN, UI, OUT + '/adv.tsv', OUT + '/items.tsv', ADDON, OUT + '/steps.txt', OUT + '/shot_'], capture_output=True, text=True)
 print(p.stdout[-6000:], p.stderr[-1500:])
 K = 1.5; cache = {}
 def blp(path):

@@ -1,0 +1,17 @@
+say ZPROF:T:171
+LIST
+items
+tick 0.3
+lua local a, m for _,f in pairs({ZeldaProfessionFrame:GetChildren()}) do for _,g in pairs({f:GetChildren()}) do if g.label and g.label:GetText()=="All" then a=g end end end this=a a:GetScript("OnClick")()
+shot all
+click 1010 566
+say ZPROF:P:11478^5^2000
+tick 1.0
+shot working
+say ZPROF:S:171^295^300
+say ZPROF:F:Elixir is done. +10 skill.
+say ZPROF:P:0^0^0
+tick 0.3
+shot made
+say ZPROF:X:
+lua return tostring(ZeldaProfessionFrame:IsVisible())

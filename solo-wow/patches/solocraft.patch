@@ -2164,10 +2164,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..16dafec5d 100644
+index ffa25ba3d..764cf2bfa 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,29 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,30 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2194,14 +2194,15 @@ index ffa25ba3d..16dafec5d 100644
 +        { "zlock",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaLockCommand,           "", nullptr },
 +        { "zjump",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaJumpAttackCommand,     "", nullptr },
 +        { "zauction",       SEC_PLAYER,         false, &ChatHandler::HandleZeldaAuctionCommand,        "", nullptr },
++        { "zprof",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaProfessionCommand,     "", nullptr },
          { "guid",           SEC_GAMEMASTER,     false, &ChatHandler::HandleGUIDCommand,                "", nullptr },
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..389960df1 100644
+index 00fde0a85..fd6d4def7 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,30 @@ class ChatHandler
+@@ -679,6 +679,31 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2229,6 +2230,7 @@ index 00fde0a85..389960df1 100644
 +        bool HandleZeldaLockCommand(char* args);
 +        bool HandleZeldaJumpAttackCommand(char* args);
 +        bool HandleZeldaAuctionCommand(char* args);
++        bool HandleZeldaProfessionCommand(char* args);
          bool HandleTaxiCheatCommand(char* args);
          bool HandleWhispersCommand(char* args);
          bool HandleWhisperRestrictionCommand(char* args);
@@ -2275,10 +2277,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..4d286f4d0
+index 000000000..64e918748
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,11311 @@
+@@ -0,0 +1,11335 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -4333,6 +4335,7 @@ index 000000000..4d286f4d0
 +        ZeldaShardsToScreen(player);
 +    }
 +
++    ZeldaProfessionUpdate(player);              // the trainer at work for him
 +    ZeldaRaidDisarmUpdate(player, state);       // a raid boss throws his weapon away (disarm, stage 3)
 +    ZeldaDaggerUpdate(player, state);           // dagger mode (disarm, stage 1)
 +    // the dagger's stats count while it is the weapon (Zelda.DaggerStatsAlways: with a sword in hand too)
@@ -7327,6 +7330,38 @@ index 000000000..4d286f4d0
 +        chat.SendSysMessage("ZAUCTION:E:");
 +    }
 +
++    // a piece of gear's numbers, and against the one he wears
++    std::string AuctionGearLines(Player* player, ZeldaAuctionThing const& thing, ItemPrototype const* proto)
++    {
++        std::ostringstream ss;
++        auto const mine = AuctionNumbers(proto);
++        if (proto->Class == ITEM_CLASS_WEAPON)
++            ss << "^t" << uint32(proto->Damage[0].DamageMin) << "-" << uint32(proto->Damage[0].DamageMax) << " damage, speed "
++               << AuctionNumber(float(proto->Delay) / 1000.0f);
++        for (size_t i = 0; i < mine.size(); ++i)
++            if (mine[i].second != 0.0f)
++                ss << "^t" << (i > 2 && mine[i].second > 0.0f ? "+" : "") << AuctionNumber(mine[i].second) << " " << mine[i].first;
++        if (Item* worn = AuctionWorn(player, thing))
++        {
++            ss << "^hAgainst your " << worn->GetProto()->Name1;
++            auto const his = AuctionNumbers(worn->GetProto());
++            bool same = true;
++            for (size_t i = 0; i < mine.size(); ++i)
++            {
++                float const diff = mine[i].second - his[i].second;
++                if (std::fabs(diff) < 0.05f)
++                    continue;
++                same = false;
++                ss << (diff > 0.0f ? "^g+" : "^r-") << AuctionNumber(std::fabs(diff)) << " " << mine[i].first;
++            }
++            if (same)
++                ss << "^nThe same numbers";
++        }
++        else
++            ss << "^hYou have nothing in this slot";
++        return ss.str();
++    }
++
 +    void AuctionSendDetail(ChatHandler& chat, Player* player, ZeldaAuctionThing const& thing)
 +    {
 +        ItemPrototype const* proto = ObjectMgr::GetItemPrototype(thing.entry);
@@ -7337,33 +7372,7 @@ index 000000000..4d286f4d0
 +        if (proto->RequiredLevel > 1)
 +            ss << ", level " << proto->RequiredLevel;
 +        if (thing.cat < AUCTION_CAT_GOODS)
-+        {
-+            auto const mine = AuctionNumbers(proto);
-+            if (proto->Class == ITEM_CLASS_WEAPON)
-+                ss << "^t" << uint32(proto->Damage[0].DamageMin) << "-" << uint32(proto->Damage[0].DamageMax) << " damage, speed "
-+                   << AuctionNumber(float(proto->Delay) / 1000.0f);
-+            for (size_t i = 0; i < mine.size(); ++i)
-+                if (mine[i].second != 0.0f)
-+                    ss << "^t" << (i > 2 && mine[i].second > 0.0f ? "+" : "") << AuctionNumber(mine[i].second) << " " << mine[i].first;
-+            if (Item* worn = AuctionWorn(player, thing))
-+            {
-+                ss << "^hAgainst your " << worn->GetProto()->Name1;
-+                auto const his = AuctionNumbers(worn->GetProto());
-+                bool same = true;
-+                for (size_t i = 0; i < mine.size(); ++i)
-+                {
-+                    float const diff = mine[i].second - his[i].second;
-+                    if (std::fabs(diff) < 0.05f)
-+                        continue;
-+                    same = false;
-+                    ss << (diff > 0.0f ? "^g+" : "^r-") << AuctionNumber(std::fabs(diff)) << " " << mine[i].first;
-+                }
-+                if (same)
-+                    ss << "^nThe same numbers";
-+            }
-+            else
-+                ss << "^hYou have nothing in this slot";
-+        }
++            ss << AuctionGearLines(player, thing, proto);
 +        else
 +        {
 +            if (thing.pack > 1)
@@ -7412,6 +7421,23 @@ index 000000000..4d286f4d0
 +        CharacterDatabase.CommitTransaction();
 +        return std::string();
 +    }
++}
++
++std::string ZeldaGearLines(Player* player, ItemPrototype const* proto, uint32 cat)
++{
++    ZeldaAuctionThing const thing = { proto->ItemId, cat, 0, 1, 0 };
++    return AuctionGearLines(player, thing, proto);
++}
++
++std::string ZeldaGearKind(ItemPrototype const* proto, uint32 cat)
++{
++    ZeldaAuctionThing const thing = { proto->ItemId, cat, 0, 1, 1 };
++    return AuctionKind(thing, proto);
++}
++
++uint32 ZeldaGearValue(ItemPrototype const* proto)
++{
++    return proto->Class == ITEM_CLASS_WEAPON ? uint32(AuctionDps(proto) * 10.0f + 0.5f) : proto->Armor;
 +}
 +
 +void ZeldaLoadAuctionShop()
@@ -13592,10 +13618,10 @@ index 000000000..4d286f4d0
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..2febeacbc
+index 000000000..f5584831b
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,408 @@
+@@ -0,0 +1,419 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -13890,6 +13916,17 @@ index 000000000..2febeacbc
 +bool ZeldaAuctionShop();
 +void ZeldaAuctionHello(Player* player, ObjectGuid auctioneer);
 +void ZeldaAuctionForget(uint32 guidLow);
++// the lines of the window's right panel for a piece of gear ("^t..." its numbers, "^h^g^r" against the one worn; cat: the
++// auction house's gear categories, 1-16), its kind ("One-handed sword") and its damage per second x10 or armor
++std::string ZeldaGearLines(Player* player, ItemPrototype const* proto, uint32 cat);
++std::string ZeldaGearKind(ItemPrototype const* proto, uint32 cat);
++uint32 ZeldaGearValue(ItemPrototype const* proto);
++// Professions (ZeldaProfessions.cpp, zelda_recipe): made and learned with a trainer only, in the addon's window (.zprof)
++void ZeldaLoadRecipes();
++bool ZeldaProfessionTrainer(Player* player, Creature* trainer);  // true: the window opened, no stock trainer list
++bool ZeldaCraftElsewhere(Player* player, SpellEntry const* spell); // true: only a trainer makes that
++void ZeldaRecipeLoot(Loot* loot, Creature* victim, Player* player);
++void ZeldaProfessionUpdate(Player* player);
 +
 +// Zelda of Warcraft: whether heroes regain health on their own (Zelda.NaturalHealthRegen, 0)
 +bool ZeldaNaturalHealthRegen();
@@ -14004,6 +14041,754 @@ index 000000000..2febeacbc
 +void ZeldaHeroFirstLogin(Player* player);
 +
 +#endif
+diff --git a/src/game/Chat/ZeldaProfessions.cpp b/src/game/Chat/ZeldaProfessions.cpp
+new file mode 100644
+index 000000000..034899754
+--- /dev/null
++++ b/src/game/Chat/ZeldaProfessions.cpp
+@@ -0,0 +1,742 @@
++/*
++ * Zelda of Warcraft: professions (user, 2026-12-26). Things are made and recipes learned with a profession trainer, in his
++ * own window (ZeldaHUD/professions.lua); outside, the hero only gathers, mines, skins and fishes. The trainer does the work
++ * with his own tools, so no hammer, rod, anvil or forge is needed. A hero has every profession at once: each comes with the
++ * first visit to its trainer, and its limit grows with his level (75, 150 at 10, 225 at 20, 300 at 35). Any recipe can be
++ * learned at any skill; making the thing takes the skill. Every point gain is SkillGain.Crafting, twice that the first time
++ * a thing is made. Outfitting is tailoring's skill line (197) with the leatherworking that is left.
++ *
++ * World table zelda_recipe (build_professions.py); character table zelda_recipe_made (what he made before).
++ *
++ * The window asks with ".zprof list <skill> | look <spell> | make <spell> <count> | stop | learn <spell> | bag | dust <bag> <slot> <entry>"
++ * and hears hidden "ZPROF:" lines:
++ *   T:<skill>,<skill>...                      a trainer of these professions was spoken to: open
++ *   X:                                        he is too far away: close
++ *   B:<skill>^<value>^<limit>^<name>          a list begins
++ *   L:<recipe>~<recipe>...                    spell^cat^need^how^cost^known^quality^level^value^item^count^chance^continent^x^y^
++ *                                             who^place^zone^paper held^entry:count,entry:count...^name
++ *   H:<entry>:<count>,...                     how many of each material he has
++ *   E:                                        the list is whole
++ *   D:<spell>^<kind><text>^...                the panel's lines, as the auction house's
++ *   Q:<bag>:<slot>:<entry>:<quality>:<name>~...   what in his bags can be disenchanted
++ *   P:<spell>^<still to make>^<ms>            the trainer works on one
++ *   F:<text>                                  done (or why not)
++ *   S:<skill>^<value>^<limit>                 the skill now
++ */
++
++#include <algorithm>
++#include <cmath>
++#include <map>
++#include <mutex>
++#include <set>
++#include <sstream>
++#include <string>
++#include <unordered_map>
++#include <vector>
++#include "Common.h"
++#include "Entities/Player.h"
++#include "Entities/Creature.h"
++#include "Entities/Item.h"
++#include "Entities/Bag.h"
++#include "Entities/GossipDef.h"
++#include "Chat/Chat.h"
++#include "Chat/ZeldaCommands.h"
++#include "Config/Config.h"
++#include "Database/DatabaseEnv.h"
++#include "Globals/ObjectMgr.h"
++#include "Log/Log.h"
++#include "Loot/LootMgr.h"
++#include "Server/DBCStores.h"
++#include "Server/SQLStorages.h"
++#include "Server/WorldSession.h"
++#include "Spells/SpellMgr.h"
++#include "Util/Timer.h"
++#include "World/World.h"
++
++namespace
++{
++    struct ZeldaRecipe
++    {
++        uint32 spell, skill, cat, need, how, cost, paper, home, chance, continent;
++        float x, y;
++        std::string who, place, zone;
++    };
++    enum { HOW_START = 0, HOW_TRAINER = 1, HOW_ENEMY = 2, HOW_VENDOR = 3, HOW_QUEST = 4, HOW_CHEST = 5 };
++
++    std::vector<ZeldaRecipe> s_recipes;
++    std::unordered_map<uint32, size_t> s_bySpell;
++    std::unordered_multimap<uint32, size_t> s_byHome;
++
++    uint32 const SPELL_DISENCHANT = 13262;
++    uint32 const SKILL_OUTFITTING = 197;
++    uint32 const SKILL_LEATHER = 165;
++    uint32 const CAT_GEAR_LAST = 16;                    // the auction house's gear categories
++    uint32 const WORK_MS = 2000;                        // the first thing of a batch
++    uint32 const WORK_MORE_MS = 1000;                   // and each after it
++    float const TRAINER_REACH = 8.0f;
++
++    struct Profession { uint32 skill; char const* name; uint32 ranks[4]; uint32 emote; };
++    Profession const PROFESSIONS[] = {
++        { 164, "Blacksmithing", { 2018, 3100, 3538, 9785 },   EMOTE_STATE_WORK },
++        { 202, "Engineering",   { 4036, 4037, 4038, 12656 },  EMOTE_STATE_USESTANDING },
++        { 171, "Alchemy",       { 2259, 3101, 3464, 11611 },  EMOTE_STATE_USESTANDING },
++        { 333, "Enchanting",    { 7411, 7412, 7413, 13920 },  EMOTE_STATE_SPELLPRECAST },
++        { 197, "Outfitting",    { 3908, 3909, 3910, 12180 },  EMOTE_STATE_USESTANDING },
++        { 186, "Mining",        { 2575, 2576, 3564, 10248 },  EMOTE_STATE_WORK },
++        { 185, "Cooking",       { 2550, 3102, 3413, 18260 },  EMOTE_STATE_USESTANDING },
++        { 129, "First Aid",     { 3273, 3274, 7924, 10846 },  EMOTE_STATE_USESTANDING },
++        { 182, "Herbalism",     { 2366, 2368, 3570, 11993 },  EMOTE_STATE_USESTANDING },
++        { 393, "Skinning",      { 8613, 8617, 8618, 10768 },  EMOTE_STATE_USESTANDING },
++        { 356, "Fishing",       { 7620, 7731, 7732, 18248 },  EMOTE_STATE_USESTANDING },
++    };
++    uint32 const RANK_LEVEL[4] = { 1, 10, 20, 35 };
++
++    struct ProfState
++    {
++        ObjectGuid trainer;
++        uint32 skill = 0;                               // the profession the window shows
++        bool open = false;
++        uint32 lookedAt = 0;                            // the last check that he still stands by the trainer
++        uint32 making = 0;                              // the spell the trainer works on
++        uint32 left = 0;
++        uint32 doneAt = 0;
++        uint32 made = 0;                                // of this batch
++        std::set<uint32> madeBefore;                    // read from the character table once
++        bool madeRead = false;
++    };
++    std::mutex s_profLock;
++    std::unordered_map<uint32, ProfState> s_prof;       // by hero guid low; entries are never erased
++
++    ProfState& ProfOf(Player const* player)
++    {
++        std::lock_guard<std::mutex> lock(s_profLock);
++        return s_prof[player->GetGUIDLow()];
++    }
++
++    Profession const* ProfessionOf(uint32 skill)
++    {
++        if (skill == SKILL_LEATHER)
++            skill = SKILL_OUTFITTING;
++        for (Profession const& p : PROFESSIONS)
++            if (p.skill == skill)
++                return &p;
++        return nullptr;
++    }
++
++    ZeldaRecipe const* RecipeOf(uint32 spell)
++    {
++        auto itr = s_bySpell.find(spell);
++        return itr == s_bySpell.end() ? nullptr : &s_recipes[itr->second];
++    }
++
++    Creature* TrainerOf(Player* player)
++    {
++        ProfState const& prof = ProfOf(player);
++        if (!prof.trainer || !player->IsInWorld() || !player->IsAlive())
++            return nullptr;
++        Creature* trainer = player->GetMap()->GetCreature(prof.trainer);
++        return trainer && trainer->IsAlive() && trainer->IsWithinDistInMap(player, TRAINER_REACH) ? trainer : nullptr;
++    }
++
++    // the profession is his from the first visit, its limit as his level allows, and what every beginner can make with it
++    void EnsureProfession(Player* player, Profession const& p)
++    {
++        for (int i = 3; i >= 0; --i)
++            if (player->GetLevel() >= RANK_LEVEL[i])
++            {
++                if (!player->HasSpell(p.ranks[i]) || player->GetSkillMaxPure(p.skill) < 75u * (i + 1))
++                {
++                    if (!player->HasSpell(p.ranks[i]))
++                        player->learnSpell(p.ranks[i], false);
++                    if (player->GetSkillMaxPure(p.skill) < 75u * (i + 1))
++                        player->SetSkill(uint16(p.skill), std::max<uint16>(1, player->GetSkillValuePure(uint16(p.skill))), uint16(75 * (i + 1)), uint16(i + 1));
++                }
++                break;
++            }
++        if (p.skill == SKILL_OUTFITTING)                // the leatherworker's experience counts
++            if (uint16 const leather = player->GetSkillValuePure(SKILL_LEATHER))
++                if (leather > player->GetSkillValuePure(SKILL_OUTFITTING))
++                    player->SetSkill(SKILL_OUTFITTING, std::min(leather, player->GetSkillMaxPure(SKILL_OUTFITTING)), player->GetSkillMaxPure(SKILL_OUTFITTING));
++        for (ZeldaRecipe const& r : s_recipes)
++            if (r.skill == p.skill && r.how == HOW_START && !player->HasSpell(r.spell))
++                player->learnSpell(r.spell, false);
++    }
++
++    void Tell(Player* player, std::string const& line)
++    {
++        ChatHandler(player).SendSysMessage(line.c_str());
++    }
++
++    std::vector<std::pair<uint32, uint32>> Materials(SpellEntry const* info)
++    {
++        std::vector<std::pair<uint32, uint32>> out;
++        for (uint32 i = 0; i < MAX_SPELL_REAGENTS; ++i)
++            if (info->Reagent[i] > 0 && info->ReagentCount[i] && !ZeldaReagentWaived(info->Id, uint32(info->Reagent[i])))
++                out.emplace_back(uint32(info->Reagent[i]), info->ReagentCount[i]);
++        return out;
++    }
++
++    void SendSkill(Player* player, uint32 skill)
++    {
++        Tell(player, "ZPROF:S:" + std::to_string(skill) + "^" + std::to_string(player->GetSkillValuePure(uint16(skill))) + "^" + std::to_string(player->GetSkillMaxPure(uint16(skill))));
++    }
++
++    void SendMaterials(Player* player, uint32 skill)
++    {
++        std::set<uint32> all;
++        for (ZeldaRecipe const& r : s_recipes)
++            if (r.skill == skill)
++                if (SpellEntry const* info = sSpellTemplate.LookupEntry<SpellEntry>(r.spell))
++                    for (auto const& m : Materials(info))
++                        all.insert(m.first);
++        std::string line;
++        for (uint32 entry : all)
++        {
++            if (line.size() > 1400)
++            {
++                Tell(player, "ZPROF:H:" + line);
++                line.clear();
++            }
++            line += (line.empty() ? "" : ",") + std::to_string(entry) + ":" + std::to_string(player->GetItemCount(entry, false));
++        }
++        Tell(player, "ZPROF:H:" + line);
++    }
++
++    uint32 ProductOf(SpellEntry const* info)
++    {
++        return info->Effect[EFFECT_INDEX_0] == SPELL_EFFECT_CREATE_ITEM ? info->EffectItemType[EFFECT_INDEX_0] : 0;
++    }
++
++    uint32 ProductCount(Player* player, SpellEntry const* info, ItemPrototype const* proto)
++    {
++        int32 const n = player->CalculateSpellEffectValue(nullptr, info, EFFECT_INDEX_0);
++        return uint32(std::max(1, std::min<int32>(n, std::max<uint32>(1, proto->GetMaxStackSize()))));
++    }
++
++    std::string ProperName(char const* spellName)
++    {
++        std::string name = spellName ? spellName : "";
++        for (size_t at; (at = name.find("  ")) != std::string::npos;)
++            name.erase(at, 1);
++        return name;
++    }
++
++    bool HoldsPaper(Player* player, ZeldaRecipe const& r) { return r.paper && player->GetItemCount(r.paper, true) > 0; }
++
++    void SendList(Player* player, uint32 skill)
++    {
++        Profession const* p = ProfessionOf(skill);
++        if (!p)
++            return;
++        EnsureProfession(player, *p);
++        ProfOf(player).skill = p->skill;
++        Tell(player, "ZPROF:B:" + std::to_string(p->skill) + "^" + std::to_string(player->GetSkillValuePure(uint16(p->skill))) + "^" +
++                     std::to_string(player->GetSkillMaxPure(uint16(p->skill))) + "^" + p->name);
++        std::string line;
++        for (ZeldaRecipe const& r : s_recipes)
++        {
++            if (r.skill != p->skill)
++                continue;
++            SpellEntry const* info = sSpellTemplate.LookupEntry<SpellEntry>(r.spell);
++            if (!info)
++                continue;
++            uint32 const product = ProductOf(info);
++            ItemPrototype const* proto = product ? ObjectMgr::GetItemPrototype(product) : nullptr;
++            if (product && (!proto || ZeldaItemRemoved(product)))
++                continue;
++            ItemPrototype const* paper = r.paper ? ObjectMgr::GetItemPrototype(r.paper) : nullptr;
++            uint32 const quality = proto ? proto->Quality : paper ? paper->Quality : 1;
++            std::ostringstream ss;
++            ss << r.spell << '^' << r.cat << '^' << r.need << '^' << r.how << '^' << r.cost << '^' << (player->HasSpell(r.spell) ? 1 : 0) << '^'
++               << quality << '^' << (proto ? proto->RequiredLevel : 0) << '^' << (proto && r.cat <= CAT_GEAR_LAST ? ZeldaGearValue(proto) : 0) << '^' << product << '^'
++               << (proto ? ProductCount(player, info, proto) : 1) << '^' << r.chance << '^' << r.continent << '^' << r.x << '^' << r.y << '^'
++               << r.who << '^' << r.place << '^' << r.zone << '^' << (HoldsPaper(player, r) ? 1 : 0) << '^';
++            bool first = true;
++            for (auto const& m : Materials(info))
++            {
++                ss << (first ? "" : ",") << m.first << ':' << m.second;
++                first = false;
++            }
++            ss << '^' << (proto ? proto->Name1 : ProperName(info->SpellName[0]).c_str());
++            std::string const one = ss.str();
++            if (!line.empty() && line.size() + one.size() > 1400)
++            {
++                Tell(player, line);
++                line.clear();
++            }
++            line += (line.empty() ? "ZPROF:L:" : "~") + one;
++        }
++        if (!line.empty())
++            Tell(player, line);
++        SendMaterials(player, p->skill);
++        Tell(player, "ZPROF:E:");
++    }
++
++    // the worn item an enchantment goes on (of two weapons, the one that has not got it yet)
++    Item* EnchantTarget(Player* player, SpellEntry const* info)
++    {
++        Item* found = nullptr;
++        for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
++            if (Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
++                if (item->IsFitToSpellRequirements(info))
++                {
++                    if (item->GetEnchantmentId(PERM_ENCHANTMENT_SLOT) != uint32(info->EffectMiscValue[EFFECT_INDEX_0]))
++                        return item;
++                    found = item;
++                }
++        return found;
++    }
++
++    char const* EnchantText(uint32 id)
++    {
++        SpellItemEnchantmentEntry const* enchant = id ? sSpellItemEnchantmentStore.LookupEntry(id) : nullptr;
++        return enchant && enchant->description[0] ? enchant->description[0] : "";
++    }
++
++    void SendDetail(Player* player, ZeldaRecipe const& r)
++    {
++        SpellEntry const* info = sSpellTemplate.LookupEntry<SpellEntry>(r.spell);
++        if (!info)
++            return;
++        uint32 const product = ProductOf(info);
++        ItemPrototype const* proto = product ? ObjectMgr::GetItemPrototype(product) : nullptr;
++        std::ostringstream ss;
++        ss << "ZPROF:D:" << r.spell;
++        if (proto)
++        {
++            if (r.cat <= CAT_GEAR_LAST)
++                ss << "^s" << ZeldaGearKind(proto, r.cat);
++            else
++                ss << "^s" << (proto->ContainerSlots ? std::to_string(proto->ContainerSlots) + " slots" : std::string("Makes ") + std::to_string(ProductCount(player, info, proto)));
++            if (proto->RequiredLevel > 1)
++                ss << ", level " << proto->RequiredLevel;
++            if (r.cat <= CAT_GEAR_LAST)
++                ss << ZeldaGearLines(player, proto, r.cat);
++            else
++                ss << "^tYou have " << player->GetItemCount(product, false);
++        }
++        else
++        {
++            ss << "^sEnchantment^t" << EnchantText(uint32(info->EffectMiscValue[EFFECT_INDEX_0]));
++            if (Item* item = EnchantTarget(player, info))
++            {
++                ss << "^hGoes on your " << item->GetProto()->Name1;
++                std::string const now = EnchantText(item->GetEnchantmentId(PERM_ENCHANTMENT_SLOT));
++                ss << (now.empty() ? std::string("^nNot enchanted yet") : "^rTakes the place of: " + now);
++            }
++            else
++                ss << "^hYou wear nothing it fits";
++        }
++        Tell(player, ss.str());
++    }
++
++    void SendBag(Player* player)
++    {
++        std::string line;
++        auto look = [&](Item* item)
++        {
++            if (!item || !item->GetProto()->DisenchantID || (item->GetProto()->Flags & ITEM_FLAG_NO_DISENCHANT))
++                return;
++            std::ostringstream ss;
++            ss << uint32(item->GetBagSlot()) << ':' << uint32(item->GetSlot()) << ':' << item->GetEntry() << ':' << item->GetProto()->Quality << ':' << item->GetProto()->Name1;
++            if (line.size() + ss.str().size() > 1400)
++            {
++                Tell(player, line);
++                line.clear();
++            }
++            line += (line.empty() ? "ZPROF:Q:" : "~") + ss.str();
++        };
++        for (uint8 slot = INVENTORY_SLOT_ITEM_START; slot < INVENTORY_SLOT_ITEM_END; ++slot)
++            look(player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot));
++        for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
++            if (Bag* pack = dynamic_cast<Bag*>(player->GetItemByPos(INVENTORY_SLOT_BAG_0, bag)))
++                for (uint32 slot = 0; slot < pack->GetBagSize(); ++slot)
++                    look(pack->GetItemByPos(uint8(slot)));
++        Tell(player, line.empty() ? "ZPROF:Q:" : line);
++    }
++
++    void ReadMade(Player* player, ProfState& prof)
++    {
++        if (prof.madeRead)
++            return;
++        prof.madeRead = true;
++        if (auto result = CharacterDatabase.PQuery("SELECT `spell` FROM `zelda_recipe_made` WHERE `guid` = '%u'", player->GetGUIDLow()))
++        {
++            do
++                prof.madeBefore.insert(result->Fetch()[0].GetUInt32());
++            while (result->NextRow());
++        }
++    }
++
++    // the points for making it; how many he got
++    uint32 GainSkill(Player* player, uint32 skill, uint32 spell)
++    {
++        uint32 points = sWorld.getConfig(CONFIG_UINT32_SKILL_GAIN_CRAFTING);
++        ProfState& prof = ProfOf(player);
++        ReadMade(player, prof);
++        if (spell && prof.madeBefore.insert(spell).second)
++        {
++            CharacterDatabase.PExecute("REPLACE INTO `zelda_recipe_made` (`guid`, `spell`) VALUES ('%u', '%u')", player->GetGUIDLow(), spell);
++            points *= 2;                                // the first time (Zelda: user, 2026-12-26)
++        }
++        uint32 const before = player->GetSkillValuePure(uint16(skill));
++        player->UpdateSkillPro(uint16(skill), 1000, uint16(points));
++        return player->GetSkillValuePure(uint16(skill)) - before;
++    }
++
++    // why it cannot be made now, or an empty string
++    std::string WhyNot(Player* player, ZeldaRecipe const& r, SpellEntry const* info)
++    {
++        if (!player->HasSpell(r.spell))
++            return "You don't know that recipe.";
++        if (player->GetSkillValuePure(uint16(r.skill)) < r.need)
++            return "You need " + std::to_string(r.need) + " skill to make that.";
++        if (!player->IsSpellReady(*info))
++            return "That can't be made again yet.";
++        for (auto const& m : Materials(info))
++            if (player->GetItemCount(m.first, false) < m.second)
++                return "You don't have enough materials.";
++        if (uint32 const product = ProductOf(info))
++        {
++            ItemPrototype const* proto = ObjectMgr::GetItemPrototype(product);
++            ItemPosCountVec dest;
++            if (!proto)
++                return "That can't be made.";
++            InventoryResult const result = player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, product, ProductCount(player, info, proto));
++            if (result == EQUIP_ERR_CANT_CARRY_MORE_OF_THIS)
++                return "You can't carry any more of those.";
++            if (result != EQUIP_ERR_OK)
++                return "Your bags are full.";
++        }
++        else if (!EnchantTarget(player, info))
++            return "You wear nothing that enchantment fits.";
++        return std::string();
++    }
++
++    void Rest(Player* player, ProfState& prof)
++    {
++        prof.making = 0;
++        prof.left = 0;
++        if (Creature* trainer = player->IsInWorld() ? player->GetMap()->GetCreature(prof.trainer) : nullptr)
++        {
++            uint32 emote = 0;
++            if (CreatureDataAddon const* addon = trainer->GetCreatureAddon())
++                emote = addon->emote;
++            trainer->HandleEmoteState(emote);           // back to whatever he did before
++        }
++    }
++
++    void MakeOne(Player* player, ProfState& prof, ZeldaRecipe const& r, SpellEntry const* info)
++    {
++        std::string name;
++        if (uint32 const product = ProductOf(info))
++        {
++            ItemPrototype const* proto = ObjectMgr::GetItemPrototype(product);
++            uint32 const count = ProductCount(player, info, proto);
++            ItemPosCountVec dest;
++            for (auto const& m : Materials(info))
++                player->DestroyItemCount(m.first, m.second, true);
++            if (player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, product, count) == EQUIP_ERR_OK)
++                if (Item* item = player->StoreNewItem(dest, product, true, Item::GenerateItemRandomPropertyId(product)))
++                {
++                    if (proto->Class != ITEM_CLASS_CONSUMABLE && proto->Class != ITEM_CLASS_QUEST)
++                        item->SetGuidValue(ITEM_FIELD_CREATOR, player->GetObjectGuid());
++                    player->SendNewItem(item, count, true, true, false);
++                }
++            name = proto->Name1;
++        }
++        else if (Item* item = EnchantTarget(player, info))
++        {
++            for (auto const& m : Materials(info))
++                player->DestroyItemCount(m.first, m.second, true);
++            player->ApplyEnchantment(item, PERM_ENCHANTMENT_SLOT, false);
++            item->SetEnchantment(PERM_ENCHANTMENT_SLOT, uint32(info->EffectMiscValue[EFFECT_INDEX_0]), 0, 0, player->GetObjectGuid());
++            player->ApplyEnchantment(item, PERM_ENCHANTMENT_SLOT, true);
++            name = ProperName(info->SpellName[0]);
++        }
++        if (info->RecoveryTime || info->CategoryRecoveryTime)
++            player->AddCooldown(*info);
++        ++prof.made;
++        uint32 const points = GainSkill(player, r.skill, r.spell);
++        SendSkill(player, r.skill);
++        std::string text = name + (prof.made > 1 ? " (" + std::to_string(prof.made) + ")" : std::string()) + " is done.";
++        if (points)
++            text += " +" + std::to_string(points) + " skill.";
++        Tell(player, "ZPROF:F:" + text);
++    }
++
++    void StartOne(Player* player, ProfState& prof, uint32 ms)
++    {
++        prof.doneAt = WorldTimer::getMSTime() + ms;
++        Tell(player, "ZPROF:P:" + std::to_string(prof.making) + "^" + std::to_string(prof.left) + "^" + std::to_string(ms));
++    }
++}
++
++void ZeldaLoadRecipes()
++{
++    CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `zelda_recipe_made` (`guid` INT UNSIGNED NOT NULL, `spell` INT UNSIGNED NOT NULL, "
++                                    "PRIMARY KEY (`guid`, `spell`)) ENGINE=InnoDB DEFAULT CHARSET=utf8");
++    s_recipes.clear();
++    s_bySpell.clear();
++    s_byHome.clear();
++    if (auto result = WorldDatabase.Query("SELECT `spell`, `skill`, `cat`, `need`, `how`, `cost`, `paper`, `home`, `chance`, `who`, `place`, `zone`, `continent`, `x`, `y` "
++                                          "FROM `zelda_recipe` ORDER BY `skill`, `cat`, `need`, `spell`"))
++    {
++        do
++        {
++            Field* f = result->Fetch();
++            ZeldaRecipe r;
++            r.spell = f[0].GetUInt32();
++            r.skill = f[1].GetUInt32();
++            r.cat = f[2].GetUInt32();
++            r.need = f[3].GetUInt32();
++            r.how = f[4].GetUInt32();
++            r.cost = f[5].GetUInt32();
++            r.paper = f[6].GetUInt32();
++            r.home = f[7].GetUInt32();
++            r.chance = f[8].GetUInt32();
++            r.who = f[9].GetCppString();
++            r.place = f[10].GetCppString();
++            r.zone = f[11].GetCppString();
++            r.continent = f[12].GetUInt32();
++            r.x = f[13].GetFloat();
++            r.y = f[14].GetFloat();
++            if (!sSpellTemplate.LookupEntry<SpellEntry>(r.spell))
++                continue;
++            s_bySpell[r.spell] = s_recipes.size();
++            if (r.home)
++                s_byHome.emplace(r.home, s_recipes.size());
++            s_recipes.push_back(r);
++        }
++        while (result->NextRow());
++    }
++    sLog.outString(">> Zelda: %u recipes, %u of them at home with one enemy each", uint32(s_recipes.size()), uint32(s_byHome.size()));
++}
++
++bool ZeldaProfessionTrainer(Player* player, Creature* trainer)
++{
++    static bool const on = sConfig.GetBoolDefault("Zelda.Professions", true);
++    if (!on || s_recipes.empty() || !player || !trainer)
++        return false;
++    // the profession most of his lessons belong to
++    std::map<uint32, uint32> lessons;
++    for (TrainerSpellData const* data : { trainer->GetTrainerSpells(), trainer->GetTrainerTemplateSpells() })
++        if (data)
++            for (auto const& itr : data->spellList)
++            {
++                SkillLineAbilityMapBounds const bounds = sSpellMgr.GetSkillLineAbilityMapBoundsBySpellId(itr.second.learnedSpell);
++                for (auto line = bounds.first; line != bounds.second; ++line)
++                    if (Profession const* p = ProfessionOf(line->second->skillId))
++                        ++lessons[p->skill];
++            }
++    uint32 skill = 0, most = 0;
++    for (auto const& one : lessons)
++        if (one.second > most)
++        {
++            skill = one.first;
++            most = one.second;
++        }
++    if (!skill)
++        return false;
++    ProfState& prof = ProfOf(player);
++    prof.trainer = trainer->GetObjectGuid();
++    prof.open = true;
++    prof.making = prof.left = 0;
++    player->GetPlayerMenu()->CloseGossip();
++    Tell(player, "ZPROF:T:" + std::to_string(skill));
++    return true;
++}
++
++bool ZeldaCraftElsewhere(Player* player, SpellEntry const* spell)
++{
++    static bool const on = sConfig.GetBoolDefault("Zelda.Professions", true);
++    if (!on || s_recipes.empty() || !player || !spell)
++        return false;
++    if (!s_bySpell.count(spell->Id) && spell->Id != SPELL_DISENCHANT && spell->Effect[EFFECT_INDEX_0] != SPELL_EFFECT_TRADE_SKILL)
++        return false;
++    player->GetSession()->SendNotification("A profession trainer makes things for you now. Talk to one.");
++    return true;
++}
++
++void ZeldaRecipeLoot(Loot* loot, Creature* victim, Player* player)
++{
++    if (!loot || !victim || !player || s_byHome.empty())
++        return;
++    auto const range = s_byHome.equal_range(victim->GetEntry());
++    for (auto itr = range.first; itr != range.second; ++itr)
++    {
++        ZeldaRecipe const& r = s_recipes[itr->second];
++        // never again once he knows it or carries it
++        if (r.how != HOW_ENEMY || player->HasSpell(r.spell) || HoldsPaper(player, r) || !roll_chance_i(int32(r.chance)))
++            continue;
++        if (ObjectMgr::GetItemPrototype(r.paper))
++            loot->AddItem(LootStoreItem(0, r.paper, 100.0f, 0, 0, 1, 1));
++    }
++}
++
++void ZeldaProfessionUpdate(Player* player)
++{
++    ProfState& prof = ProfOf(player);
++    if (!prof.open && !prof.making)
++        return;
++    uint32 const now = WorldTimer::getMSTime();
++    if (int32(now - prof.lookedAt) > 500)
++    {
++        prof.lookedAt = now;
++        if (!TrainerOf(player))
++        {
++            if (prof.making)
++                Rest(player, prof);
++            prof.open = false;
++            Tell(player, "ZPROF:X:");
++            return;
++        }
++    }
++    if (!prof.making || int32(now - prof.doneAt) < 0)
++        return;
++    ZeldaRecipe const* r = RecipeOf(prof.making);
++    SpellEntry const* info = r ? sSpellTemplate.LookupEntry<SpellEntry>(r->spell) : nullptr;
++    std::string const why = info ? WhyNot(player, *r, info) : "That can't be made.";
++    if (!why.empty())
++    {
++        Tell(player, "ZPROF:F:" + why);
++        Rest(player, prof);
++    }
++    else
++    {
++        MakeOne(player, prof, *r, info);
++        if (--prof.left)
++            StartOne(player, prof, WORK_MORE_MS);
++        else
++        {
++            Rest(player, prof);
++            Tell(player, "ZPROF:P:0^0^0");
++        }
++    }
++    SendMaterials(player, prof.skill);
++    SendDetail(player, *r);
++}
++
++bool ChatHandler::HandleZeldaProfessionCommand(char* args)
++{
++    Player* player = m_session->GetPlayer();
++    char* what = ExtractLiteralArg(&args);
++    if (!what || s_recipes.empty())
++        return true;
++    ProfState& prof = ProfOf(player);
++    std::string const word = what;
++    if (word == "close")
++    {
++        if (prof.making)
++            Rest(player, prof);
++        prof.open = false;
++        return true;
++    }
++    Creature* trainer = TrainerOf(player);
++    if (!trainer)
++    {
++        SendSysMessage("ZPROF:X:");
++        return true;
++    }
++    if (word == "stop")
++    {
++        if (prof.making)
++            Rest(player, prof);
++        SendSysMessage("ZPROF:P:0^0^0");
++        return true;
++    }
++    if (word == "bag")
++    {
++        SendBag(player);
++        return true;
++    }
++    uint32 id = 0;
++    if (!ExtractUInt32(&args, id))
++        return true;
++    if (word == "list")
++    {
++        SendList(player, id);
++        return true;
++    }
++    if (word == "dust")
++    {
++        uint32 slot = 0, entry = 0;
++        if (!ExtractUInt32(&args, slot) || !ExtractUInt32(&args, entry))
++            return true;
++        Item* item = player->GetItemByPos(uint8(id), uint8(slot));
++        if (!item || item->GetEntry() != entry || item->IsEquipped() || !item->GetProto()->DisenchantID || (item->GetProto()->Flags & ITEM_FLAG_NO_DISENCHANT))
++        {
++            SendSysMessage("ZPROF:F:That can't be disenchanted.");
++            SendBag(player);
++            return true;
++        }
++        std::string const name = item->GetProto()->Name1;
++        // room first, so nothing is lost
++        Loot* loot = new Loot(player, item, LOOT_DISENCHANTING);
++        bool const stored = loot->AutoStore(player, true);
++        delete loot;
++        if (!stored)
++        {
++            item->SetLootState(ITEM_LOOT_REMOVED);
++            SendSysMessage("ZPROF:F:Your bags are full.");
++            return true;
++        }
++        player->DestroyItem(uint8(id), uint8(slot), true);
++        uint32 const points = GainSkill(player, SKILL_ENCHANTING, 0);
++        trainer->HandleEmote(EMOTE_ONESHOT_SPELLCAST);
++        SendSkill(player, SKILL_ENCHANTING);
++        SendSysMessage(("ZPROF:F:" + name + " is now dust." + (points ? " +" + std::to_string(points) + " skill." : std::string())).c_str());
++        SendMaterials(player, SKILL_ENCHANTING);
++        SendBag(player);
++        return true;
++    }
++
++    ZeldaRecipe const* r = RecipeOf(id);
++    SpellEntry const* info = r ? sSpellTemplate.LookupEntry<SpellEntry>(r->spell) : nullptr;
++    if (!info)
++        return true;
++    if (word == "look")
++        SendDetail(player, *r);
++    else if (word == "learn")
++    {
++        std::string why;
++        bool const paper = HoldsPaper(player, *r);
++        if (player->HasSpell(r->spell))
++            why = "You know that already.";
++        else if (r->how != HOW_TRAINER && !paper)
++            why = "You haven't found that recipe yet.";
++        else if (!paper && player->GetMoney() < r->cost)
++            why = "You don't have enough money.";
++        if (!why.empty())
++        {
++            SendSysMessage(("ZPROF:F:" + why).c_str());
++            return true;
++        }
++        if (paper)
++            player->DestroyItemCount(r->paper, 1, true, false, true);
++        else
++            player->ModifyMoney(-int32(r->cost));
++        player->learnSpell(r->spell, false);
++        trainer->HandleEmote(EMOTE_ONESHOT_TALK);
++        SendSysMessage("ZPROF:F:You learned it.");
++        SendList(player, r->skill);
++    }
++    else if (word == "make")
++    {
++        uint32 count = 1;
++        ExtractUInt32(&args, count);
++        std::string const why = WhyNot(player, *r, info);
++        if (!why.empty())
++        {
++            SendSysMessage(("ZPROF:F:" + why).c_str());
++            return true;
++        }
++        prof.making = r->spell;
++        prof.left = std::max<uint32>(1, std::min<uint32>(count, 200));
++        prof.made = 0;
++        if (Profession const* p = ProfessionOf(r->skill))
++            trainer->HandleEmoteState(p->emote);
++        StartOne(player, prof, WORK_MS);
++    }
++    return true;
++}
 diff --git a/src/game/Entities/CharacterHandler.cpp b/src/game/Entities/CharacterHandler.cpp
 index 06567441e..6046a32e9 100644
 --- a/src/game/Entities/CharacterHandler.cpp
@@ -14513,6 +15298,29 @@ index 60cf414d8..ae7107eb9 100644
      // nullptr if all values default (non teleport trigger)
      AreaTrigger const* at = sObjectMgr.GetAreaTrigger(Trigger_ID);
      if (!at)
+diff --git a/src/game/Entities/NPCHandler.cpp b/src/game/Entities/NPCHandler.cpp
+index 32ce33727..1674c2449 100644
+--- a/src/game/Entities/NPCHandler.cpp
++++ b/src/game/Entities/NPCHandler.cpp
+@@ -34,6 +34,7 @@
+ #include "Spells/Spell.h"
+ #include "Guilds/GuildMgr.h"
+ #include "Chat/Chat.h"
++#include "Chat/ZeldaCommands.h"
+ 
+ enum StableResultCode
+ {
+@@ -137,6 +138,10 @@ void WorldSession::SendTrainerList(ObjectGuid guid) const
+         return;
+     }
+ 
++    // Zelda of Warcraft: a profession trainer opens the profession window (made and learned only here)
++    if (ZeldaProfessionTrainer(_player, unit))
++        return;
++
+     // trainer list loaded at check;
+     if (!unit->IsTrainerOf(_player, true))
+         return;
 diff --git a/src/game/Entities/Player.cpp b/src/game/Entities/Player.cpp
 index 4d8e9160a..c712c2f23 100644
 --- a/src/game/Entities/Player.cpp
@@ -15992,7 +16800,7 @@ index 4cf05c5e6..15eae0d25 100644
      {
          // remove stealth aura
 diff --git a/src/game/Loot/LootMgr.cpp b/src/game/Loot/LootMgr.cpp
-index 79b26641b..29de7bb00 100644
+index 79b26641b..ef5288868 100644
 --- a/src/game/Loot/LootMgr.cpp
 +++ b/src/game/Loot/LootMgr.cpp
 @@ -17,6 +17,7 @@
@@ -16047,7 +16855,17 @@ index 79b26641b..29de7bb00 100644
  Loot::Loot(Player* player, Creature* creature, LootType type) :
      m_lootTarget(nullptr), m_itemTarget(nullptr), m_gold(0), m_maxSlot(0), m_lootType(type),
      m_clientLootType(CLIENT_LOOT_CORPSE), m_lootMethod(NOT_GROUP_TYPE_LOOT), m_threshold(ITEM_QUALITY_UNCOMMON), m_maxEnchantSkill(0), m_haveItemOverThreshold(false),
-@@ -1766,6 +1785,7 @@ Loot::Loot(Player* player, Creature* creature, LootType type) :
+@@ -1707,6 +1726,9 @@ Loot::Loot(Player* player, Creature* creature, LootType type) :
+                 SetGroupLootRight(player);
+             m_clientLootType = CLIENT_LOOT_CORPSE;
+ 
++            // Zelda of Warcraft: the recipes at home with this enemy that the hero is still missing
++            ZeldaRecipeLoot(this, creature, player);
++
+             if ((creatureInfo->LootId && FillLoot(creatureInfo->LootId, LootTemplates_Creature, player, false)) || creatureInfo->MaxLootGold > 0)
+             {
+                 GenerateMoneyLoot(creatureInfo->MinLootGold, creatureInfo->MaxLootGold);
+@@ -1766,6 +1788,7 @@ Loot::Loot(Player* player, Creature* creature, LootType type) :
                  sLog.outError("Loot::CreateLoot> cannot create skinning loot, FillLoot failed with loot id(%u)!", creatureInfo->SkinningLootId);
                  return;
              }
@@ -16055,7 +16873,7 @@ index 79b26641b..29de7bb00 100644
              break;
          }
          default:
-@@ -1822,6 +1842,7 @@ Loot::Loot(Player* player, GameObject* gameObject, LootType type) :
+@@ -1822,6 +1845,7 @@ Loot::Loot(Player* player, GameObject* gameObject, LootType type) :
                  // Entry 0 in fishing loot template used for store junk fish loot at fishing fail it junk allowed by config option
                  // this is overwrite fishinghole loot for example
                  FillLoot(0, LootTemplates_Fishing, player, true);
@@ -16063,7 +16881,7 @@ index 79b26641b..29de7bb00 100644
                  break;
              }
              case LOOT_FISHING:
-@@ -1837,6 +1858,7 @@ Loot::Loot(Player* player, GameObject* gameObject, LootType type) :
+@@ -1837,6 +1861,7 @@ Loot::Loot(Player* player, GameObject* gameObject, LootType type) :
                  if (!FillLoot(subzone, LootTemplates_Fishing, player, true, (subzone != zone)) && subzone != zone)
                      // else use zone loot (if zone diff. from subzone, must exist in like case)
                      FillLoot(zone, LootTemplates_Fishing, player, true);
@@ -16071,7 +16889,7 @@ index 79b26641b..29de7bb00 100644
                  break;
              }
              default:
-@@ -1844,10 +1866,17 @@ Loot::Loot(Player* player, GameObject* gameObject, LootType type) :
+@@ -1844,10 +1869,17 @@ Loot::Loot(Player* player, GameObject* gameObject, LootType type) :
                  if (uint32 lootid = gameObject->GetGOInfo()->GetLootId())
                  {
                      if (gameObject->GetGOInfo()->type == GAMEOBJECT_TYPE_CHEST)
@@ -16089,7 +16907,7 @@ index 79b26641b..29de7bb00 100644
                      GenerateMoneyLoot(gameObject->GetGOInfo()->MinMoneyLoot, gameObject->GetGOInfo()->MaxMoneyLoot);
  
                      if (m_lootType == LOOT_FISHINGHOLE)
-@@ -1940,6 +1969,7 @@ Loot::Loot(Player* player, Item* item, LootType type) :
+@@ -1940,6 +1972,7 @@ Loot::Loot(Player* player, Item* item, LootType type) :
      {
          case LOOT_DISENCHANTING:
              FillLoot(item->GetProto()->DisenchantID, LootTemplates_Disenchant, player, true);
@@ -16736,10 +17554,18 @@ index a9fb2306c..e9743d3e0 100644
  }
  
 diff --git a/src/game/Spells/SpellHandler.cpp b/src/game/Spells/SpellHandler.cpp
-index c0919ce01..557eca0d1 100644
+index c0919ce01..0771a684c 100644
 --- a/src/game/Spells/SpellHandler.cpp
 +++ b/src/game/Spells/SpellHandler.cpp
-@@ -305,6 +305,10 @@ void WorldSession::HandleGameObjectUseOpcode(WorldPacket& recv_data)
+@@ -29,6 +29,7 @@
+ #include "Entities/Totem.h"
+ #include "Spells/SpellAuras.h"
+ #include "Loot/LootMgr.h"
++#include "Chat/ZeldaCommands.h"
+ 
+ void WorldSession::HandleUseItemOpcode(WorldPacket& recvPacket)
+ {
+@@ -305,6 +306,10 @@ void WorldSession::HandleGameObjectUseOpcode(WorldPacket& recv_data)
      if (!obj->CanUseNow(_player))
          return;
  
@@ -16750,6 +17576,20 @@ index c0919ce01..557eca0d1 100644
      obj->Use(_player);
  }
  
+@@ -332,6 +337,13 @@ void WorldSession::HandleCastSpellOpcode(WorldPacket& recvPacket)
+         return;
+     }
+ 
++    // Zelda of Warcraft: things are made with a profession trainer, not out of the spellbook
++    if (ZeldaCraftElsewhere(_player, spellInfo))
++    {
++        recvPacket.rpos(recvPacket.wpos());
++        return;
++    }
++
+     Unit* caster = mover;
+     if (mover->GetTypeId() == TYPEID_PLAYER)
+     {
 diff --git a/src/game/Spells/SpellStacking.cpp b/src/game/Spells/SpellStacking.cpp
 index 330ad8fea..3916c50e5 100644
 --- a/src/game/Spells/SpellStacking.cpp
@@ -16802,7 +17642,7 @@ index 903a916e1..cd94fd3ab 100644
                  trigger_spell_id = 12721;
                  break;
 diff --git a/src/game/World/World.cpp b/src/game/World/World.cpp
-index e344c52c1..47cec0ce3 100644
+index e344c52c1..2f39f82eb 100644
 --- a/src/game/World/World.cpp
 +++ b/src/game/World/World.cpp
 @@ -21,6 +21,7 @@
@@ -16832,7 +17672,7 @@ index e344c52c1..47cec0ce3 100644
      ///- Loading strings. Getting no records means core load has to be canceled because no error message can be output.
      sLog.outString("Loading MaNGOS strings...");
      if (!sObjectMgr.LoadMangosStrings())
-@@ -1100,6 +1104,14 @@ void World::SetInitialWorldSettings()
+@@ -1100,6 +1104,15 @@ void World::SetInitialWorldSettings()
      sLog.outString("Loading Quests...");
      sObjectMgr.LoadQuests();                                // must be loaded after DBCs, creature_template, item_template, gameobject tables
  
@@ -16842,12 +17682,13 @@ index e344c52c1..47cec0ce3 100644
 +    ZeldaLoadWaivedReagents();
 +    ZeldaLoadRemovedItems();
 +    ZeldaLoadAuctionShop();
++    ZeldaLoadRecipes();
 +    ZeldaLoadDungeonClears();
 +
      sLog.outString("Loading Quests Relations...");
      sObjectMgr.LoadQuestRelations();                        // must be after quest load
      sLog.outString(">>> Quests Relations loaded");
-@@ -1442,6 +1454,8 @@ void World::SetInitialWorldSettings()
+@@ -1442,6 +1455,8 @@ void World::SetInitialWorldSettings()
      PlayerbotMgr::SetInitialWorldSettings();
  #endif
  
@@ -16856,7 +17697,7 @@ index e344c52c1..47cec0ce3 100644
  #ifdef ENABLE_PLAYERBOTS
      sPlayerbotAIConfig.Initialize();
  #ifndef BUILD_AHBOT
-@@ -2173,7 +2187,12 @@ void World::UpdateSessions(uint32 diff)
+@@ -2173,7 +2188,12 @@ void World::UpdateSessions(uint32 diff)
              delete pSession;
          }
          else

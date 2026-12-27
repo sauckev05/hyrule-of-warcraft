@@ -44,7 +44,13 @@ fn main() {
     s.set_text_measurer(Box::new(Friz(adv)));
     s.run_chunk_named(&ui("GlobalStrings.lua").unwrap(), "@GlobalStrings.lua").unwrap();
     s.run("UIParent = CreateFrame('Frame','UIParent') UIParent:SetAllPoints() UISpecialFrames = {} \
-           function HideUIPanel(f) f:Hide() end function ChatFrame_OnEvent() end function GameTooltip_OnHide() end tinsert = table.insert").unwrap();
+           function HideUIPanel(f) f:Hide() end function ChatFrame_OnEvent() end function GameTooltip_OnHide() end \
+           WorldMapFrame = CreateFrame('Frame','WorldMapFrame',UIParent) WorldMapFrame:SetAllPoints() WorldMapFrame:SetFrameStrata('FULLSCREEN') WorldMapFrame:Hide() \
+           local t = WorldMapFrame:CreateTexture(nil,'BACKGROUND') t:SetTexture(0.55,0.47,0.33) t:SetAllPoints() \
+           WorldMapButton = CreateFrame('Button','WorldMapButton',WorldMapFrame) WorldMapButton:SetAllPoints() \
+           WorldMapDetailFrame = CreateFrame('Frame','WorldMapDetailFrame',WorldMapFrame) WorldMapDetailFrame:SetWidth(1002) WorldMapDetailFrame:SetHeight(668) WorldMapDetailFrame:SetPoint('CENTER',0,0) \
+           local mc, mz = 0, 0 function GetMapZones(c) return 'Badlands', 'Burning Steppes', 'Eastern Plaguelands' end function SetMapZoom(c, z) mc, mz = c, z end \
+           function GetCurrentMapContinent() return mc end function GetCurrentMapZone() return mz end function ShowUIPanel(f) f:Show() end tinsert = table.insert").unwrap();
     for f in ["Fonts.xml", "UIPanelTemplates.lua", "UIPanelTemplates.xml", "MoneyFrame.xml", "GameTooltip.xml"] {
         let bytes = ui(f).unwrap();
         if f.ends_with(".lua") {
@@ -67,7 +73,10 @@ fn main() {
             spell_triggers: if f.len() > 4 && !f[4].is_empty() { vec![(1, 1, f[4].into())] } else { vec![] },
             ..Default::default() });
     }
-    s.run_chunk_named(&fs::read(&a[4]).unwrap(), "@auction.lua").unwrap();
+    // several addon files, separated by commas
+    for f in a[4].split(',') {
+        s.run_chunk_named(&fs::read(f).unwrap(), &format!("@{}", f.rsplit('/').next().unwrap())).unwrap();
+    }
     for step in fs::read_to_string(&a[5]).unwrap().lines() {
         let (what, rest) = step.split_once(' ').unwrap_or((step, ""));
         match what {
