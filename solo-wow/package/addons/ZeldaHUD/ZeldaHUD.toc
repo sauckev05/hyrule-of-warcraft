@@ -27,4 +27,5 @@ professions.lua
 shop.lua
 carddata.lua
 cardgame.lua
+cardplayers.lua
 cards.lua

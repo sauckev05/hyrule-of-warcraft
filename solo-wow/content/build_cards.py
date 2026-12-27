@@ -34,6 +34,10 @@ COMMON = {
         ('Who asks who, all night long?', FAM(26)),
         ('Old trees that forgot their friends.', "name rlike '^(Withered|Charred|Blackened|Crazed|Vengeful) (Ancient|Protector)$'"),
         ('The ghosts of a drowned city still count them.', "name rlike '^Highborne '")]}
+# the hints for the cards sold by vendors and won from the card players (build_card_players.py puts them in the world)
+FOUND = {}
+for f in ('card_shops.json', 'card_players.json'):
+    for r in sorted(json.load(open(os.path.join(H, f), encoding='utf8')), key=lambda r: r['rank']): FOUND.setdefault(r['kind'], []).append(r['hint'])
 carriers = {}
 for kind, at in (('beasts', 1), ('wild', 2)):
     for n, (hint, cond) in enumerate(COMMON[kind], 1):
@@ -48,7 +52,8 @@ o = ['-- The Darkmoon cards (written by solo-wow/content/build_cards.py, change 
 for i, k in enumerate(K):
     o.append(f'\t[{i}] = {{ name = {q(k["name"])}, art = "card_{k["k"]}", colour = {hx(k["c"])},\n\t\tdoes = {q(DOES[k["k"]])},\n\t\twhere = {q(WHERE[k["k"]])},')
     if i: o.append('\t\tcards = { ' + ', '.join(f'{{ {q(a)}, {q(b)} }}' for a, b in k['cards']) + ' },')
-    if k['k'] in COMMON: o.append('\t\thints = {\n' + ''.join(f'\t\t\t{q(h)},\n' for h, _ in COMMON[k['k']]) + '\t\t},')
+    hints = [h for h, _ in COMMON[k['k']]] if k['k'] in COMMON else FOUND.get(k['k'])
+    if hints: assert len(hints) == 8; o.append('\t\thints = {\n' + ''.join(f'\t\t\t{q(h)},\n' for h in hints) + '\t\t},')
     o.append('\t},')
 open(os.path.join(ROOT, 'package/addons/ZeldaHUD/carddata.lua'), 'w', newline='\n').write('\n'.join(o) + '\n}\n')
 

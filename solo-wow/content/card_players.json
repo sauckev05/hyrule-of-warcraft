@@ -9,7 +9,12 @@
   "map": 0,
   "x": -3456,
   "y": -2969,
-  "hint": "Red little ones play under a mountain with a terrible name."
+  "hint": "Red little ones play under a mountain with a terrible name.",
+  "deck": "73434343",
+  "deep": 0,
+  "careless": 2.5,
+  "display": 3457,
+  "foe": 11
  },
  {
   "kind": "dragons",
@@ -21,7 +26,13 @@
   "map": 0,
   "x": -6754,
   "y": -4101,
-  "hint": "He picks up what they shed, in a red canyon where nothing grows."
+  "hint": "He picks up what they shed, in a red canyon where nothing grows.",
+  "reach": 60,
+  "deck": "37434654",
+  "deep": 0,
+  "careless": 2,
+  "display": 1650,
+  "foe": 12
  },
  {
   "kind": "dragons",
@@ -31,9 +42,22 @@
   "zone": "Swamp of Sorrows",
   "spot": "near the green dragons and the sunken temple",
   "map": 0,
-  "x": -10371,
-  "y": -3771,
-  "hint": "She plays where a temple drowned, and its guards dream with open eyes."
+  "x": -10385,
+  "y": -3645,
+  "hint": "She plays where a temple drowned, and its guards dream with open eyes.",
+  "z": 23.0,
+  "start": [
+   -10434,
+   -3611,
+   23.1
+  ],
+  "anyz": 1,
+  "reach": 68,
+  "deck": "46736453",
+  "deep": 2,
+  "careless": 1.8,
+  "display": 4249,
+  "foe": 13
  },
  {
   "kind": "dragons",
@@ -45,7 +69,12 @@
   "map": 1,
   "x": 6075,
   "y": -4314,
-  "hint": "Her tea freezes before she can drink it. The cave behind her is blue."
+  "hint": "Her tea freezes before she can drink it. The cave behind her is blue.",
+  "deck": "65674653",
+  "deep": 3,
+  "careless": 1.5,
+  "display": 3069,
+  "foe": 14
  },
  {
   "kind": "dragons",
@@ -57,7 +86,12 @@
   "map": 0,
   "x": -7921,
   "y": -2657,
-  "hint": "The ground is ash, and he still says it is a little cold."
+  "hint": "The ground is ash, and he still says it is a little cold.",
+  "deck": "65657656",
+  "deep": 4,
+  "careless": 1.2,
+  "display": 3336,
+  "foe": 15
  },
  {
   "kind": "dragons",
@@ -69,7 +103,12 @@
   "map": 1,
   "x": -4653,
   "y": -3461,
-  "hint": "One lady has two faces. Another lady watches her door from the swamp."
+  "hint": "One lady has two faces. Another lady watches her door from the swamp.",
+  "deck": "67565767",
+  "deep": 5,
+  "careless": 1,
+  "display": 1439,
+  "foe": 16
  },
  {
   "kind": "dragons",
@@ -79,9 +118,21 @@
   "zone": "Blackrock Mountain",
   "spot": "inside the mountain, above the lava",
   "map": 0,
-  "x": -7596,
-  "y": -1115,
-  "hint": "He sits inside a mountain, above a lake that you can not swim in."
+  "x": -7576,
+  "y": -1126,
+  "hint": "He sits inside a mountain, above a lake that you can not swim in.",
+  "z": 262.0,
+  "start": [
+   -7576,
+   -1126,
+   262.0
+  ],
+  "reach": 14,
+  "deck": "67867677",
+  "deep": 6,
+  "careless": 0.7,
+  "display": 9969,
+  "foe": 17
  },
  {
   "kind": "dragons",
@@ -92,8 +143,21 @@
   "spot": "by the caverns where the bronze dragon stands guard",
   "map": 1,
   "x": -8177,
-  "y": -4723,
-  "hint": "She waits where time is buried under the sand. She has waited a long time."
+  "y": -4712,
+  "hint": "She waits where time is buried under the sand. She has waited a long time.",
+  "reach": 60,
+  "z": 24.0,
+  "start": [
+   -8177,
+   -4723,
+   28.1
+  ],
+  "anyz": 1,
+  "deck": "78778787",
+  "deep": 8,
+  "careless": 0.4,
+  "display": 5086,
+  "foe": 18
  },
  {
   "kind": "demons",
@@ -105,7 +169,19 @@
   "map": 0,
   "x": -8973,
   "y": 1044,
-  "hint": "Go down, and down again, below the inn with the saddest name."
+  "hint": "Go down, and down again, below the inn with the saddest name.",
+  "z": 53.5,
+  "reach": 40,
+  "start": [
+   -8963,
+   1044,
+   53.5
+  ],
+  "deck": "84343434",
+  "deep": 0,
+  "careless": 2.5,
+  "display": 3607,
+  "foe": 19
  },
  {
   "kind": "demons",
@@ -115,9 +191,22 @@
   "zone": "Duskwood",
   "spot": "at the edge of the Raven Hill graveyard",
   "map": 0,
-  "x": -10365,
-  "y": 392,
-  "hint": "She plays by one candle, where the dead do not stay in bed."
+  "x": -10401,
+  "y": 407,
+  "hint": "She plays by one candle, where the dead do not stay in bed.",
+  "z": 47.0,
+  "start": [
+   -10401,
+   407,
+   47.0
+  ],
+  "reach": 65,
+  "anyz": 1,
+  "deck": "48353434",
+  "deep": 0,
+  "careless": 2,
+  "display": 4027,
+  "foe": 20
  },
  {
   "kind": "demons",
@@ -129,7 +218,12 @@
   "map": 1,
   "x": -1937,
   "y": 1809,
-  "hint": "She smiles too much, in a grey land full of bones."
+  "hint": "She smiles too much, in a grey land full of bones.",
+  "deck": "53845364",
+  "deep": 2,
+  "careless": 1.8,
+  "display": 2575,
+  "foe": 21
  },
  {
   "kind": "demons",
@@ -139,9 +233,27 @@
   "zone": "Alterac Mountains",
   "spot": "outside the wizards’ big bubble",
   "map": 0,
-  "x": 226,
-  "y": 274,
-  "hint": "A hound that eats magic would love that big violet bubble. So he waits outside it."
+  "x": 200,
+  "y": 192,
+  "hint": "A hound that eats magic would love that big violet bubble. So he waits outside it.",
+  "start": [
+   209,
+   189,
+   44.2
+  ],
+  "z": 44.0,
+  "anyz": 1,
+  "reach": 55,
+  "away": [
+   274,
+   369,
+   178
+  ],
+  "deck": "56583564",
+  "deep": 3,
+  "careless": 1.5,
+  "display": 3585,
+  "foe": 22
  },
  {
   "kind": "demons",
@@ -153,7 +265,12 @@
   "map": 0,
   "x": 2292,
   "y": -1757,
-  "hint": "Men in red pray very loudly there. They do not know who listens."
+  "hint": "Men in red pray very loudly there. They do not know who listens.",
+  "deck": "56568565",
+  "deep": 4,
+  "careless": 1.2,
+  "display": 10387,
+  "foe": 23
  },
  {
   "kind": "demons",
@@ -165,7 +282,12 @@
   "map": 1,
   "x": 5600,
   "y": -740,
-  "hint": "The sky fell there, piece by piece, and the holes still glow green."
+  "hint": "The sky fell there, piece by piece, and the holes still glow green.",
+  "deck": "58656858",
+  "deep": 5,
+  "careless": 1,
+  "display": 4953,
+  "foe": 24
  },
  {
   "kind": "demons",
@@ -177,7 +299,12 @@
   "map": 0,
   "x": -12164,
   "y": -2619,
-  "hint": "He lost his army in a red wound in the land. He kept his cards."
+  "hint": "He lost his army in a red wound in the land. He kept his cards.",
+  "deck": "58758588",
+  "deep": 6,
+  "careless": 0.7,
+  "display": 4667,
+  "foe": 25
  },
  {
   "kind": "demons",
@@ -189,6 +316,12 @@
   "map": 1,
   "x": 1633,
   "y": -3075,
-  "hint": "An old soldier sits with his chief, where the great demon died."
+  "hint": "An old soldier sits with his chief, where the great demon died.",
+  "reach": 26,
+  "deck": "87887878",
+  "deep": 8,
+  "careless": 0.4,
+  "display": 4514,
+  "foe": 26
  }
 ]

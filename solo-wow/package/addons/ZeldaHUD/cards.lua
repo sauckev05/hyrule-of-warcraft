@@ -21,6 +21,9 @@ local FOES = {
 	[3] = { name = "Rinling", deck = "65655656", deep = 4, careless = 1.5, cards = "Rare cards" },
 	[9] = { name = "The professor", deck = "01002010", deep = 0, careless = 4, cards = "Mostly practice cards" },
 }
+for id, one in pairs(ZeldaCardPlayers) do                -- the ones at the tables out in the world (cardplayers.lua)
+	FOES[id] = one
+end
 
 local ui = {}                          -- the window's parts
 local have, deck, wins = {}, { 0, 0, 0, 0, 0, 0, 0, 0 }, {}
@@ -629,6 +632,10 @@ local function DrawDeck()
 end
 
 local function DrawPlay()
+	local beaten = 0
+	for id in pairs(ZeldaCardPlayers) do
+		beaten = beaten + (wins[id] and 1 or 0)
+	end
 	for n = 1, 4 do
 		local r = ui.foes[n]
 		local w = wins[r.id] or 0
@@ -645,7 +652,9 @@ local function DrawPlay()
 		{ 13, 0.91, 0.87, 0.78, "4.  A creature with no life left changes sides, with half its life.", 6 },
 		{ 13, 0.91, 0.87, 0.78, "5.  After eight moons, whoever has more creatures wins. If it is even, the most life left wins.", 6 },
 		{ 13, 0.71, 0.64, 0.48, "The number says when you can play a card. The color of the frame says how strong it is.", 12 },
-		{ 13, 0.71, 0.64, 0.48, "The championship, the hidden chests and the card players out in the world are still to come.", 6 },
+		{ 15, 1, 0.84, 0.42, "Card players out in the world: you beat " .. beaten .. " of 16", 16 },
+		{ 13, 0.91, 0.87, 0.78, "They sit at small tables far from the towns. The first time you win, you get an epic card. Look at Dragons and Demons for the hints.", 6 },
+		{ 13, 0.71, 0.64, 0.48, "The hidden chests and the championship are still to come.", 10 },
 	})
 end
 
@@ -669,6 +678,13 @@ local function Tip(kind, rank)
 		end
 		list = { { 15, 1, 0.84, 0.42, "Cards " .. game.foe.name .. " still has" }, { 14, 0.91, 0.87, 0.78, left == "" and "None" or left, 6 },
 			{ 15, 1, 0.84, 0.42, "Colors", 16 }, { 13, 0.71, 0.64, 0.48, "Blue squares are yours, red ones are not. The frame shows the rarity.", 6 } }
+		if game.prize then
+			local prizeKind = math.floor((game.prize - 1) / 8) + 1
+			local r = RARITY[G.RARITY[prizeKind]]
+			table.insert(list, { 15, 1, 0.84, 0.42, "If you win", 16 })
+			table.insert(list, { 14, r[2], r[3], r[4], NameOf(prizeKind, game.prize - (prizeKind - 1) * 8), 6 })
+			table.insert(list, { 12, 0.71, 0.64, 0.48, open.test and "Not with borrowed cards." or "An epic card for your collection.", 3 })
+		end
 	end
 	Lines(ui.tip, ui.tipLines, 14, kind and -164 or -12, DETAIL_W - 28, list)
 end
@@ -816,7 +832,7 @@ local function Begin(id)
 		his[i] = tonumber(string.sub(foe.deck, i, i))
 	end
 	queue = {}
-	game = { id = id, foe = foe, g = G.New(deck, his, math.random(1, 2)), busy = true, say = "" }
+	game = { id = id, prize = foe.card and not (not open.test and have[foe.card]) and foe.card or nil, foe = foe, g = G.New(deck, his, math.random(1, 2)), busy = true, say = "" }
 	G.Rise(game.g)
 	Turn()
 end

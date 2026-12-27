@@ -1,0 +1,146 @@
+[
+ {
+  "kind": "warlords",
+  "rank": 1,
+  "vendor": 491,
+  "name": "Quartermaster Lewis",
+  "where": "Sentinel Hill, Westfall",
+  "gold": 1,
+  "hint": "An army tower watches over empty farms. Its quartermaster sells more than boots."
+ },
+ {
+  "kind": "warlords",
+  "rank": 2,
+  "vendor": 3537,
+  "name": "Zixil",
+  "where": "the road in Hillsbrad",
+  "gold": 2,
+  "hint": "A goblin walks up and down the road between two towns. His big friend never says a word."
+ },
+ {
+  "kind": "warlords",
+  "rank": 3,
+  "vendor": 2810,
+  "name": "Hammon Karwn",
+  "where": "Refuge Pointe, Arathi Highlands",
+  "gold": 3,
+  "hint": "A small camp still holds out in the green highlands, where a great old kingdom fell."
+ },
+ {
+  "kind": "warlords",
+  "rank": 4,
+  "vendor": 2483,
+  "name": "Jaquilina Dramet",
+  "where": "Nesingwary’s camp, Stranglethorn",
+  "gold": 5,
+  "hint": "She sells axes next to the hunters’ tents, where the jungle begins."
+ },
+ {
+  "kind": "warlords",
+  "rank": 5,
+  "vendor": 8161,
+  "name": "Harggan",
+  "where": "Aerie Peak, Hinterlands",
+  "gold": 8,
+  "hint": "High on a green mountain, dwarves ride birds with claws. Ask their smith."
+ },
+ {
+  "kind": "warlords",
+  "rank": 6,
+  "vendor": 11184,
+  "name": "Wixxrak",
+  "where": "Everlook, Winterspring",
+  "gold": 12,
+  "hint": "Even in the coldest town in the world, somebody sells swords and guns."
+ },
+ {
+  "kind": "warlords",
+  "rank": 7,
+  "vendor": 5508,
+  "name": "Strumner Flintheel",
+  "where": "Nethergarde Keep, Blasted Lands",
+  "gold": 16,
+  "hint": "A castle guards a red land with a green door. Somebody there makes armor for the guards."
+ },
+ {
+  "kind": "warlords",
+  "rank": 8,
+  "vendor": 14624,
+  "name": "Master Smith Burninate",
+  "where": "Thorium Point, Searing Gorge",
+  "gold": 20,
+  "hint": "The last smiths of a thorium brotherhood stand on a cliff above a burning hole."
+ },
+ {
+  "kind": "elementals",
+  "rank": 1,
+  "vendor": 1691,
+  "name": "Kreg Bilmn",
+  "where": "Kharanos, Dun Morogh",
+  "gold": 1,
+  "hint": "Snow falls all year on this small dwarf town. He sells a bit of everything."
+ },
+ {
+  "kind": "elementals",
+  "rank": 2,
+  "vendor": 2838,
+  "name": "Crazk Sparks",
+  "where": "Booty Bay, Stranglethorn",
+  "gold": 2,
+  "hint": "In a town of pirates, a goblin sells things that go boom."
+ },
+ {
+  "kind": "elementals",
+  "rank": 3,
+  "vendor": 6730,
+  "name": "Jinky Twizzlefixxit",
+  "where": "the race track, Thousand Needles",
+  "gold": 4,
+  "hint": "On a white flat desert, cars race all day and the dust never comes down."
+ },
+ {
+  "kind": "elementals",
+  "rank": 4,
+  "vendor": 4307,
+  "name": "Heldan Galesong",
+  "where": "the coast of Darkshore",
+  "gold": 3,
+  "hint": "He fishes alone on a dark coast, where storms break the ships."
+ },
+ {
+  "kind": "elementals",
+  "rank": 5,
+  "vendor": 7947,
+  "name": "Vivianna",
+  "where": "Feathermoon Stronghold, Feralas",
+  "gold": 8,
+  "hint": "An island of night elves in the western sea. She sells what the boats bring."
+ },
+ {
+  "kind": "elementals",
+  "rank": 6,
+  "vendor": 15176,
+  "name": "Vargus",
+  "where": "Cenarion Hold, Silithus",
+  "gold": 14,
+  "hint": "Something big digs under this desert. The blacksmith holds on to his hammer."
+ },
+ {
+  "kind": "elementals",
+  "rank": 7,
+  "vendor": 12959,
+  "name": "Nergal",
+  "where": "Marshal’s Refuge, Un’Goro Crater",
+  "gold": 12,
+  "hint": "A mountain of fire stands in the middle of a hole full of giant lizards."
+ },
+ {
+  "kind": "elementals",
+  "rank": 8,
+  "vendor": 3298,
+  "name": "Gabrielle Chase",
+  "where": "Morgan’s Vigil, Burning Steppes",
+  "gold": 18,
+  "hint": "She cooks for the soldiers who watch the burning mountain."
+ }
+]

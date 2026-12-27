@@ -2281,15 +2281,17 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCards.cpp b/src/game/Chat/ZeldaCards.cpp
 new file mode 100644
-index 000000000..972bf56ac
+index 000000000..9dbc46f5a
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCards.cpp
-@@ -0,0 +1,323 @@
+@@ -0,0 +1,387 @@
 +/*
 + * Zelda of Warcraft: the Darkmoon cards and Moon Battle (user, 2026-12-27). Professor Thaddeus Paleo keeps the hero's cards,
 + * not the bags: his window (ZeldaHUD/cards.lua) shows all 72 with hints for the missing ones, the hero's deck, and who to
 + * play. The game itself is played in the addon (cardgame.lua, the rules the user approved); this keeps the cards, the deck
-+ * and the wins, says who plays, and lets the common cards drop (world table zelda_card_drop, build_cards.py).
++ * and the wins, says who plays, and lets the common cards drop (world table zelda_card_drop, build_cards.py). Sixteen players
++ * sit at tables out in the world (world table zelda_card_player, build_card_players.py): the first win against one gives his
++ * dragon or demon. Sixteen vendors sell the warlords and elementals as things that go straight into the collection.
 + *
 + * A card is (kind - 1) * 8 + rank: kinds 1 beasts, 2 wild, 3 warlords, 4 elementals, 5 portals, 6 undead, 7 dragons,
 + * 8 demons, 9 heroes; kind 0 is a practice card, which nobody needs to own. A deck is eight kinds, for the numbers 1 to 8.
@@ -2331,7 +2333,10 @@ index 000000000..972bf56ac
 +    struct CardPlayer { uint32 entry; uint32 foe; };
 +    CardPlayer const s_players[] = { { 14860, 1 }, { 14832, 2 }, { 14841, 3 } };        // Flik, Kerri Hicks, Rinling
 +    uint32 const FOE_PRACTICE = 9;                          // the professor's own practice game
-+    uint32 const FOE_MAX = 9;
++    uint32 const FOE_MAX = 26;                              // 11-26 sit at the tables out in the world
++    uint32 const CARD_ITEM = 191600;                        // a vendor's card: this and the card's number
++    struct TablePlayer { uint32 foe; uint32 card; };
++    std::unordered_map<uint32, TablePlayer> s_tables;       // creature entry -> who he is and the card he plays for
 +
 +    struct CardState
 +    {
@@ -2432,6 +2437,16 @@ index 000000000..972bf56ac
 +        Tell(player, "ZCARD:O:" + std::to_string(foe) + "^" + (FaireOpen() ? "1" : "0") + "^" + who->GetName());
 +    }
 +
++    // a new card, shown to the hero
++    bool NewCard(Player* player, uint32 card)
++    {
++        if (!GiveCard(player, card))
++            return false;
++        SendCards(player);
++        Tell(player, "ZCARD:N:" + std::to_string(card));
++        return true;
++    }
++
 +    // the old Darkmoon cards from the bags become cards of the collection: the same kinds and numbers
 +    uint32 TakeOldCards(Player* player)
 +    {
@@ -2482,7 +2497,14 @@ index 000000000..972bf56ac
 +            s_drops[result->Fetch()[0].GetUInt32()] = result->Fetch()[1].GetUInt32();
 +        while (result->NextRow());
 +    }
-+    sLog.outString(">> Zelda: %u enemies carry a Darkmoon card", uint32(s_drops.size()));
++    s_tables.clear();
++    if (auto result = WorldDatabase.Query("SELECT `entry`, `foe`, `card` FROM `zelda_card_player`"))
++    {
++        do
++            s_tables[result->Fetch()[0].GetUInt32()] = { result->Fetch()[1].GetUInt32(), result->Fetch()[2].GetUInt32() };
++        while (result->NextRow());
++    }
++    sLog.outString(">> Zelda: %u enemies carry a Darkmoon card, %u card players sit out in the world", uint32(s_drops.size()), uint32(s_tables.size()));
 +}
 +
 +void ZeldaCardsForget(uint32 guidLow)
@@ -2501,16 +2523,36 @@ index 000000000..972bf56ac
 +    if (drop == s_drops.end() || CardsOf(killer).has.test(drop->second))
 +        return;
 +    static float const chance = sConfig.GetFloatDefault("Zelda.CardChance", 10.0f);
-+    if (roll_chance_f(chance) && GiveCard(killer, drop->second))
-+    {
-+        SendCards(killer);
-+        Tell(killer, "ZCARD:N:" + std::to_string(drop->second));
-+    }
++    if (roll_chance_f(chance))
++        NewCard(killer, drop->second);
++}
++
++uint32 ZeldaCardOfItem(uint32 item)
++{
++    return On() && item > CARD_ITEM && item <= CARD_ITEM + CARDS ? item - CARD_ITEM : 0;
++}
++
++bool ZeldaHasCard(Player* player, uint32 card)
++{
++    return player && card >= 1 && card <= CARDS && CardsOf(player).has.test(card);
++}
++
++bool ZeldaCardBought(Player* player, uint32 card)
++{
++    return player && NewCard(player, card);
 +}
 +
 +bool ZeldaCardsHello(Player* player, Creature* who)
 +{
-+    if (!On() || !player || !who || who->GetEntry() != NPC_PROFESSOR)
++    if (!On() || !player || !who)
++        return false;
++    auto const table = s_tables.find(who->GetEntry());
++    if (table != s_tables.end())                            // he stays on his chair, the game opens at once
++    {
++        Open(player, who, table->second.foe);
++        return true;
++    }
++    if (who->GetEntry() != NPC_PROFESSOR)
 +        return false;
 +    who->GetMotionMaster()->PauseWaypoints(90 * IN_MILLISECONDS);
 +    who->SetFacingToObject(player);
@@ -2575,14 +2617,36 @@ index 000000000..972bf56ac
 +            return true;
 +        state.began = time(nullptr);
 +        CharacterDatabase.PExecute("REPLACE INTO `zelda_card_win` (`guid`, `foe`, `wins`) VALUES ('%u', '%u', '%u')", player->GetGUIDLow(), foe, ++state.wins[foe]);
-+        if (Creature* who = player->GetMap()->GetCreature(state.with))
-+            who->HandleEmote(EMOTE_ONESHOT_APPLAUD);
-+        SendCards(player);
++        Creature* who = player->GetMap()->GetCreature(state.with);
++        auto const table = who ? s_tables.find(who->GetEntry()) : s_tables.end();
++        if (table == s_tables.end())
++        {
++            if (who)
++                who->HandleEmote(EMOTE_ONESHOT_APPLAUD);
++            SendCards(player);
++        }
++        else if (table->second.foe == foe && !state.has.test(table->second.card))
++        {
++            // the first win is worth his card; a deck of borrowed cards is only for trying
++            if (state.test)
++            {
++                SendCards(player);
++                SendSysMessage("You won with borrowed cards, so you do not get a card this time.");
++            }
++            else
++            {
++                who->MonsterWhisper("Well played! The card is yours. Come back any time for another game.", player);
++                NewCard(player, table->second.card);
++            }
++        }
++        else
++            SendCards(player);
 +    }
 +    else if (word == "lost")
 +    {
 +        if (Creature* who = player->GetMap()->GetCreature(state.with))
-+            who->HandleEmote(EMOTE_ONESHOT_LAUGH);
++            if (s_tables.find(who->GetEntry()) == s_tables.end())
++                who->HandleEmote(EMOTE_ONESHOT_LAUGH);
 +    }
 +    else if (word == "shop")
 +    {
@@ -13951,10 +14015,10 @@ index 000000000..64e918748
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..28655e548
+index 000000000..dc73ae580
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,432 @@
+@@ -0,0 +1,435 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -14273,6 +14337,9 @@ index 000000000..28655e548
 +bool ZeldaCardsHello(Player* player, Creature* who);     // true: his window opened, no stock gossip
 +void ZeldaCardsGossip(Player* player, Creature* who);    // a player's gossip gets "Let's play"
 +bool ZeldaCardsSelect(Player* player, Creature* who, uint32 sender, uint32 action);
++uint32 ZeldaCardOfItem(uint32 item);                     // the card a vendor's thing stands for, 0 for everything else
++bool ZeldaHasCard(Player* player, uint32 card);
++bool ZeldaCardBought(Player* player, uint32 card);       // into the collection; false: he has it
 +
 +// Zelda of Warcraft: whether heroes regain health on their own (Zelda.NaturalHealthRegen, 0)
 +bool ZeldaNaturalHealthRegen();
@@ -15186,10 +15253,10 @@ index 000000000..416f1aedb
 +}
 diff --git a/src/game/Chat/ZeldaShop.cpp b/src/game/Chat/ZeldaShop.cpp
 new file mode 100644
-index 000000000..ac7355b62
+index 000000000..c33768c6d
 --- /dev/null
 +++ b/src/game/Chat/ZeldaShop.cpp
-@@ -0,0 +1,192 @@
+@@ -0,0 +1,194 @@
 +/*
 + * Zelda of Warcraft: every vendor's window (user, 2026-12-26: "make every vendor have the same interface"). The shop itself
 + * is the stock one (its packets, prices, buying, selling, buying back); the addon (ZeldaHUD/shop.lua) draws it, and this
@@ -15376,6 +15443,8 @@ index 000000000..ac7355b62
 +        std::string const recipe = section == SHOP_RECIPES ? ZeldaRecipeLines(player, entry) : std::string();
 +        if (!recipe.empty())
 +            ss << recipe;
++        else if (uint32 const card = ZeldaCardOfItem(entry))
++            ss << "^h" << (ZeldaHasCard(player, card) ? "You have this card" : "You do not have this card yet") << "^tIt goes to Professor Thaddeus Paleo, who keeps your cards";
 +        else
 +            ss << "^hYou have^t" << player->GetItemCount(entry, false) << " in your bags";
 +    }
@@ -15793,7 +15862,7 @@ index 043cad6ef..77d18d4d2 100644
  
  void GameObject::SetDisplayId(uint32 modelId)
 diff --git a/src/game/Entities/ItemHandler.cpp b/src/game/Entities/ItemHandler.cpp
-index bf4469834..6d7fc52c9 100644
+index bf4469834..bc8ada0db 100644
 --- a/src/game/Entities/ItemHandler.cpp
 +++ b/src/game/Entities/ItemHandler.cpp
 @@ -17,6 +17,7 @@
@@ -15855,6 +15924,17 @@ index bf4469834..6d7fc52c9 100644
      VendorItemData const* vItems = pCreature->GetVendorItems();
      VendorItemData const* tItems = pCreature->GetVendorTemplateItems();
  
+@@ -757,6 +764,10 @@ void WorldSession::SendListInventory(ObjectGuid vendorguid) const
+             ItemPrototype const* pProto = ObjectMgr::GetItemPrototype(itemId);
+             if (pProto)
+             {
++                // Zelda of Warcraft: a Darkmoon card is sold once
++                if (ZeldaHasCard(_player, ZeldaCardOfItem(itemId)))
++                    continue;
++
+                 if (!_player->IsGameMaster())
+                 {
+                     // class wrong item skip only for bindable case
 diff --git a/src/game/Entities/MiscHandler.cpp b/src/game/Entities/MiscHandler.cpp
 index 60cf414d8..ae7107eb9 100644
 --- a/src/game/Entities/MiscHandler.cpp
@@ -15943,7 +16023,7 @@ index 32ce33727..1565358d7 100644
              _player->OnGossipSelect(pCreature, gossipListId);
      }
 diff --git a/src/game/Entities/Player.cpp b/src/game/Entities/Player.cpp
-index 4d8e9160a..c712c2f23 100644
+index 4d8e9160a..d97e4a241 100644
 --- a/src/game/Entities/Player.cpp
 +++ b/src/game/Entities/Player.cpp
 @@ -17,6 +17,7 @@
@@ -16505,7 +16585,25 @@ index 4d8e9160a..c712c2f23 100644
          }
  
          if (IsInDisallowedMountForm())
-@@ -18082,9 +18359,12 @@ void Player::SendInitialPacketsBeforeAddToMap()
+@@ -17629,6 +17906,17 @@ bool Player::BuyItemFromVendor(ObjectGuid vendorGuid, uint32 item, uint8 count,
+         return false;
+     }
+ 
++    // Zelda of Warcraft: a Darkmoon card goes into the professor's collection, not into a bag
++    if (uint32 const card = ZeldaCardOfItem(item))
++    {
++        if (ZeldaCardBought(this, card))
++        {
++            ModifyMoney(-int32(price / count));             // only one, however many he asked for
++            GetSession()->SendListInventory(vendorGuid);
++        }
++        return false;
++    }
++
+     Item* pItem = nullptr;
+ 
+     if ((bag == NULL_BAG && slot == NULL_SLOT) || IsInventoryPos(bag, slot))
+@@ -18082,9 +18370,12 @@ void Player::SendInitialPacketsBeforeAddToMap()
  
      // SMSG_SET_AURA_SINGLE
  
@@ -16520,7 +16618,7 @@ index 4d8e9160a..c712c2f23 100644
      GetSession()->SendPacket(data);
  
      if (!GetSession()->PlayerLoading())
-@@ -18152,6 +18432,27 @@ void Player::SendTransferAbortedByLockStatus(MapEntry const* mapEntry, AreaTrigg
+@@ -18152,6 +18443,27 @@ void Player::SendTransferAbortedByLockStatus(MapEntry const* mapEntry, AreaTrigg
  
      DEBUG_LOG("SendTransferAbortedByLockStatus: Called for %s on map %u, LockAreaStatus %u, miscRequirement %u)", GetGuidStr().c_str(), mapEntry->MapID, lockStatus, miscRequirement);
  
@@ -16548,7 +16646,7 @@ index 4d8e9160a..c712c2f23 100644
      if (!at->status_failed_text.empty())
      {
          switch (lockStatus)
-@@ -19665,6 +19966,27 @@ void Player::LearnTalent(uint32 talentId, uint32 talentRank)
+@@ -19665,6 +19977,27 @@ void Player::LearnTalent(uint32 talentId, uint32 talentRank)
      if ((getClassMask() & talentTabInfo->ClassMask) == 0)
          return;
  
@@ -16576,7 +16674,7 @@ index 4d8e9160a..c712c2f23 100644
      // find current max talent rank
      uint32 curtalent_maxrank = 0;
      for (int32 k = MAX_TALENT_RANK - 1; k > -1; --k)
-@@ -19976,6 +20298,14 @@ bool Player::IsImmuneToSpellEffect(SpellEntry const* spellInfo, SpellEffectIndex
+@@ -19976,6 +20309,14 @@ bool Player::IsImmuneToSpellEffect(SpellEntry const* spellInfo, SpellEffectIndex
      {
          case SPELL_AURA_MOD_TAUNT:
              return true;
@@ -16591,7 +16689,7 @@ index 4d8e9160a..c712c2f23 100644
          default:
              break;
      }
-@@ -20032,7 +20362,7 @@ AreaLockStatus Player::GetAreaTriggerLockStatus(AreaTrigger const* at, uint32& m
+@@ -20032,7 +20373,7 @@ AreaLockStatus Player::GetAreaTriggerLockStatus(AreaTrigger const* at, uint32& m
      }
  
      // Quest Requirements
@@ -16600,7 +16698,7 @@ index 4d8e9160a..c712c2f23 100644
      {
          miscRequirement = at->requiredQuest;
          return AREA_LOCKSTATUS_QUEST_NOT_COMPLETED;
-@@ -20221,6 +20551,10 @@ void Player::AddCooldown(SpellEntry const& spellEntry, ItemPrototype const* item
+@@ -20221,6 +20562,10 @@ void Player::AddCooldown(SpellEntry const& spellEntry, ItemPrototype const* item
      if (itemProto)
          pickCooldowns(itemProto);
  
@@ -16611,7 +16709,7 @@ index 4d8e9160a..c712c2f23 100644
      bool haveToSendEvent = false;
      bool wasPermanent = false;
      uint32 oldItemId = 0;
-@@ -20436,10 +20770,10 @@ bool Player::CanEnterNewInstance(uint32 instanceId)
+@@ -20436,10 +20781,10 @@ bool Player::CanEnterNewInstance(uint32 instanceId)
      if (IsGameMaster())
          return true;
  
