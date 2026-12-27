@@ -2380,3 +2380,12 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Every move is a "Zelda footwork:" line in Server.log (Zelda.LogEnemyHits). Zelda.EnemyFootwork 0 turns it off.
   - Later, once the amount feels right: beasts (circle, then lunge), big ones (slow steps), groups (others circle).
   - mangosd 52c72f7d (mangosd.before-footwork.exe f394e943), benilla 47be1e1b (benilla.before-footwork.exe 1907f7f7).
+
+## 2026-12-26 (17:56) - TEST enemies for the damage and the movement - commit 73487a64, INSTALLED (untested)
+  - User: "make me enemies spawns so i can test the damage and the movement". REMOVE after it (Chat.h, Chat.cpp,
+    ZeldaCommands.cpp: everything marked TEST).
+  - .ztest normal (Defias Thug 38), group (3 of them), elite (634), boss (VanCleef 639), caster (1726), archer (4281), off; an
+    optional level (".ztest elite 30"), else the hero's. 3-5x health, the ordinary rules for all else (no forced disarm, no
+    quick heavies). Each of their hits is told in the chat with its share of the hero's health.
+  - Fixed: an enemy's off hand hit for a quarter instead of half (Creature::ZeldaPlainDamage left out the off hand's own 0.5).
+  - mangosd a5c61638 (mangosd.before-testspawns.exe 52c72f7d).
