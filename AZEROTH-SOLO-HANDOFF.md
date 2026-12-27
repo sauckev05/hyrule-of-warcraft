@@ -2684,3 +2684,7 @@ installed on the PC with models in `E:\.ollama` (unused).
   - mangosd.exe ec3e0ddd (backup mangosd.before-borrow.exe 7a351a46), ZeldaHUD\cards.lua e996c912 (backup cards.lua.before-borrow 3626d421).
   - His Server.log of 15:31: 379 enemies carry a card, the auction house sells 881 things (32 old cards fewer), no error about the cards.
   - Asked, not answered yet: 16 card players in the world, one for each Dragon and Demon card, or fewer with more cards each.
+
+## 2026-12-27 (16:15) - Darkmoon cards: tested by the user, "looks good". One word changed
+  - User (16:09): no third person on the tabs: "Shop", not "His shop". STANDING for tabs and buttons in the addon windows: plain words, no his/her.
+  - ZeldaHUD\cards.lua 1e3dde04 (backup cards.lua.before-shoptab e996c912); only the addon, no server build needed. The release zip has it from the next build on.

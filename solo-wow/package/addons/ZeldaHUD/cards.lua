@@ -169,7 +169,7 @@ end)
 ui.book = CreateFrame("Frame", nil, window)
 ui.book:SetAllPoints(window)
 ui.tabs = {}
-for i, t in ipairs({ { "cards", "Collection", 124 }, { "deck", "My deck", 104 }, { "play", "Play", 84 }, { "shop", "His shop", 104 } }) do
+for i, t in ipairs({ { "cards", "Collection", 124 }, { "deck", "My deck", 104 }, { "play", "Play", 84 }, { "shop", "Shop", 84 } }) do
 	local b = PushButton(ui.book, t[3], 30, 14)
 	b.view = t[1]
 	b.label:SetText(t[2])
