@@ -2471,3 +2471,12 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Installed: mangosd.exe 739c013d (before-auction 6dab3afe), 033_auction_house.sql 379a26d9 (new), ZeldaHUD/auction.lua cd52c928 (new),
     ZeldaHUD.toc abcce3d5 (.before-auction 18d6111b). benilla.exe unchanged (f88bcd13). Also in this server: enemies that come in stay 3 s.
   - TEST enemies (.ztest) are still in; the user has not answered whether to remove them.
+
+## 2026-12-26 (22:15) - auction house tested in play; window fix INSTALLED (addon only)
+  - User: "i bought two items one sword and other crafting item. also i notice there is not Teebu's Blazing Longsword".
+    Server.log: 896 things loaded, no errors. One login only, so "gear stays gone after logging in again" is still to be seen.
+  - Teebu's is in the stock (level 60, 3,480g); "Only what I can use" hid it from the level 58 hero (also Blade of Hanna, Cloak
+    of Flames, Lady Maye's Pendant, The Eye of Shadow). Now the foot says how many need a higher level, and a search finds
+    everything, the level in red.
+  - Installed: ZeldaHUD/auction.lua 382be60a (auction.lua.before-level cd52c928).
+  - Open: leather and the essences a recipe also makes (add them?); remove the TEST enemies?

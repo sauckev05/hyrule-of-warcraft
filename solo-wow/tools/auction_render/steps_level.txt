@@ -1,0 +1,16 @@
+lua AuctionFrame_LoadUI() AuctionFrame_Show()
+LIST
+items
+tick 0.3
+shot level
+lua ZeldaAuctionSearch:SetText("teebu")
+tick 0.1
+items
+tick 0.3
+shot teebu
+lua ZeldaAuctionSearch:SetText("")
+tick 0.1
+click 940 144
+items
+tick 0.3
+shot all

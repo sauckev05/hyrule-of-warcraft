@@ -40,6 +40,7 @@ local usable, hideSold = true, false
 local sortBy = { "level", "price" }
 local sortUp = { false, false }
 local status, statusBad = "", false
+local above = 0                        -- gear left out of this list because its level is too high (the box)
 local askedAt = nil                    -- a purchase is on its way since then
 local Refresh, Rebuild, Look           -- below
 
@@ -533,7 +534,7 @@ end
 Rebuild = function(top)
 	local wanted = string.lower(search:GetText() or "")
 	local level = UnitLevel("player") or 60
-	shown = {}
+	shown, above = {}, 0
 	for i = 1, table.getn(things) do
 		local t = things[i]
 		local ok = (t.cat < GOODS) == (tab == 1)
@@ -542,8 +543,11 @@ Rebuild = function(top)
 		elseif ok then
 			ok = t.cat == picked[tab]
 		end
-		if ok and tab == 1 and usable and t.level > level then
+		-- a search finds everything, its level in red when it is too high (user, 2026-12-26: "there is not Teebu's
+		-- Blazing Longsword" - level 60, hidden by the box)
+		if ok and tab == 1 and usable and wanted == "" and t.level > level then
 			ok = false
+			above = above + 1
 		end
 		if ok and tab == 2 and hideSold and Left(t) > 0 then
 			ok = false
@@ -751,10 +755,14 @@ Refresh = function()
 		buy:Hide()
 	end
 	-- the foot
-	footText:SetText(status)
-	if statusBad then
+	if status == "" and above > 0 then
+		footText:SetText(above .. " more here " .. (above == 1 and "needs" or "need") .. " a higher level. Uncheck the box to see " .. (above == 1 and "it." or "them."))
+		footText:SetTextColor(0.71, 0.64, 0.48)
+	elseif statusBad then
+		footText:SetText(status)
 		footText:SetTextColor(1, 0.4, 0.35)
 	else
+		footText:SetText(status)
 		footText:SetTextColor(0.37, 0.83, 0.37)
 	end
 	SetMoney(footMoney, GetMoney(), window, "BOTTOMRIGHT", -18, 22)
