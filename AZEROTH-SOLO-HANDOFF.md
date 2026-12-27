@@ -2646,3 +2646,12 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Measured (careless players, 400 games): one rarity up wins 81-94%, two up about 100%, against its weakness a deck one rarity better wins only 41-57%. Board 4x4 is
     fair for who starts; 3x3 gives the starter 75%. A player rests under once a game.
   - Next: he plays it and says if it is fun. Then the build order as before.
+
+## 2026-12-27 (14:45) - MOON BATTLE IS THE CARD GAME (decided). Window concept made. Nothing built or installed
+  - User (14:29) after playing: "i played and i understood it very quickly. its perfect". The rules in tools/moon_battle/engine.js are the ones to build; keep them.
+  - Concept: tools/moon_battle/window_concept.py <interface.MPQ> <out.png> -> darkmoon_windows_concept.png (outputs only, it holds the game's icons): the professor's window (tabs
+    Collection, My deck, Play; kinds on the left, 8 cards, hint on the right) and the game table, both in the style of the profession windows. The small kind symbol on
+    each card is needed to see the weaknesses. WAITING FOR HIS OK.
+  - THE FAIRE IS RARELY OPEN: game_event 4 (Elwynn) and 5 (Mulgore) are date scheduled, 6 days every 60 days each. By the local database the next ones are Mulgore 2027-01-03 to
+    01-09 and Elwynn 2027-01-31 to 02-06. The card game is only at the Faire, so he is asked how often it should be open (suggested: always, in Elwynn).
+  - The eight players have a spawn at both Faires: Sayge 14822, Silas Darkmoon 14823, Burth 14827, Yebb Neblegear 14829, Kerri Hicks 14832, Rinling 14841, Thaddeus Paleo 14847, Flik 14860.
