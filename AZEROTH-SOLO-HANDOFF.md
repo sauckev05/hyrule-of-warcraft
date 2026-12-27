@@ -2612,3 +2612,14 @@ installed on the PC with models in `E:\.ollama` (unused).
     its skins are in any archive we can stage, so they should be in patch.MPQ (1.9 GB, over the 400 MB limit; not checked). Picture B
     uses the plain SilithidTank body with flat colours, not the armoured mount.
   - darkmoon_mounts_concept.png uses the game's texture: only in the outputs, never in the repo.
+
+## 2026-12-27 (02:55) - Championship mount: the user's own idea, a Darkmoon dreadsteed. PICTURE ONLY, nothing built or installed
+  - User (02:42): "I was thinking like the warlock epic mount with the darmoon colors also the steps trails ?" This replaces the carousel horse and the beetle.
+  - Picture: tools/mount_render/render_dreadsteed.py <run|stand> -> darkmoon_dreadsteed_concept.png (outputs only). Near-black violet horse, purple and plum
+    striped blanket with gold trim, gold hooves, spikes and horns, a glowing moon on the brow and on each shoulder, violet and gold fire on
+    mane, tail and hooves, and glowing crescent hoofprints that fade gold -> pink -> violet. WAITING FOR HIS OK on the look.
+  - Facts: the dreadsteed is Creature\Nightmare\Gorgon101 (model 1951, skin HorseSkinEvilRed), not in any archive we have (probably patch.MPQ, not checked). The
+    felsteed Nightmare.m2 (model 215) is in model.MPQ: 948 triangles, 8 flame emitters (four hooves, two eyes, two at the nose), walk, run and jump. The
+    picture is drawn on the felsteed; its armour is new, so a build would add the armour to Nightmare.m2 with a new texture.
+  - Trail: benilla already draws hoofprints (benilla-app/src/footprints.rs: ink per model from CreatureModelData.FootprintTextureID, 6 s, a mount
+    prints its own), but only on snow and sand and unlit. It needs: a moon texture, all ground for this mount, glow and the colour fade.
