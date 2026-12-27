@@ -7,7 +7,7 @@ from fontTools.ttLib import TTFont
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
 from mpq import Archive
 SOCK, DB, UI, BIN, OUT, STEPS = sys.argv[1:7]; WHAT = sys.argv[7] if len(sys.argv) > 7 else 'auction'
-ADDON = ','.join(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../package/addons/ZeldaHUD', f) for f in ('widgets.lua', WHAT + '.lua'))
+ADDON = ','.join(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../package/addons/ZeldaHUD', f) for f in ['widgets.lua'] + [w + '.lua' for w in (WHAT + os.environ.get('ALSO', '')).split(',')])
 DATA = '/mnt/user-data/uploads/New folder/SoloCraft 1.12.1/Data/'
 ARCH = [Archive(DATA + n) for n in ('patch-Z.MPQ', 'patch-2.MPQ', 'dbc.MPQ', 'interface.MPQ')]
 def chain(p):
@@ -36,6 +36,18 @@ for r in q:
     if cur and len(cur) + len(one) > 1400: lines.append('say ' + cur); cur = ''
     cur += ('~' if cur else 'ZAUCTION:L:') + one
 lines += ['say ' + cur, 'say ZAUCTION:E:']
+if WHAT == 'shop':
+    # one vendor's things (VENDOR), and the sections ZeldaShop.cpp gives them (SECTION: a python expression on the row)
+    V = os.environ['VENDOR']; own = 'select item,maxcount from npc_vendor where entry=%s union select v.item,v.maxcount from npc_vendor_template v join creature_template c on c.VendorTemplateId=v.entry where c.Entry=%s' % (V, V)
+    G = {13: 1, 21: 1, 22: 1, 17: 2, 15: 3, 25: 3, 26: 3, 14: 4, 1: 5, 3: 6, 5: 7, 20: 7, 9: 8, 10: 9, 6: 10, 7: 11, 8: 12, 16: 13, 2: 14, 11: 15, 12: 16, 4: 17, 19: 17, 23: 18}
+    lines = []; one = []
+    with open(OUT + '/vendor.tsv', 'w') as t, open(OUT + '/items.tsv', 'w') as u:
+        for e, left, name, q, lv, dis, price, pack, stack, c, sc, inv in rows('select v.item,v.maxcount,i.name,i.Quality,i.RequiredLevel,i.displayid,i.BuyPrice,i.BuyCount,i.stackable,i.class,i.subclass,i.InventoryType from (%s) v join item_template i on i.entry=v.item' % own):
+            t.write('\t'.join([e, name, icon.get(int(dis), ''), price, pack, '-1' if left == '0' else left, stack]) + '\n'); u.write('\t'.join([e, name, q, icon.get(int(dis), ''), 'Restores 1050 to 1750 health.' if 'ealing' in name else '']) + '\n')
+            sec = G.get(int(inv), 31) if c in '24' else {'6': 25, '1': 26, '11': 26, '9': 27, '7': 29}.get(c, 20 if 'otion' in name else 22 if 'ater' in name or 'Milk' in name or 'Juice' in name or 'Nectar' in name or 'Dew' in name else 21)
+            one.append(f'{e}^{sec}^{lv}^{q}')
+        t.write('0\tScarlet Kris\tINV_Weapon_ShortBlade_12\t45210\t1\t-1\t1\n')
+    lines = ['say ZSHOP:O:' + os.environ.get('TRADES', ''), 'say ZSHOP:I:' + '~'.join(one), 'merchant ' + OUT + '/vendor.tsv' + (' repair' if os.environ.get('REPAIR') else '')]
 if WHAT == 'professions':
     # the lines ZeldaProfessions.cpp sends, for Blacksmithing (164) or whatever SKILL is
     SKILL = int(os.environ.get('SKILL', 164)); KNOW = set(os.environ.get('KNOW', '').split(',')); waived = {(a, b) for a, b in rows('select spell,item from zelda_waived_reagent')}

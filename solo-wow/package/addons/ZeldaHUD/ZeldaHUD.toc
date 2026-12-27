@@ -24,3 +24,4 @@ belthangs.lua
 widgets.lua
 auction.lua
 professions.lua
+shop.lua

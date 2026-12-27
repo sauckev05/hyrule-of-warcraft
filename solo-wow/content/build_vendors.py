@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Zelda of Warcraft: Beedle, a friendly travelling merchant who repairs and sells potions, food,
-water and ammunition at the entrance and the middle of every dungeon and raid (no longer at the
-final boss's door). Spots
-come from dungeon_vendors.json (solo-wow/tools/compute_dungeon_vendors.py); writes
-zelda-sql/004_vendors.sql."""
+"""Zelda of Warcraft: Beedle, a friendly travelling merchant who sells potions, food, water and ammunition and works at
+every profession, in a little camp (a bonfire, an anvil, a forge, his crate and barrel) at the beginning of every dungeon
+and raid (user, 2026-12-26: no longer in the middle, no mending). The camps come from goblin_camps.json
+(solo-wow/tools/plan_goblin_camps.py); writes zelda-sql/004_vendors.sql."""
 import json
 import math
 import os
@@ -14,7 +13,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BEEDLE = 190650
 GUID_BASE = 9101001
 DISPLAY = 7133            # a goblin merchant with a big pack
-NPC_FLAGS = 0x4 | 0x4000         # vendor, repair (right-click opens the shop)
+NPC_FLAGS = 0x4                  # vendor (right-click opens his window)
+# the camp's pieces: gameobject entry, display and size (as plan_goblin_camps.py stands them), the middle of the model
+CAMP = {'forge': (191530, "Beedle's Forge", 306, 0.80, 0.80, 0.46), 'anvil': (191531, "Beedle's Anvil", 273, 0.85, -0.25, 0.0),
+        'bonfire': (191532, "Beedle's Bonfire", 200, 0.55, -0.14, -0.09), 'crate': (191533, "Beedle's Crate", 275, 1.0, 0.0, 0.0),
+        'barrel': (191534, "Beedle's Barrel", 288, 1.0, 0.0, 0.02)}
+CAMP_GUID_BASE = 9104001
 # The potion goblin: healing and mana potions only, just outside the Gurubashi Arena (beside Short
 # John Mithril) and in the alchemy shop of every capital city.
 POTION_GOBLIN = 190651
@@ -53,15 +57,8 @@ ITEMS = [118, 858, 929, 1710, 3928, 13446,          # healing potions
 
 
 def main():
-    spots = json.load(open(os.path.join(HERE, 'dungeon_vendors.json')))
-    seen, unique = set(), []
-    for s in spots:
-        if s['spot'] == 'boss door':
-            continue                    # none at the end: only at the entrance and the middle
-        key = (s['map'], round(s['x']), round(s['y']))
-        if key not in seen:
-            seen.add(key)
-            unique.append(s)
+    camps = json.load(open(os.path.join(HERE, 'goblin_camps.json')))
+    unique = [dict(next(p for p in c['pieces'] if p['kind'] == 'goblin'), map=c['map']) for c in camps]
     t = creature_template(BEEDLE, 'Beedle', 'Travelling Merchant', DISPLAY, 35, 0, 60, 1, '')
     t['NpcFlags'] = NPC_FLAGS
     t['UnitFlags'] = 0x100 | 0x200         # immune to players and creatures (and friendly to all)
@@ -76,6 +73,24 @@ def main():
                    position_z=s['z'], orientation=s['o'], spawntimesecsmin=300, spawntimesecsmax=300, spawndist=0,
                    MovementType=0) for i, s in enumerate(unique)]
     out.append(insert('creature', spawns))
+    # the camps
+    entries = ','.join(str(c[0]) for c in CAMP.values())
+    out += ['DELETE FROM `gameobject` WHERE `id` IN (%s);' % entries, 'DELETE FROM `gameobject_template` WHERE `entry` IN (%s);' % entries, '']
+    out.append(insert('gameobject_template', [dict(entry=e, type=5, displayId=display, name=name, faction=0, flags=0, size=size)
+                                              for e, name, display, size, _, _ in CAMP.values()]))
+    things = []
+    for c in camps:
+        for p in c['pieces']:
+            if p['kind'] == 'goblin':
+                continue
+            e, _, _, size, cx, cy = CAMP[p['kind']]
+            o = p['o']                  # the planned spot is the piece's middle, the game wants the model's own zero
+            things.append(dict(guid=CAMP_GUID_BASE + len(things), id=e, map=c['map'], spawnMask=1,
+                               position_x=round(p['x'] - size * (cx * math.cos(o) - cy * math.sin(o)), 3),
+                               position_y=round(p['y'] - size * (cx * math.sin(o) + cy * math.cos(o)), 3), position_z=p['z'], orientation=o,
+                               rotation0=0, rotation1=0, rotation2=round(math.sin(o / 2), 6), rotation3=round(math.cos(o / 2), 6),
+                               spawntimesecsmin=300, spawntimesecsmax=300))
+    out.append(insert('gameobject', things))
     out.append(insert('npc_vendor', [dict(entry=BEEDLE, item=i, maxcount=0, incrtime=0, slot=n, condition_id=0)
                                      for n, i in enumerate(ITEMS)]))
     # the potion goblin
@@ -115,7 +130,7 @@ def main():
                                    for t, text in PAWN_TEXTS]))
     with open(os.path.join(HERE, 'zelda-sql', '004_vendors.sql'), 'w', newline='\n') as f:
         f.write('\n'.join(out))
-    print('wrote', len(spawns), 'Beedle spawns')
+    print('wrote', len(spawns), 'Beedle spawns,', len(things), 'things in his camps')
 
 
 if __name__ == '__main__':

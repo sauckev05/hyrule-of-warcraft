@@ -1,0 +1,12 @@
+npc Beedle
+LIST
+items
+tick 0.3
+shot goblin
+click 470 270
+say ZSHOP:D:1710^hYou have^t3 in your bags
+click 798 494
+click 798 494
+shot many
+click 720 566
+click 60 300

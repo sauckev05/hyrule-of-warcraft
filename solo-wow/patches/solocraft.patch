@@ -2164,10 +2164,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..764cf2bfa 100644
+index ffa25ba3d..f49000e82 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,30 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,31 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2195,14 +2195,15 @@ index ffa25ba3d..764cf2bfa 100644
 +        { "zjump",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaJumpAttackCommand,     "", nullptr },
 +        { "zauction",       SEC_PLAYER,         false, &ChatHandler::HandleZeldaAuctionCommand,        "", nullptr },
 +        { "zprof",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaProfessionCommand,     "", nullptr },
++        { "zshop",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaShopCommand,           "", nullptr },
          { "guid",           SEC_GAMEMASTER,     false, &ChatHandler::HandleGUIDCommand,                "", nullptr },
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..fd6d4def7 100644
+index 00fde0a85..efd9d66bf 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,31 @@ class ChatHandler
+@@ -679,6 +679,32 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2231,6 +2232,7 @@ index 00fde0a85..fd6d4def7 100644
 +        bool HandleZeldaJumpAttackCommand(char* args);
 +        bool HandleZeldaAuctionCommand(char* args);
 +        bool HandleZeldaProfessionCommand(char* args);
++        bool HandleZeldaShopCommand(char* args);
          bool HandleTaxiCheatCommand(char* args);
          bool HandleWhispersCommand(char* args);
          bool HandleWhisperRestrictionCommand(char* args);
@@ -13618,10 +13620,10 @@ index 000000000..64e918748
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..f5584831b
+index 000000000..6fe944fc3
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,419 @@
+@@ -0,0 +1,425 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -13927,6 +13929,12 @@ index 000000000..f5584831b
 +bool ZeldaCraftElsewhere(Player* player, SpellEntry const* spell); // true: only a trainer makes that
 +void ZeldaRecipeLoot(Loot* loot, Creature* victim, Player* player);
 +void ZeldaProfessionUpdate(Player* player);
++// the dungeon goblin works at every profession: what his window lists ("skill^value^name~..."), or nothing for another vendor
++std::string ZeldaGoblinProfessions(Player* player, Creature* vendor);
++// a recipe's lines for a shop's panel ("^t..."), or nothing when it is not one of ours
++std::string ZeldaRecipeLines(Player* player, uint32 paper);
++// Every vendor's window (ZeldaShop.cpp): the sections of his things, told before the stock list goes out
++void ZeldaShopOpen(Player* player, Creature* vendor);
 +
 +// Zelda of Warcraft: whether heroes regain health on their own (Zelda.NaturalHealthRegen, 0)
 +bool ZeldaNaturalHealthRegen();
@@ -14043,10 +14051,10 @@ index 000000000..f5584831b
 +#endif
 diff --git a/src/game/Chat/ZeldaProfessions.cpp b/src/game/Chat/ZeldaProfessions.cpp
 new file mode 100644
-index 000000000..034899754
+index 000000000..416f1aedb
 --- /dev/null
 +++ b/src/game/Chat/ZeldaProfessions.cpp
-@@ -0,0 +1,742 @@
+@@ -0,0 +1,791 @@
 +/*
 + * Zelda of Warcraft: professions (user, 2026-12-26). Things are made and recipes learned with a profession trainer, in his
 + * own window (ZeldaHUD/professions.lua); outside, the hero only gathers, mines, skins and fishes. The trainer does the work
@@ -14057,9 +14065,9 @@ index 000000000..034899754
 + *
 + * World table zelda_recipe (build_professions.py); character table zelda_recipe_made (what he made before).
 + *
-+ * The window asks with ".zprof list <skill> | look <spell> | make <spell> <count> | stop | learn <spell> | bag | dust <bag> <slot> <entry>"
++ * The window asks with ".zprof open <skill> | shop | list <skill> | look <spell> | make <spell> <count> | stop | learn <spell> | bag | dust <bag> <slot> <entry>"
 + * and hears hidden "ZPROF:" lines:
-+ *   T:<skill>,<skill>...                      a trainer of these professions was spoken to: open
++ *   T:<skill>^<1 for the goblin>              a trainer of this profession was spoken to: open
 + *   X:                                        he is too far away: close
 + *   B:<skill>^<value>^<limit>^<name>          a list begins
 + *   L:<recipe>~<recipe>...                    spell^cat^need^how^cost^known^quality^level^value^item^count^chance^continent^x^y^
@@ -14123,6 +14131,7 @@ index 000000000..034899754
 +    uint32 const WORK_MS = 2000;                        // the first thing of a batch
 +    uint32 const WORK_MORE_MS = 1000;                   // and each after it
 +    float const TRAINER_REACH = 8.0f;
++    uint32 const NPC_GOBLIN = 190650;                   // Beedle: he works at every profession, and sells
 +
 +    struct Profession { uint32 skill; char const* name; uint32 ranks[4]; uint32 emote; };
 +    Profession const PROFESSIONS[] = {
@@ -14666,6 +14675,38 @@ index 000000000..034899754
 +    SendDetail(player, *r);
 +}
 +
++std::string ZeldaGoblinProfessions(Player* player, Creature* vendor)
++{
++    static bool const on = sConfig.GetBoolDefault("Zelda.Professions", true);
++    if (!on || s_recipes.empty() || !player || !vendor || vendor->GetEntry() != NPC_GOBLIN)
++        return std::string();
++    ProfOf(player).trainer = vendor->GetObjectGuid();
++    std::string line;
++    for (Profession const& p : PROFESSIONS)
++        if (p.skill != SKILL_HERBALISM && p.skill != SKILL_SKINNING && p.skill != SKILL_FISHING)
++            line += (line.empty() ? "" : "~") + std::to_string(p.skill) + "^" + std::to_string(player->GetSkillValuePure(uint16(p.skill))) + "^" +
++                    (p.skill == SKILL_MINING ? "Smelting" : p.name);
++    return line;
++}
++
++std::string ZeldaRecipeLines(Player* player, uint32 paper)
++{
++    for (ZeldaRecipe const& r : s_recipes)
++        if (r.paper == paper)
++        {
++            Profession const* p = ProfessionOf(r.skill);
++            std::string line = std::string("^t") + (p ? p->name : "Recipe") + ", skill " + std::to_string(r.need) + " to make it";
++            if (player->HasSpell(r.spell))
++                line += "^rYou know it already";
++            else if (HoldsPaper(player, r))
++                line += "^rYou have it already";
++            else
++                line += "^gYou don't know it yet";
++            return line;
++        }
++    return std::string();
++}
++
 +bool ChatHandler::HandleZeldaProfessionCommand(char* args)
 +{
 +    Player* player = m_session->GetPlayer();
@@ -14694,6 +14735,12 @@ index 000000000..034899754
 +        SendSysMessage("ZPROF:P:0^0^0");
 +        return true;
 +    }
++    if (word == "shop")                                 // back to the goblin's shop
++    {
++        if (trainer->GetEntry() == NPC_GOBLIN)
++            m_session->SendListInventory(trainer->GetObjectGuid());
++        return true;
++    }
 +    if (word == "bag")
 +    {
 +        SendBag(player);
@@ -14702,6 +14749,16 @@ index 000000000..034899754
 +    uint32 id = 0;
 +    if (!ExtractUInt32(&args, id))
 +        return true;
++    if (word == "open")                                 // a profession in the goblin's window
++    {
++        if (trainer->GetEntry() == NPC_GOBLIN && ProfessionOf(id))
++        {
++            prof.open = true;
++            prof.making = prof.left = 0;
++            SendSysMessage(("ZPROF:T:" + std::to_string(id) + "^1").c_str());
++        }
++        return true;
++    }
 +    if (word == "list")
 +    {
 +        SendList(player, id);
@@ -14787,6 +14844,204 @@ index 000000000..034899754
 +            trainer->HandleEmoteState(p->emote);
 +        StartOne(player, prof, WORK_MS);
 +    }
++    return true;
++}
+diff --git a/src/game/Chat/ZeldaShop.cpp b/src/game/Chat/ZeldaShop.cpp
+new file mode 100644
+index 000000000..ac7355b62
+--- /dev/null
++++ b/src/game/Chat/ZeldaShop.cpp
+@@ -0,0 +1,192 @@
++/*
++ * Zelda of Warcraft: every vendor's window (user, 2026-12-26: "make every vendor have the same interface"). The shop itself
++ * is the stock one (its packets, prices, buying, selling, buying back); the addon (ZeldaHUD/shop.lua) draws it, and this
++ * tells it, before the vendor's list goes out, which section each thing belongs to. The dungeon goblin's window has every
++ * profession as well (ZeldaProfessions.cpp).
++ *
++ * Hidden "ZSHOP:" lines:
++ *   O:<skill>^<value>^<name>~...              a vendor opens; the professions he works at (the goblin's), or nothing
++ *   I:<entry>^<section>^<level>^<quality>~... his things
++ *   D:<entry>^<kind><text>^...                ".zshop look <entry>": the panel's lines, as the auction house's
++ */
++
++#include <sstream>
++#include <string>
++#include <vector>
++#include "Common.h"
++#include "Entities/Player.h"
++#include "Entities/Creature.h"
++#include "Entities/Item.h"
++#include "Chat/Chat.h"
++#include "Chat/ZeldaCommands.h"
++#include "Config/Config.h"
++#include "Globals/ObjectMgr.h"
++#include "Server/DBCStores.h"
++#include "Server/SQLStorages.h"
++#include "Server/WorldSession.h"
++#include "Spells/SpellMgr.h"
++
++namespace
++{
++    // the sections: 1-16 are the auction house's gear categories; shop.lua has their names
++    enum
++    {
++        SHOP_TABARDS = 17, SHOP_HELD = 18, SHOP_TOOLS = 19, SHOP_POTIONS = 20, SHOP_FOOD = 21, SHOP_DRINK = 22, SHOP_BANDAGES = 23,
++        SHOP_SCROLLS = 24, SHOP_AMMO = 25, SHOP_BAGS = 26, SHOP_RECIPES = 27, SHOP_BOOKS = 28, SHOP_MATERIALS = 29, SHOP_MOUNTS = 30,
++        SHOP_OTHER = 31
++    };
++    uint32 const SHOP_GEAR_LAST = 16;
++
++    uint32 ShopGear(ItemPrototype const* proto)
++    {
++        switch (proto->InventoryType)
++        {
++            case INVTYPE_WEAPON:
++            case INVTYPE_WEAPONMAINHAND:
++            case INVTYPE_WEAPONOFFHAND:   return 1;
++            case INVTYPE_2HWEAPON:        return 2;
++            case INVTYPE_RANGED:
++            case INVTYPE_THROWN:
++            case INVTYPE_RANGEDRIGHT:     return 3;
++            case INVTYPE_SHIELD:          return 4;
++            case INVTYPE_HEAD:            return 5;
++            case INVTYPE_SHOULDERS:       return 6;
++            case INVTYPE_CHEST:
++            case INVTYPE_ROBE:            return 7;
++            case INVTYPE_WRISTS:          return 8;
++            case INVTYPE_HANDS:           return 9;
++            case INVTYPE_WAIST:           return 10;
++            case INVTYPE_LEGS:            return 11;
++            case INVTYPE_FEET:            return 12;
++            case INVTYPE_CLOAK:           return 13;
++            case INVTYPE_NECK:            return 14;
++            case INVTYPE_FINGER:          return 15;
++            case INVTYPE_TRINKET:         return 16;
++            case INVTYPE_BODY:
++            case INVTYPE_TABARD:          return SHOP_TABARDS;
++            case INVTYPE_HOLDABLE:
++            case INVTYPE_RELIC:           return SHOP_HELD;
++            default:                      return SHOP_OTHER;
++        }
++    }
++
++    uint32 ShopSection(ItemPrototype const* proto)
++    {
++        SpellEntry const* use = proto->Spells[0].SpellId ? sSpellTemplate.LookupEntry<SpellEntry>(proto->Spells[0].SpellId) : nullptr;
++        if (use && use->EffectApplyAuraName[EFFECT_INDEX_0] == SPELL_AURA_MOUNTED)
++            return SHOP_MOUNTS;
++        switch (proto->Class)
++        {
++            case ITEM_CLASS_WEAPON:
++                if (proto->SubClass == ITEM_SUBCLASS_WEAPON_MISC || proto->SubClass == ITEM_SUBCLASS_WEAPON_FISHING_POLE)
++                    return SHOP_TOOLS;
++                return ShopGear(proto);
++            case ITEM_CLASS_ARMOR:
++                return ShopGear(proto);
++            case ITEM_CLASS_CONTAINER:
++            case ITEM_CLASS_QUIVER:
++                return SHOP_BAGS;
++            case ITEM_CLASS_PROJECTILE:
++                return SHOP_AMMO;
++            case ITEM_CLASS_RECIPE:
++                return proto->SubClass == ITEM_SUBCLASS_BOOK ? SHOP_BOOKS : SHOP_RECIPES;
++            case ITEM_CLASS_REAGENT:
++            case ITEM_CLASS_TRADE_GOODS:
++                return SHOP_MATERIALS;
++            case ITEM_CLASS_CONSUMABLE:
++                if (proto->SubClass == ITEM_SUBCLASS_BANDAGE)
++                    return SHOP_BANDAGES;
++                if (proto->SubClass == ITEM_SUBCLASS_SCROLL)
++                    return SHOP_SCROLLS;
++                if (use)
++                    for (uint32 i = 0; i < MAX_EFFECT_INDEX; ++i)
++                    {
++                        if (use->Effect[i] == SPELL_EFFECT_HEAL || use->Effect[i] == SPELL_EFFECT_ENERGIZE)
++                            return SHOP_POTIONS;
++                        if (use->EffectApplyAuraName[i] == SPELL_AURA_MOD_REGEN)
++                            return SHOP_FOOD;
++                        if (use->EffectApplyAuraName[i] == SPELL_AURA_MOD_POWER_REGEN)
++                            return SHOP_DRINK;
++                        // the Darkmoon and festival foods: over time, sitting
++                        if (use->EffectApplyAuraName[i] == SPELL_AURA_PERIODIC_TRIGGER_SPELL && (use->AuraInterruptFlags & AURA_INTERRUPT_FLAG_STANDING_CANCELS))
++                            return SHOP_FOOD;
++                    }
++                return std::string(proto->Name1).find("otion") != std::string::npos ? SHOP_POTIONS : SHOP_OTHER;
++            default:
++                return SHOP_OTHER;
++        }
++    }
++
++    void Tell(Player* player, std::string const& line) { ChatHandler(player).SendSysMessage(line.c_str()); }
++}
++
++void ZeldaShopOpen(Player* player, Creature* vendor)
++{
++    static bool const on = sConfig.GetBoolDefault("Zelda.ShopWindow", true);
++    if (!on || !player || !vendor)
++        return;
++    Tell(player, "ZSHOP:O:" + ZeldaGoblinProfessions(player, vendor));
++    std::string line;
++    for (VendorItemData const* list : { vendor->GetVendorItems(), vendor->GetVendorTemplateItems() })
++    {
++        if (!list)
++            continue;
++        for (uint32 i = 0; i < list->GetItemCount(); ++i)
++        {
++            VendorItem const* thing = list->GetItem(i);
++            ItemPrototype const* proto = thing ? ObjectMgr::GetItemPrototype(thing->item) : nullptr;
++            if (!proto)
++                continue;
++            std::ostringstream ss;
++            ss << proto->ItemId << '^' << ShopSection(proto) << '^' << proto->RequiredLevel << '^' << proto->Quality;
++            if (line.size() + ss.str().size() > 1400)
++            {
++                Tell(player, line);
++                line.clear();
++            }
++            line += (line.empty() ? "ZSHOP:I:" : "~") + ss.str();
++        }
++    }
++    if (!line.empty())
++        Tell(player, line);
++}
++
++bool ChatHandler::HandleZeldaShopCommand(char* args)
++{
++    Player* player = m_session->GetPlayer();
++    char* what = ExtractLiteralArg(&args);
++    uint32 entry = 0;
++    if (!what || std::string(what) != "look" || !ExtractUInt32(&args, entry))
++        return true;
++    ItemPrototype const* proto = ObjectMgr::GetItemPrototype(entry);
++    if (!proto)
++        return true;
++    uint32 const section = ShopSection(proto);
++    std::ostringstream ss;
++    ss << "ZSHOP:D:" << entry;
++    if (section <= SHOP_GEAR_LAST)
++    {
++        ss << "^s" << ZeldaGearKind(proto, section);
++        if (proto->RequiredLevel > 1)
++            ss << ", level " << proto->RequiredLevel;
++        ss << ZeldaGearLines(player, proto, section);
++    }
++    else
++    {
++        if (proto->ContainerSlots)
++            ss << "^t" << uint32(proto->ContainerSlots) << " slots";
++        if (proto->RequiredSkill)
++            if (SkillLineEntry const* skill = sSkillLineStore.LookupEntry(proto->RequiredSkill))
++            {
++                bool const knows = player->GetSkillValue(uint16(proto->RequiredSkill)) >= proto->RequiredSkillRank;
++                ss << (knows ? "^t" : "^r") << "Needs " << skill->name[0] << " " << proto->RequiredSkillRank;
++            }
++        std::string const recipe = section == SHOP_RECIPES ? ZeldaRecipeLines(player, entry) : std::string();
++        if (!recipe.empty())
++            ss << recipe;
++        else
++            ss << "^hYou have^t" << player->GetItemCount(entry, false) << " in your bags";
++    }
++    SendSysMessage(ss.str().c_str());
 +    return true;
 +}
 diff --git a/src/game/Entities/CharacterHandler.cpp b/src/game/Entities/CharacterHandler.cpp
@@ -15198,7 +15453,7 @@ index 043cad6ef..77d18d4d2 100644
  
  void GameObject::SetDisplayId(uint32 modelId)
 diff --git a/src/game/Entities/ItemHandler.cpp b/src/game/Entities/ItemHandler.cpp
-index bf4469834..7b0f11728 100644
+index bf4469834..6d7fc52c9 100644
 --- a/src/game/Entities/ItemHandler.cpp
 +++ b/src/game/Entities/ItemHandler.cpp
 @@ -17,6 +17,7 @@
@@ -15249,12 +15504,13 @@ index bf4469834..7b0f11728 100644
          }
          else
              _player->SendEquipError(msg, pItem, nullptr, bagSlot);
-@@ -721,6 +724,9 @@ void WorldSession::SendListInventory(ObjectGuid vendorguid) const
+@@ -721,6 +724,10 @@ void WorldSession::SendListInventory(ObjectGuid vendorguid) const
      if (uint32 pauseTimer = pCreature->GetInteractionPauseTimer())
          pCreature->GetMotionMaster()->PauseWaypoints(pauseTimer);
  
 +    // Zelda of Warcraft: the junk sells itself the moment a shop opens
 +    ZeldaAutoSellJunk(_player);
++    ZeldaShopOpen(_player, pCreature);
 +
      VendorItemData const* vItems = pCreature->GetVendorItems();
      VendorItemData const* tItems = pCreature->GetVendorTemplateItems();

@@ -1,0 +1,15 @@
+npc Smith Argus
+LIST
+items
+tick 0.3
+shot smith
+lua ZeldaShopSearch:SetText("ax") return "search"
+tick 0.3
+shot search
+lua ZeldaShopSearch:SetText("") return "clear"
+tick 0.3
+lua local r for _,f in pairs({ZeldaShopFrame:GetChildren()}) do for _,g in pairs({f:GetChildren()}) do if g.label and g.label:GetText()=="Buy back" and g.value then r=g end end end this=r r:GetScript("OnClick")() return "sold"
+tick 0.3
+shot back
+click 720 566
+lua ZeldaShopFrame:Hide() return tostring(MerchantFrame:IsVisible())

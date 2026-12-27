@@ -1,7 +1,7 @@
 //! Runs one addon file on the client's own interface engine with no game: copy to benilla-ui/examples/ and
 //! `cargo run -p benilla-ui --example addon_shot -- <ui dir> <advances.tsv> <items.tsv> <addon.lua> <steps> <out prefix>`.
 //! steps, one per line: `lua <chunk>`, `say <system message>`, `tick <seconds>`, `click <x> <y>`, `shot <name>`.
-use benilla_ui::script::{ItemTemplateView, MeasureRequest, QuadContent, ScriptValue, TexCoords, TextMeasure, UiScript, UnitState};
+use benilla_ui::script::{ItemTemplateView, MerchantItem, MerchantState, MeasureRequest, QuadContent, ScriptValue, TexCoords, TextMeasure, UiScript, UnitState};
 use std::{collections::HashMap, fmt::Write as _, fs};
 
 struct Friz(HashMap<char, f32>);
@@ -50,7 +50,9 @@ fn main() {
            WorldMapButton = CreateFrame('Button','WorldMapButton',WorldMapFrame) WorldMapButton:SetAllPoints() \
            WorldMapDetailFrame = CreateFrame('Frame','WorldMapDetailFrame',WorldMapFrame) WorldMapDetailFrame:SetWidth(1002) WorldMapDetailFrame:SetHeight(668) WorldMapDetailFrame:SetPoint('CENTER',0,0) \
            local mc, mz = 0, 0 function GetMapZones(c) return 'Badlands', 'Burning Steppes', 'Eastern Plaguelands' end function SetMapZoom(c, z) mc, mz = c, z end \
-           function GetCurrentMapContinent() return mc end function GetCurrentMapZone() return mz end function ShowUIPanel(f) f:Show() end tinsert = table.insert").unwrap();
+           function GetCurrentMapContinent() return mc end function GetCurrentMapZone() return mz end function ShowUIPanel(f) f:Show() end tinsert = table.insert \
+           UIPanelWindows = {} MerchantFrame = CreateFrame('Frame','MerchantFrame',UIParent) MerchantFrame:SetWidth(10) MerchantFrame:SetHeight(10) \
+           MerchantFrame:Hide() MerchantFrame:SetScript('OnHide', function() CloseMerchant() end)").unwrap();
     for f in ["Fonts.xml", "UIPanelTemplates.lua", "UIPanelTemplates.xml", "MoneyFrame.xml", "GameTooltip.xml"] {
         let bytes = ui(f).unwrap();
         if f.ends_with(".lua") {
@@ -84,6 +86,23 @@ fn main() {
             "say" => s.fire_event("CHAT_MSG_SYSTEM", vec![ScriptValue::Str(rest.into())]),
             "tick" => { s.tick(rest.parse().unwrap()); }
             "items" => for id in s.take_item_stat_asks() { if let Some(v) = items.get(&id) { s.set_item_template(id, v.clone()); } },
+            // a vendor: lines of entry, name, icon, price, pack, left, stack; `repair` mends; an entry 0 is something sold to him
+            "merchant" => {
+                let mut m = MerchantState { can_repair: rest.ends_with(" repair"), ..Default::default() };
+                for l in fs::read_to_string(rest.trim_end_matches(" repair")).unwrap().lines() {
+                    let f: Vec<&str> = l.split('\t').collect();
+                    let item = MerchantItem {
+                        name: Some(f[1].into()), texture: Some(format!("Interface\\Icons\\{}", f[2])), price: f[3].parse().unwrap(),
+                        quantity: f[4].parse().unwrap(), num_available: f[5].parse().unwrap(), item_id: f[0].parse().unwrap(),
+                        link: Some(format!("|cffffffff|Hitem:{}:0:0:0|h[{}]|h|r", f[0], f[1])), max_stack: f[6].parse().ok(), ..Default::default() };
+                    if f[0] == "0" { m.buyback.push(item) } else { m.items.push(item) }
+                }
+                if m.can_repair { s.set_repair_all_cost(12_345) }
+                s.set_merchant(Some(m));
+                s.run("MerchantFrame:Show()").unwrap();
+                s.fire_event("MERCHANT_SHOW", vec![]);
+            }
+            "npc" => s.set_unit("npc", Some(UnitState { exists: true, name: Some(rest.into()), ..UnitState::default() })),
             "money" => { s.set_money(rest.parse().unwrap()); s.fire_event("PLAYER_MONEY", vec![]); }
             "click" => {
                 let (x, y) = rest.split_once(' ').unwrap();
@@ -112,6 +131,9 @@ fn main() {
             }
             _ => {}
         }
+        for (row, n) in s.take_merchant_buys() { println!("BUYS row {row} x{n}"); }
+        for row in s.take_merchant_buybacks() { println!("BUYS BACK {row}"); }
+        if s.take_merchant_close() { println!("CLOSES the shop"); }
         for c in s.take_chat_sends() { println!("SAYS {}", c.text); }
         for e in s.take_errors() { println!("ERROR after `{}`: {e}", &step[..step.len().min(60)]); }
     }

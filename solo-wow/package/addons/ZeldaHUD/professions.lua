@@ -49,6 +49,7 @@ local tooHard = 0
 local detailLines = nil
 local confirm = nil
 local waiting = false
+local atShop = false                   -- with the dungeon goblin: his shop is a button away
 local Refresh, Rebuild, Look
 local ui = {}                          -- the window's parts (a function may only reach 60 names outside it)
 
@@ -141,6 +142,16 @@ ui.meterFill:SetPoint("BOTTOMLEFT", ui.meter, "BOTTOMLEFT", 0, 0)
 Edge(ui.meter, 0.55, 0.44, 0.23)
 ui.meterText = Text(ui.meter, 12, 0.95, 0.9, 0.8, "CENTER")
 ui.meterText:SetPoint("CENTER", ui.meter, "CENTER", 0, 0)
+
+-- back to the goblin's shop
+ui.shop = PushButton(bar, 110, 26, 13)
+ui.shop:SetPoint("LEFT", bar, "LEFT", 6, 0)
+ui.shop.label:SetText("< His shop")
+ui.shop.Look(true)
+ui.shop:SetScript("OnClick", function()
+	PlaySound("igMainMenuOptionCheckBoxOn")
+	SendChatMessage(".zprof shop", "SAY")
+end)
 
 -- the box
 ui.check = CreateFrame("Button", nil, window)
@@ -619,6 +630,7 @@ end
 Refresh = function()
 	waiting = false
 	ui.title:SetText(skillName)
+	Show(ui.shop, atShop)
 	for i = 1, 3 do
 		tabButtons[i].Look(i == tab)
 	end
@@ -908,7 +920,12 @@ local function Hear(line)
 		if GossipFrame and GossipFrame:IsVisible() then
 			HideUIPanel(GossipFrame)
 		end
-		local first = tonumber(Split(body, ",")[1])
+		local f = Split(body, "^")
+		local first = tonumber(f[1])
+		atShop = f[2] == "1"
+		if ZeldaShopFrame then
+			ZeldaShopFrame:Hide()
+		end
 		if first ~= skill then
 			cat, tab = nil, 1
 		end
