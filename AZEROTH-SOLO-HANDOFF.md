@@ -2400,3 +2400,22 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Movement: 42 moves, 38 sidesteps, 4 steps back (he hardly stops swinging); one each 6-11 s, VanCleef 10-18 s.
   - Wrong: an archer's Shoot landed at two swings (13-16%). Fixed in the patch, NOT installed: a ranged shot is a swing and
     a half at most (about 10% for him).
+
+## 2026-12-26 (19:00) - beasts, big ones and groups move - commit 73fd67cf, INSTALLED (untested)
+  - User: "the movements are fine, you can continue implementing it with the other enemies models".
+  - ZeldaEnemyFootwork by body (ZeldaFeetOf: creature type + CreatureModelData id lists s_bigModels / s_beastModels /
+    s_stillModels, read off the models with solo-wow/tools/creature_feet.py): on two feet (humanoids, undead, demons, small
+    elementals and machines) as before; beasts 60% circle out 1.5-2.5 yd at 4.2 yd/s, wait 0.15-0.35 s and lunge in at 13 yd/s
+    with a bite, else a sidestep; big ones (ogres, golems, giants, rock elementals, ents, dragonkin, kodos) 1.2-2.5 yd at
+    1.8 yd/s, half again as seldom, 25% back.
+  - Stepping away also right after the hero's finishing blow (0.25 s), and one that wants to waits up to 2.5 s for it.
+  - Taking turns (ZeldaRing, Zelda.EnemiesTakeTurns): against 3+ melee enemies two attack (three of 6+, bosses count), the
+    others keep 6 yd off (more for long arms) and circle; turns of 4.5 s and up; the hero's target always fights; one with no
+    room (4 fails) fights for 8 s; not in raids. A waiting one has its combat movement off (put back in ZeldaRingLeave).
+  - Benilla: from 3.9 yd/s the body goes along the way (a circling beast, only its neck on him); a path that follows footwork
+    straightens the body over 0.3 s instead of leaving the chest twisted; bodies without WalkBackwards (13) back off on
+    their walk reversed (creature_anim/zelda_backstep.rs; events.rs reads the keys backwards).
+  - In too: an archer's shot at most a swing and a half.
+  - TEST enemies added: .ztest beast (tiger 682), pack (5 wolves 69), bear, spider, ogre, golem, elemental, undead; group is
+    now 4. They attack at once.
+  - mangosd b084a570 (mangosd.before-beasts.exe a5c61638), benilla 591099ce (benilla.before-beasts.exe 47be1e1b).
