@@ -25,3 +25,6 @@ widgets.lua
 auction.lua
 professions.lua
 shop.lua
+carddata.lua
+cardgame.lua
+cards.lua

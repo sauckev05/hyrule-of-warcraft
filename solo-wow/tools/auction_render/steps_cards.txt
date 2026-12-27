@@ -1,0 +1,849 @@
+lua math.randomseed(7)
+say ZCARD:C:111111110110110100110100011100000000000001010000100010000000000000000000^12121342^9:2,1:1
+say ZCARD:O:0^0^Professor Thaddeus Paleo
+tick 0.1
+click 312 362
+shot undead
+click 430 112
+shot deck
+click 540 112
+shot play
+say ZCARD:O:2^1^Kerri Hicks
+tick 0.1
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+click 1005 429
+tick 0.05
+click 504 151
+click 602 151
+click 700 151
+click 798 151
+click 504 249
+click 602 249
+click 700 249
+click 798 249
+click 504 347
+click 602 347
+click 700 347
+click 798 347
+click 504 445
+click 602 445
+click 700 445
+click 798 445
+tick 0.05
+tick 0.05
+tick 0.45
+tick 0.05
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+click 1005 429
+tick 0.05
+shot pick1
+click 504 151
+click 602 151
+click 700 151
+click 798 151
+click 504 249
+click 602 249
+click 700 249
+click 798 249
+click 504 347
+click 602 347
+click 700 347
+click 798 347
+click 504 445
+click 602 445
+click 700 445
+click 798 445
+tick 0.05
+tick 0.05
+tick 0.45
+tick 0.05
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+click 1005 429
+tick 0.05
+click 504 151
+click 602 151
+click 700 151
+click 798 151
+click 504 249
+click 602 249
+click 700 249
+click 798 249
+click 504 347
+click 602 347
+click 700 347
+click 798 347
+click 504 445
+click 602 445
+click 700 445
+click 798 445
+tick 0.05
+tick 0.05
+tick 0.45
+tick 0.05
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+click 1005 429
+tick 0.05
+click 504 151
+click 602 151
+click 700 151
+click 798 151
+click 504 249
+click 602 249
+click 700 249
+click 798 249
+click 504 347
+click 602 347
+click 700 347
+click 798 347
+click 504 445
+click 602 445
+click 700 445
+click 798 445
+tick 0.05
+tick 0.05
+tick 0.45
+tick 0.05
+shot hit3
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+click 1005 429
+tick 0.05
+shot pick4
+click 504 151
+click 602 151
+click 700 151
+click 798 151
+click 504 249
+click 602 249
+click 700 249
+click 798 249
+click 504 347
+click 602 347
+click 700 347
+click 798 347
+click 504 445
+click 602 445
+click 700 445
+click 798 445
+tick 0.05
+tick 0.05
+tick 0.45
+tick 0.05
+shot hit4
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+click 1005 429
+tick 0.05
+click 504 151
+click 602 151
+click 700 151
+click 798 151
+click 504 249
+click 602 249
+click 700 249
+click 798 249
+click 504 347
+click 602 347
+click 700 347
+click 798 347
+click 504 445
+click 602 445
+click 700 445
+click 798 445
+tick 0.05
+tick 0.05
+tick 0.45
+tick 0.05
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+click 1005 429
+tick 0.05
+click 504 151
+click 602 151
+click 700 151
+click 798 151
+click 504 249
+click 602 249
+click 700 249
+click 798 249
+click 504 347
+click 602 347
+click 700 347
+click 798 347
+click 504 445
+click 602 445
+click 700 445
+click 798 445
+tick 0.05
+tick 0.05
+tick 0.45
+tick 0.05
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+click 1005 429
+tick 0.05
+click 504 151
+click 602 151
+click 700 151
+click 798 151
+click 504 249
+click 602 249
+click 700 249
+click 798 249
+click 504 347
+click 602 347
+click 700 347
+click 798 347
+click 504 445
+click 602 445
+click 700 445
+click 798 445
+tick 0.05
+tick 0.05
+tick 0.45
+tick 0.05
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+click 1005 429
+tick 0.05
+click 504 151
+click 602 151
+click 700 151
+click 798 151
+click 504 249
+click 602 249
+click 700 249
+click 798 249
+click 504 347
+click 602 347
+click 700 347
+click 798 347
+click 504 445
+click 602 445
+click 700 445
+click 798 445
+tick 0.05
+tick 0.05
+tick 0.45
+tick 0.05
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+tick 0.2
+shot over
+lua ZeldaCardsFrame:Hide()
+say ZCARD:N:12
+tick 0.1
+shot found

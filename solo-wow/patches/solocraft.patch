@@ -2164,10 +2164,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..f49000e82 100644
+index ffa25ba3d..ae3e842db 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,31 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,32 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2196,14 +2196,15 @@ index ffa25ba3d..f49000e82 100644
 +        { "zauction",       SEC_PLAYER,         false, &ChatHandler::HandleZeldaAuctionCommand,        "", nullptr },
 +        { "zprof",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaProfessionCommand,     "", nullptr },
 +        { "zshop",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaShopCommand,           "", nullptr },
++        { "zcard",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaCardCommand,           "", nullptr },
          { "guid",           SEC_GAMEMASTER,     false, &ChatHandler::HandleGUIDCommand,                "", nullptr },
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..efd9d66bf 100644
+index 00fde0a85..bb8716152 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,32 @@ class ChatHandler
+@@ -679,6 +679,33 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2233,6 +2234,7 @@ index 00fde0a85..efd9d66bf 100644
 +        bool HandleZeldaAuctionCommand(char* args);
 +        bool HandleZeldaProfessionCommand(char* args);
 +        bool HandleZeldaShopCommand(char* args);
++        bool HandleZeldaCardCommand(char* args);
          bool HandleTaxiCheatCommand(char* args);
          bool HandleWhispersCommand(char* args);
          bool HandleWhisperRestrictionCommand(char* args);
@@ -2277,6 +2279,330 @@ index b94694c8b..f94526838 100644
              const bool flagged = (type == CHAT_MSG_AFK ? _player->isAFK() : _player->isDND());
  
              if (flagged)                            // Already flagged
+diff --git a/src/game/Chat/ZeldaCards.cpp b/src/game/Chat/ZeldaCards.cpp
+new file mode 100644
+index 000000000..6a6dfad5b
+--- /dev/null
++++ b/src/game/Chat/ZeldaCards.cpp
+@@ -0,0 +1,318 @@
++/*
++ * Zelda of Warcraft: the Darkmoon cards and Moon Battle (user, 2026-12-27). Professor Thaddeus Paleo keeps the hero's cards,
++ * not the bags: his window (ZeldaHUD/cards.lua) shows all 72 with hints for the missing ones, the hero's deck, and who to
++ * play. The game itself is played in the addon (cardgame.lua, the rules the user approved); this keeps the cards, the deck
++ * and the wins, says who plays, and lets the common cards drop (world table zelda_card_drop, build_cards.py).
++ *
++ * A card is (kind - 1) * 8 + rank: kinds 1 beasts, 2 wild, 3 warlords, 4 elementals, 5 portals, 6 undead, 7 dragons,
++ * 8 demons, 9 heroes; kind 0 is a practice card, which nobody needs to own. A deck is eight kinds, for the numbers 1 to 8.
++ *
++ * Hidden "ZCARD:" lines:
++ *   C:<72 times 0 or 1>^<deck, 8 digits>^<wins: foe:count,...>   what the hero has
++ *   O:<foe>^<1 the Faire is open>^<name>                      a window opens: foe 0 is the professor
++ *   N:<card>                                                  a new card, just found
++ * Said by the addon: ".zcard deck <8 digits>", ".zcard won <foe>", ".zcard lost <foe>", ".zcard shop", ".zcard test [off]"
++ */
++
++#include <bitset>
++#include <ctime>
++#include <sstream>
++#include <string>
++#include <unordered_map>
++#include "Common.h"
++#include "Entities/Player.h"
++#include "Entities/Creature.h"
++#include "Entities/GossipDef.h"
++#include "Chat/Chat.h"
++#include "Chat/ZeldaCommands.h"
++#include "Config/Config.h"
++#include "Database/DatabaseEnv.h"
++#include "Globals/ObjectMgr.h"
++#include "Log/Log.h"
++#include "MotionGenerators/MotionMaster.h"
++#include "Server/WorldSession.h"
++#include "Util/Util.h"
++
++namespace
++{
++    uint32 const CARDS = 72;
++    uint32 const NPC_PROFESSOR = 14847;
++    uint32 const GOSSIP_PLAY_CARDS = 0x5A43;                // our own line in a player's gossip
++
++    // who plays cards at the Faire; their decks and how well they play are in cards.lua, by this number
++    struct CardPlayer { uint32 entry; uint32 foe; };
++    CardPlayer const s_players[] = { { 14860, 1 }, { 14832, 2 }, { 14841, 3 } };        // Flik, Kerri Hicks, Rinling
++    uint32 const FOE_PRACTICE = 9;                          // the professor's own practice game
++    uint32 const FOE_MAX = 9;
++
++    struct CardState
++    {
++        bool loaded = false;
++        bool test = false;                                  // ".zcard test": every card, until ".zcard test off" or logout
++        std::bitset<CARDS + 1> has;
++        std::string deck = "00000000";
++        std::unordered_map<uint32, uint32> wins;
++        ObjectGuid with;                                    // the professor or player he last spoke to
++        uint32 foe = 0;
++        time_t began = 0;
++    };
++    std::unordered_map<uint32, CardState> s_cards;          // by the hero's low guid
++    std::unordered_map<uint32, uint32> s_drops;             // creature entry -> card
++
++    bool On()
++    {
++        static bool const on = sConfig.GetBoolDefault("Zelda.Cards", true);
++        return on;
++    }
++
++    void Tell(Player* player, std::string const& line) { ChatHandler(player).SendSysMessage(line.c_str()); }
++
++    CardState& CardsOf(Player* player)
++    {
++        CardState& state = s_cards[player->GetGUIDLow()];
++        if (state.loaded)
++            return state;
++        state.loaded = true;
++        if (auto result = CharacterDatabase.PQuery("SELECT `card` FROM `zelda_card` WHERE `guid` = '%u'", player->GetGUIDLow()))
++        {
++            do
++            {
++                uint32 const card = result->Fetch()[0].GetUInt32();
++                if (card >= 1 && card <= CARDS)
++                    state.has.set(card);
++            }
++            while (result->NextRow());
++        }
++        if (auto result = CharacterDatabase.PQuery("SELECT `deck` FROM `zelda_card_deck` WHERE `guid` = '%u'", player->GetGUIDLow()))
++        {
++            std::string const deck = result->Fetch()[0].GetCppString();
++            if (deck.size() == 8 && deck.find_first_not_of("0123456789") == std::string::npos)
++                state.deck = deck;
++        }
++        if (auto result = CharacterDatabase.PQuery("SELECT `foe`, `wins` FROM `zelda_card_win` WHERE `guid` = '%u'", player->GetGUIDLow()))
++        {
++            do
++                state.wins[result->Fetch()[0].GetUInt32()] = result->Fetch()[1].GetUInt32();
++            while (result->NextRow());
++        }
++        return state;
++    }
++
++    void SendCards(Player* player)
++    {
++        CardState const& state = CardsOf(player);
++        std::ostringstream ss;
++        ss << "ZCARD:C:";
++        for (uint32 i = 1; i <= CARDS; ++i)
++            ss << (state.test || state.has.test(i) ? '1' : '0');
++        ss << '^' << state.deck << '^';
++        bool first = true;
++        for (auto const& win : state.wins)
++        {
++            ss << (first ? "" : ",") << win.first << ':' << win.second;
++            first = false;
++        }
++        Tell(player, ss.str());
++    }
++
++    // false: he has it already
++    bool GiveCard(Player* player, uint32 card)
++    {
++        CardState& state = CardsOf(player);
++        if (card < 1 || card > CARDS || state.has.test(card))
++            return false;
++        state.has.set(card);
++        CharacterDatabase.PExecute("REPLACE INTO `zelda_card` (`guid`, `card`) VALUES ('%u', '%u')", player->GetGUIDLow(), card);
++        return true;
++    }
++
++    bool FaireOpen()
++    {
++        int const open = ZeldaFaireEventState(4, time(nullptr), nullptr);
++        return open == 1;
++    }
++
++    void Open(Player* player, Creature* who, uint32 foe)
++    {
++        CardState& state = CardsOf(player);
++        state.with = who->GetObjectGuid();
++        state.foe = foe;
++        state.began = time(nullptr);
++        player->GetPlayerMenu()->CloseGossip();
++        SendCards(player);
++        Tell(player, "ZCARD:O:" + std::to_string(foe) + "^" + (FaireOpen() ? "1" : "0") + "^" + who->GetName());
++    }
++
++    // the old Darkmoon cards from the bags become cards of the collection: the same kinds and numbers
++    uint32 TakeOldCards(Player* player)
++    {
++        static uint32 const old[4][9] =                     // the kind, then its cards from Ace to Eight
++        {
++            { 1, 19227, 19230, 19231, 19232, 19233, 19234, 19235, 19236 },
++            { 3, 19258, 19259, 19260, 19261, 19262, 19263, 19264, 19265 },
++            { 4, 19268, 19269, 19270, 19271, 19272, 19273, 19274, 19275 },
++            { 5, 19276, 19278, 19279, 19280, 19281, 19282, 19283, 19284 }
++        };
++        static uint32 const whole[4] = { 19228, 19257, 19267, 19277 };
++        uint32 taken = 0;
++        for (uint32 k = 0; k < 4; ++k)
++        {
++            bool const all = player->HasItemCount(whole[k], 1);
++            for (uint32 r = 1; r <= 8; ++r)
++            {
++                bool const one = player->HasItemCount(old[k][r], 1);
++                if (!all && !one)
++                    continue;
++                if (GiveCard(player, (old[k][0] - 1) * 8 + r))
++                {
++                    ++taken;
++                    if (one)
++                        player->DestroyItemCount(old[k][r], 1, true);
++                }
++            }
++            if (all)
++                player->DestroyItemCount(whole[k], 1, true);
++        }
++        return taken;
++    }
++}
++
++void ZeldaLoadCards()
++{
++    CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `zelda_card` (`guid` INT UNSIGNED NOT NULL, `card` TINYINT UNSIGNED NOT NULL, "
++                                    "PRIMARY KEY (`guid`, `card`)) ENGINE=InnoDB DEFAULT CHARSET=utf8");
++    CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `zelda_card_deck` (`guid` INT UNSIGNED NOT NULL PRIMARY KEY, `deck` CHAR(8) NOT NULL) "
++                                    "ENGINE=InnoDB DEFAULT CHARSET=utf8");
++    CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `zelda_card_win` (`guid` INT UNSIGNED NOT NULL, `foe` TINYINT UNSIGNED NOT NULL, "
++                                    "`wins` INT UNSIGNED NOT NULL, PRIMARY KEY (`guid`, `foe`)) ENGINE=InnoDB DEFAULT CHARSET=utf8");
++    s_cards.clear();
++    s_drops.clear();
++    if (auto result = WorldDatabase.Query("SELECT `entry`, `card` FROM `zelda_card_drop`"))
++    {
++        do
++            s_drops[result->Fetch()[0].GetUInt32()] = result->Fetch()[1].GetUInt32();
++        while (result->NextRow());
++    }
++    sLog.outString(">> Zelda: %u enemies carry a Darkmoon card", uint32(s_drops.size()));
++}
++
++void ZeldaCardsForget(uint32 guidLow)
++{
++    s_cards.erase(guidLow);
++    CharacterDatabase.PExecute("DELETE FROM `zelda_card` WHERE `guid` = '%u'", guidLow);
++    CharacterDatabase.PExecute("DELETE FROM `zelda_card_deck` WHERE `guid` = '%u'", guidLow);
++    CharacterDatabase.PExecute("DELETE FROM `zelda_card_win` WHERE `guid` = '%u'", guidLow);
++}
++
++void ZeldaCardDrop(Player* killer, Creature* victim)
++{
++    if (!On() || !killer || !victim)
++        return;
++    auto const drop = s_drops.find(victim->GetEntry());
++    if (drop == s_drops.end() || CardsOf(killer).has.test(drop->second))
++        return;
++    static float const chance = sConfig.GetFloatDefault("Zelda.CardChance", 10.0f);
++    if (roll_chance_f(chance) && GiveCard(killer, drop->second))
++    {
++        SendCards(killer);
++        Tell(killer, "ZCARD:N:" + std::to_string(drop->second));
++    }
++}
++
++bool ZeldaCardsHello(Player* player, Creature* who)
++{
++    if (!On() || !player || !who || who->GetEntry() != NPC_PROFESSOR)
++        return false;
++    who->GetMotionMaster()->PauseWaypoints(90 * IN_MILLISECONDS);
++    who->SetFacingToObject(player);
++    uint32 const taken = TakeOldCards(player);
++    Open(player, who, 0);
++    if (taken)
++        who->MonsterWhisper(taken == 1 ? "An old Darkmoon card! I will keep it with your collection." : "Old Darkmoon cards! I will keep them with your collection.", player);
++    return true;
++}
++
++void ZeldaCardsGossip(Player* player, Creature* who)
++{
++    if (!On() || !player || !who)
++        return;
++    for (CardPlayer const& one : s_players)
++        if (one.entry == who->GetEntry())
++            player->GetPlayerMenu()->GetGossipMenu().AddMenuItem(GOSSIP_ICON_CHAT, "Let's play Moon Battle.", GOSSIP_PLAY_CARDS, one.foe, "", false);
++}
++
++bool ZeldaCardsSelect(Player* player, Creature* who, uint32 sender, uint32 action)
++{
++    if (sender != GOSSIP_PLAY_CARDS || !On() || !player || !who)
++        return false;
++    for (CardPlayer const& one : s_players)
++        if (one.entry == who->GetEntry() && one.foe == action)
++            Open(player, who, one.foe);
++    return true;
++}
++
++bool ChatHandler::HandleZeldaCardCommand(char* args)
++{
++    Player* player = m_session->GetPlayer();
++    char* what = ExtractLiteralArg(&args);
++    if (!what || !On())
++        return true;
++    std::string const word = what;
++    CardState& state = CardsOf(player);
++    if (word == "deck")
++    {
++        char* text = ExtractLiteralArg(&args);
++        std::string deck = text ? text : "";
++        if (deck.size() != 8 || deck.find_first_not_of("0123456789") != std::string::npos)
++            return true;
++        uint32 heroes = 0;
++        for (uint32 i = 0; i < 8; ++i)
++        {
++            uint32 const kind = deck[i] - '0';
++            if (kind == 9 && ++heroes > 1)
++                return true;
++            if (kind && !state.test && !state.has.test((kind - 1) * 8 + i + 1))
++                deck[i] = '0';
++        }
++        state.deck = deck;
++        if (!state.test)
++            CharacterDatabase.PExecute("REPLACE INTO `zelda_card_deck` (`guid`, `deck`) VALUES ('%u', '%s')", player->GetGUIDLow(), deck.c_str());
++    }
++    else if (word == "won")
++    {
++        // the addon plays the game; eight moons cannot be over in a few seconds
++        uint32 foe = 0;
++        if (!ExtractUInt32(&args, foe) || !foe || foe > FOE_MAX || (foe != state.foe && foe != FOE_PRACTICE) || time(nullptr) < state.began + 8)
++            return true;
++        state.began = time(nullptr);
++        CharacterDatabase.PExecute("REPLACE INTO `zelda_card_win` (`guid`, `foe`, `wins`) VALUES ('%u', '%u', '%u')", player->GetGUIDLow(), foe, ++state.wins[foe]);
++        if (Creature* who = player->GetMap()->GetCreature(state.with))
++            who->HandleEmote(EMOTE_ONESHOT_APPLAUD);
++        SendCards(player);
++    }
++    else if (word == "lost")
++    {
++        if (Creature* who = player->GetMap()->GetCreature(state.with))
++            who->HandleEmote(EMOTE_ONESHOT_LAUGH);
++    }
++    else if (word == "shop")
++    {
++        if (Creature* who = player->GetNPCIfCanInteractWith(state.with, UNIT_NPC_FLAG_VENDOR))
++            m_session->SendListInventory(who->GetObjectGuid());
++    }
++    else if (word == "test")
++    {
++        // to try the rare cards before they are in the world: nothing of it is kept
++        char* off = ExtractLiteralArg(&args);
++        state.test = !(off && std::string(off) == "off");
++        if (!state.test)
++        {
++            std::string deck = "00000000";
++            if (auto result = CharacterDatabase.PQuery("SELECT `deck` FROM `zelda_card_deck` WHERE `guid` = '%u'", player->GetGUIDLow()))
++                deck = result->Fetch()[0].GetCppString();
++            state.deck = deck.size() == 8 ? deck : "00000000";
++        }
++        SendCards(player);
++    }
++    return true;
++}
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
 index 000000000..64e918748
@@ -13620,10 +13946,10 @@ index 000000000..64e918748
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..6fe944fc3
+index 000000000..28655e548
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,425 @@
+@@ -0,0 +1,432 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -13935,6 +14261,13 @@ index 000000000..6fe944fc3
 +std::string ZeldaRecipeLines(Player* player, uint32 paper);
 +// Every vendor's window (ZeldaShop.cpp): the sections of his things, told before the stock list goes out
 +void ZeldaShopOpen(Player* player, Creature* vendor);
++// The Darkmoon cards and Moon Battle (ZeldaCards.cpp): Professor Thaddeus Paleo keeps the cards, the players at the Faire play
++void ZeldaLoadCards();
++void ZeldaCardsForget(uint32 guidLow);
++void ZeldaCardDrop(Player* killer, Creature* victim);
++bool ZeldaCardsHello(Player* player, Creature* who);     // true: his window opened, no stock gossip
++void ZeldaCardsGossip(Player* player, Creature* who);    // a player's gossip gets "Let's play"
++bool ZeldaCardsSelect(Player* player, Creature* who, uint32 sender, uint32 action);
 +
 +// Zelda of Warcraft: whether heroes regain health on their own (Zelda.NaturalHealthRegen, 0)
 +bool ZeldaNaturalHealthRegen();
@@ -15045,7 +15378,7 @@ index 000000000..ac7355b62
 +    return true;
 +}
 diff --git a/src/game/Entities/CharacterHandler.cpp b/src/game/Entities/CharacterHandler.cpp
-index 06567441e..6046a32e9 100644
+index 06567441e..bc164a08d 100644
 --- a/src/game/Entities/CharacterHandler.cpp
 +++ b/src/game/Entities/CharacterHandler.cpp
 @@ -17,6 +17,7 @@
@@ -15076,16 +15409,17 @@ index 06567441e..6046a32e9 100644
      // extract other data required for player creating
      uint8 gender, skin, face, hairStyle, hairColor, facialHair, outfitId;
      recv_data >> gender >> skin >> face;
-@@ -510,6 +517,7 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recv_data)
+@@ -510,6 +517,8 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recv_data)
  
      // Player created, save it now
      pNewChar->SaveToDB();
 +    ZeldaAuctionForget(pNewChar->GetGUIDLow());             // Zelda of Warcraft: a new hero, a full auction house
++    ZeldaCardsForget(pNewChar->GetGUIDLow());               // and no cards yet
      charcount += 1;
  
      LoginDatabase.PExecute("DELETE FROM realmcharacters WHERE acctid= '%u' AND realmid = '%u'", GetAccountId(), realmID);
 diff --git a/src/game/Entities/Creature.cpp b/src/game/Entities/Creature.cpp
-index a10fdbb08..f33e33650 100644
+index a10fdbb08..95ad2f1fa 100644
 --- a/src/game/Entities/Creature.cpp
 +++ b/src/game/Entities/Creature.cpp
 @@ -17,6 +17,7 @@
@@ -15141,7 +15475,7 @@ index a10fdbb08..f33e33650 100644
      else if (OutdoorPvP* outdoorPvP = sOutdoorPvPMgr.GetScript(GetZoneId()))
          outdoorPvP->HandleCreatureCreate(this);
  
-@@ -1084,8 +1099,21 @@ void Creature::PrepareBodyLootState(Unit* killer)
+@@ -1084,8 +1099,22 @@ void Creature::PrepareBodyLootState(Unit* killer)
          else
              looter = GetLootRecipient();
  
@@ -15157,13 +15491,14 @@ index a10fdbb08..f33e33650 100644
 +        {
 +            ZeldaHeartPieceDrop(looter, this, m_loot);
 +            ZeldaOnKill(looter, this);
++            ZeldaCardDrop(looter, this);
 +            if (!ZeldaKeepCorpseLoot(looter, this))
 +                ZeldaAutoLoot(looter, m_loot);
 +        }
      }
  
      if (m_lootStatus == CREATURE_LOOT_STATUS_LOOTED && !HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SKINNABLE))
-@@ -1262,6 +1290,72 @@ void Creature::SaveToDB(uint32 mapid)
+@@ -1262,6 +1291,72 @@ void Creature::SaveToDB(uint32 mapid)
      WorldDatabase.CommitTransaction();
  }
  
@@ -15236,7 +15571,7 @@ index a10fdbb08..f33e33650 100644
  void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
  {
      CreatureInfo const* cinfo = GetCreatureInfo();
-@@ -1276,7 +1370,16 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
+@@ -1276,7 +1371,16 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
      uint32 const maxlevel = cinfo->MaxLevel;
  
      if (level == USE_DEFAULT_DATABASE_LEVEL)
@@ -15253,7 +15588,7 @@ index a10fdbb08..f33e33650 100644
  
      SetLevel(level);
  
-@@ -1305,7 +1408,7 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
+@@ -1305,7 +1409,7 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
      float intellect = 0.f;
      float spirit = 0.f;
  
@@ -15262,7 +15597,7 @@ index a10fdbb08..f33e33650 100644
      float damageMulti = cinfo->DamageMultiplier * damageMod;
      float damageMultiOLD = cinfo->DamageMultiplierOLD * damageMod;
      bool usedDamageMulti = false;
-@@ -1414,7 +1517,8 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
+@@ -1414,7 +1518,8 @@ void Creature::SelectLevel(uint32 forcedLevel /*= USE_DEFAULT_DATABASE_LEVEL*/)
          }
      }
  
@@ -15272,7 +15607,7 @@ index a10fdbb08..f33e33650 100644
      if (health < 1)
          health = 1;
  
-@@ -1875,6 +1979,9 @@ void Creature::SetDeathState(DeathState s)
+@@ -1875,6 +1980,9 @@ void Creature::SetDeathState(DeathState s)
          else if (m_respawnOverrideOnce)
              m_respawnOverriden = false;
  
@@ -15282,7 +15617,7 @@ index a10fdbb08..f33e33650 100644
          if (m_settings.HasFlag(CreatureStaticFlags3::FOREVER_CORPSE_DURATION))
              m_corpseExpirationTime = GetMap()->GetCurrentClockTime() + std::chrono::hours(24*7);
          else
-@@ -2010,6 +2117,12 @@ bool Creature::IsImmuneToSpellEffect(SpellEntry const* spellInfo, SpellEffectInd
+@@ -2010,6 +2118,12 @@ bool Creature::IsImmuneToSpellEffect(SpellEntry const* spellInfo, SpellEffectInd
      if (!castOnSelf && GetCreatureInfo()->MechanicImmuneMask & convertEnumToFlag(spellInfo->EffectMechanic[index]))
          return true;
  
@@ -15295,7 +15630,7 @@ index a10fdbb08..f33e33650 100644
      return Unit::IsImmuneToSpellEffect(spellInfo, index, castOnSelf);
  }
  
-@@ -2125,6 +2238,10 @@ bool Creature::IsVisibleInGridForPlayer(Player* pl) const
+@@ -2125,6 +2239,10 @@ bool Creature::IsVisibleInGridForPlayer(Player* pl) const
      if (IsInvisible())
          return false;
  
@@ -15555,7 +15890,7 @@ index 60cf414d8..ae7107eb9 100644
      AreaTrigger const* at = sObjectMgr.GetAreaTrigger(Trigger_ID);
      if (!at)
 diff --git a/src/game/Entities/NPCHandler.cpp b/src/game/Entities/NPCHandler.cpp
-index 32ce33727..1674c2449 100644
+index 32ce33727..1565358d7 100644
 --- a/src/game/Entities/NPCHandler.cpp
 +++ b/src/game/Entities/NPCHandler.cpp
 @@ -34,6 +34,7 @@
@@ -15577,6 +15912,31 @@ index 32ce33727..1674c2449 100644
      // trainer list loaded at check;
      if (!unit->IsTrainerOf(_player, true))
          return;
+@@ -341,9 +346,14 @@ void WorldSession::HandleGossipHelloOpcode(WorldPacket& recv_data)
+     if (pCreature->isSpiritGuide())
+         pCreature->SendAreaSpiritHealerQueryOpcode(_player);
+ 
++    // Zelda of Warcraft: the professor of the Darkmoon cards has a window of his own
++    if (ZeldaCardsHello(_player, pCreature))
++        return;
++
+     if (!sScriptDevAIMgr.OnGossipHello(_player, pCreature))
+     {
+         _player->PrepareGossipMenu(pCreature, pCreature->GetDefaultGossipMenuId());
++        ZeldaCardsGossip(_player, pCreature);               // Zelda of Warcraft: "Let's play Moon Battle."
+         _player->SendPreparedGossip(pCreature);
+     }
+ }
+@@ -377,6 +387,9 @@ void WorldSession::HandleGossipSelectOptionOpcode(WorldPacket& recv_data)
+             return;
+         }
+ 
++        if (ZeldaCardsSelect(_player, pCreature, sender, action))   // Zelda of Warcraft: a card game
++            return;
++
+         if (!sScriptDevAIMgr.OnGossipSelect(_player, pCreature, sender, action, code.empty() ? nullptr : code.c_str()))
+             _player->OnGossipSelect(pCreature, gossipListId);
+     }
 diff --git a/src/game/Entities/Player.cpp b/src/game/Entities/Player.cpp
 index 4d8e9160a..c712c2f23 100644
 --- a/src/game/Entities/Player.cpp
@@ -17898,7 +18258,7 @@ index 903a916e1..cd94fd3ab 100644
                  trigger_spell_id = 12721;
                  break;
 diff --git a/src/game/World/World.cpp b/src/game/World/World.cpp
-index e344c52c1..2f39f82eb 100644
+index e344c52c1..4f20df675 100644
 --- a/src/game/World/World.cpp
 +++ b/src/game/World/World.cpp
 @@ -21,6 +21,7 @@
@@ -17928,7 +18288,7 @@ index e344c52c1..2f39f82eb 100644
      ///- Loading strings. Getting no records means core load has to be canceled because no error message can be output.
      sLog.outString("Loading MaNGOS strings...");
      if (!sObjectMgr.LoadMangosStrings())
-@@ -1100,6 +1104,15 @@ void World::SetInitialWorldSettings()
+@@ -1100,6 +1104,16 @@ void World::SetInitialWorldSettings()
      sLog.outString("Loading Quests...");
      sObjectMgr.LoadQuests();                                // must be loaded after DBCs, creature_template, item_template, gameobject tables
  
@@ -17939,12 +18299,13 @@ index e344c52c1..2f39f82eb 100644
 +    ZeldaLoadRemovedItems();
 +    ZeldaLoadAuctionShop();
 +    ZeldaLoadRecipes();
++    ZeldaLoadCards();
 +    ZeldaLoadDungeonClears();
 +
      sLog.outString("Loading Quests Relations...");
      sObjectMgr.LoadQuestRelations();                        // must be after quest load
      sLog.outString(">>> Quests Relations loaded");
-@@ -1442,6 +1455,8 @@ void World::SetInitialWorldSettings()
+@@ -1442,6 +1456,8 @@ void World::SetInitialWorldSettings()
      PlayerbotMgr::SetInitialWorldSettings();
  #endif
  
@@ -17953,7 +18314,7 @@ index e344c52c1..2f39f82eb 100644
  #ifdef ENABLE_PLAYERBOTS
      sPlayerbotAIConfig.Initialize();
  #ifndef BUILD_AHBOT
-@@ -2173,7 +2188,12 @@ void World::UpdateSessions(uint32 diff)
+@@ -2173,7 +2189,12 @@ void World::UpdateSessions(uint32 diff)
              delete pSession;
          }
          else

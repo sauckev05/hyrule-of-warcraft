@@ -2652,6 +2652,20 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Concept: tools/moon_battle/window_concept.py <interface.MPQ> <out.png> -> darkmoon_windows_concept.png (outputs only, it holds the game's icons): the professor's window (tabs
     Collection, My deck, Play; kinds on the left, 8 cards, hint on the right) and the game table, both in the style of the profession windows. The small kind symbol on
     each card is needed to see the weaknesses. WAITING FOR HIS OK.
-  - THE FAIRE IS RARELY OPEN: game_event 4 (Elwynn) and 5 (Mulgore) are date scheduled, 6 days every 60 days each. By the local database the next ones are Mulgore 2027-01-03 to
-    01-09 and Elwynn 2027-01-31 to 02-06. The card game is only at the Faire, so he is asked how often it should be open (suggested: always, in Elwynn).
+  - (CORRECTED the same day: the note here that the Faire is rarely open was wrong.) The Faire already keeps the in-game week: ZeldaFaireEventState (ZeldaCommands.cpp),
+    Monday to Wednesday building 1, Thursday and Friday building 2, Saturday and Sunday open, always in Elwynn, never in Mulgore. The dates in game_event are not used.
   - The eight players have a spawn at both Faires: Sayge 14822, Silas Darkmoon 14823, Burth 14827, Yebb Neblegear 14829, Kerri Hicks 14832, Rinling 14841, Thaddeus Paleo 14847, Flik 14860.
+
+## 2026-12-27 (15:20) - DARKMOON CARDS, STEP 1 BUILT: the professor, the collection, the deck, Moon Battle and the common cards. INSTALL: see the next entry
+  - User (14:39): the Faire is open every in-game weekend; the championship only at the Faire; the professor always at the same spot, walking about the building site
+    during the week; card players out in the world to find, beat and win cards from. (His plan went straight on, so the windows of the concept were taken as approved.)
+  - Server: src/game/Chat/ZeldaCards.cpp (in the patch): Paleo (14847) opens the window instead of gossip and takes old Darkmoon cards from the bags into the collection
+    (Beasts, Warlords, Elementals and Portals map one to one); "Let's play Moon Battle." in the gossip of Flik (foe 1), Kerri Hicks (2), Rinling (3); ZeldaCardDrop on a kill
+    (conf Zelda.CardChance 10, Zelda.Cards 1). Character tables zelda_card, zelda_card_deck, zelda_card_win, made at start. ".zcard test" lends every card until ".zcard test off" or
+    the server stops (nothing of it is kept).
+  - Addon ZeldaHUD: carddata.lua (written by content/build_cards.py), cardgame.lua (the rules, the same numbers as engine.js, checked), cards.lua (windows), media/card_*.tga (own drawings).
+    The game is played in the addon; the server only counts wins. A practice game with the professor any day (foe 9).
+  - World: 095_darkmoon_cards.sql: zelda_card_drop (379 enemies, 16 common cards), the 32 old cards and 4 decks out of the auction house and every drop, trinket quests 7907, 7927, 7928, 7929 gone
+    from the professor, his weekday walk (creature 9104101, event -4; the weekend one is 144016, event 4).
+  - Tests off-game: tools/auction_render/shot_window.py ... steps_cards.txt cards (the tool now draws alpha and our own tga).
+  - Still to build: uncommon cards at vendors, hidden chests (rare), card masters out in the world (epic), the championship and its mount, the hero chains, the trinket.

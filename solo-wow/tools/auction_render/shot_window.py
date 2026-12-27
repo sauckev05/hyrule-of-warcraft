@@ -7,7 +7,7 @@ from fontTools.ttLib import TTFont
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
 from mpq import Archive
 SOCK, DB, UI, BIN, OUT, STEPS = sys.argv[1:7]; WHAT = sys.argv[7] if len(sys.argv) > 7 else 'auction'
-ADDON = ','.join(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../package/addons/ZeldaHUD', f) for f in ['widgets.lua'] + [w + '.lua' for w in (WHAT + os.environ.get('ALSO', '')).split(',')])
+ADDON = ','.join(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../package/addons/ZeldaHUD', f) for f in ['widgets.lua'] + (['carddata.lua', 'cardgame.lua'] if WHAT == 'cards' else []) + [w + '.lua' for w in (WHAT + os.environ.get('ALSO', '')).split(',')])
 DATA = '/mnt/user-data/uploads/New folder/SoloCraft 1.12.1/Data/'
 ARCH = [Archive(DATA + n) for n in ('patch-Z.MPQ', 'patch-2.MPQ', 'dbc.MPQ', 'interface.MPQ')]
 def chain(p):
@@ -73,6 +73,9 @@ K = 1.5; cache = {}
 def blp(path):
     if path not in cache:
         import io
+        if '\\AddOns\\ZeldaHUD\\' in path:                   # our own pictures
+            cache[path] = Image.open(os.path.join(HERE, '../../package/addons/ZeldaHUD', path.split('ZeldaHUD\\')[1].replace('\\', '/') + '.tga')).convert('RGBA')
+            return cache[path]
         b = chain(path if path.lower().endswith('.blp') else path + '.blp')
         cache[path] = Image.open(io.BytesIO(b)).convert('RGBA') if b else None
         if not b: print('no picture', path)
@@ -94,6 +97,7 @@ for line in steps.splitlines():
                 if p[9]:
                     l_, r_, t_, b_ = ast.literal_eval(p[9]); t = t.crop((round(l_ * t.width), round(t_ * t.height), round(r_ * t.width), round(b_ * t.height)))
                 t = t.resize((w, h)); t = ImageChops.multiply(t, Image.new('RGBA', t.size, tuple(int(min(1, c) * 255) for c in col)))
+                if al < 1: t.putalpha(t.getchannel('A').point(lambda v: int(v * al)))
             else: t = Image.new('RGBA', (w, h), tuple(int(c * 255) for c in col[:3]) + (int(col[3] * al * 255),))
             lay.paste(t, (round(box[0]), round(box[1])))
         else:
@@ -106,7 +110,7 @@ for line in steps.splitlines():
             W = box[2] - box[0]; out.append(cur); lh = size * 1.1 * K; y = (box[1] + box[3]) / 2 - lh * len(out) / 2
             for o in out:
                 tw = dr.textlength(o, ft); x = {'Left': box[0], 'Right': box[2] - tw}.get(p[9], (box[0] + box[2] - tw) / 2)
-                dr.text((x + 1, y + 1), o, (0, 0, 0, 255), ft); dr.text((x, y), o, tuple(int(c * 255) for c in col), ft); y += lh
+                dr.text((x + 1, y + 1), o, (0, 0, 0, 255), ft); dr.text((x, y), o, tuple(int(c * 255) for c in col[:3]) + (int(255 * al),), ft); y += lh
         if clip:
             c = list(map(float, clip.split(','))); m = Image.new('L', im.size, 0)
             ImageDraw.Draw(m).rectangle([c[0] * K, (768 - c[1]) * K, c[2] * K, (768 - c[3]) * K], fill=255); lay.putalpha(ImageChops.multiply(lay.getchannel('A'), m))
