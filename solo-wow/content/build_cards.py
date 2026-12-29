@@ -38,6 +38,8 @@ COMMON = {
 FOUND = {}
 for f in ('card_shops.json', 'card_players.json'):
     for r in sorted(json.load(open(os.path.join(H, f), encoding='utf8')), key=lambda r: r['rank']): FOUND.setdefault(r['kind'], []).append(r['hint'])
+from build_card_chests import HINTS as CHEST_HINTS         # and for the hidden chests
+FOUND.update(CHEST_HINTS)
 carriers = {}
 for kind, at in (('beasts', 1), ('wild', 2)):
     for n, (hint, cond) in enumerate(COMMON[kind], 1):

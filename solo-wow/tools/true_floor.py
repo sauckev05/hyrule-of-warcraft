@@ -9,7 +9,9 @@ _T, _M, _S = {}, {}, {}
 def terrain(data, m, x, y):
     f = os.path.join(data, 'maps', '%03d%02d%02d.map' % (m, int(32 - x / 533.33333), int(32 - y / 533.33333)))
     if f not in _T:
-        if not os.path.exists(f): raise SystemExit('needs ' + f)
+        if not os.path.exists(f):
+            if m == 429: return None                        # one single building, no ground
+            raise SystemExit('needs ' + f)
         b = open(f, 'rb').read(); ao, asz, ho, hs, lo, ls, hoo, hos = struct.unpack_from('<8I', b, 8); four, fl, lo_, hi_ = struct.unpack_from('<4sIff', b, ho); assert four == b'MHGT', four; o = ho + 16
         if fl & 1: V9 = np.full((129, 129), lo_); V8 = np.full((128, 128), lo_)
         else:

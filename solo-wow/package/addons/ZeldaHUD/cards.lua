@@ -653,8 +653,8 @@ local function DrawPlay()
 		{ 13, 0.91, 0.87, 0.78, "5.  After eight moons, whoever has more creatures wins. If it is even, the most life left wins.", 6 },
 		{ 13, 0.71, 0.64, 0.48, "The number says when you can play a card. The color of the frame says how strong it is.", 12 },
 		{ 15, 1, 0.84, 0.42, "Card players out in the world: you beat " .. beaten .. " of 16", 16 },
-		{ 13, 0.91, 0.87, 0.78, "They sit at small tables far from the towns. The first time you win, you get an epic card. Look at Dragons and Demons for the hints.", 6 },
-		{ 13, 0.71, 0.64, 0.48, "The hidden chests and the championship are still to come.", 10 },
+		{ 13, 0.91, 0.87, 0.78, "They sit at small tables far from the towns. The first time you win, you get an epic card. Look at Dragons and Demons for the hints. Portals and Undead are in 16 hidden chests.", 6 },
+		{ 13, 0.71, 0.64, 0.48, "The championship is still to come.", 10 },
 	})
 end
 

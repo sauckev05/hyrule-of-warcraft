@@ -4,6 +4,14 @@ import glob, os, struct
 MID = 0.5 * 64 * 533.33333333
 def things(folder, m):
     out = {}
+    tree = os.path.join(folder, '%03d.vmtree' % m)          # a dungeon that is one single building stands in the tree file itself
+    if os.path.exists(tree):
+        b = open(tree, 'rb').read(); o = b.rfind(b'GOBJ')
+        if o > 0 and len(b) - o > 40:
+            flags, adt, uid = struct.unpack_from('<IHI', b, o + 4); v = struct.unpack_from('<7f', b, o + 14); q = o + 42; bound = None
+            if flags & 4: bound = struct.unpack_from('<6f', b, q); q += 24
+            k, = struct.unpack_from('<I', b, q); name = b[q + 4:q + 4 + k].decode('latin1'); pos = (MID - v[0], MID - v[1], v[2]) if any(v[:2]) else (0., 0., v[2])
+            out[uid, name] = dict(name=name, pos=(MID - v[0], MID - v[1], v[2]), rot=v[3:6], size=v[6], lo=(MID - bound[3], MID - bound[4], bound[2]) if bound else (-1e9,) * 3, hi=(MID - bound[0], MID - bound[1], bound[5]) if bound else (1e9,) * 3, single=True)
     for p in glob.glob(os.path.join(folder, '%03d_*.vmtile' % m)):
         b = open(p, 'rb').read(); n, = struct.unpack_from('<I', b, 8); o = 12
         for _ in range(n):

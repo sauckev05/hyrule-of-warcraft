@@ -2281,17 +2281,19 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCards.cpp b/src/game/Chat/ZeldaCards.cpp
 new file mode 100644
-index 000000000..9dbc46f5a
+index 000000000..e9097d92b
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCards.cpp
-@@ -0,0 +1,387 @@
+@@ -0,0 +1,503 @@
 +/*
 + * Zelda of Warcraft: the Darkmoon cards and Moon Battle (user, 2026-12-27). Professor Thaddeus Paleo keeps the hero's cards,
 + * not the bags: his window (ZeldaHUD/cards.lua) shows all 72 with hints for the missing ones, the hero's deck, and who to
 + * play. The game itself is played in the addon (cardgame.lua, the rules the user approved); this keeps the cards, the deck
 + * and the wins, says who plays, and lets the common cards drop (world table zelda_card_drop, build_cards.py). Sixteen players
 + * sit at tables out in the world (world table zelda_card_player, build_card_players.py): the first win against one gives his
-+ * dragon or demon. Sixteen vendors sell the warlords and elementals as things that go straight into the collection.
++ * dragon or demon. Sixteen vendors sell the warlords and elementals as things that go straight into the collection. Sixteen
++ * hidden chests hold the portals (out in the world) and the undead (in dungeons), one card each (build_card_chests.py): a soft
++ * bell and a small purple glow when the hero is very close, and an opened chest stays open for him.
 + *
 + * A card is (kind - 1) * 8 + rank: kinds 1 beasts, 2 wild, 3 warlords, 4 elementals, 5 portals, 6 undead, 7 dragons,
 + * 8 demons, 9 heroes; kind 0 is a practice card, which nobody needs to own. A deck is eight kinds, for the numbers 1 to 8.
@@ -2312,7 +2314,9 @@ index 000000000..9dbc46f5a
 +#include "Common.h"
 +#include "Entities/Player.h"
 +#include "Entities/Creature.h"
++#include "Entities/GameObject.h"
 +#include "Entities/GossipDef.h"
++#include "AI/ScriptDevAI/include/sc_grid_searchers.h"
 +#include "Chat/Chat.h"
 +#include "Chat/ZeldaCommands.h"
 +#include "Config/Config.h"
@@ -2334,6 +2338,15 @@ index 000000000..9dbc46f5a
 +    CardPlayer const s_players[] = { { 14860, 1 }, { 14832, 2 }, { 14841, 3 } };        // Flik, Kerri Hicks, Rinling
 +    uint32 const FOE_PRACTICE = 9;                          // the professor's own practice game
 +    uint32 const FOE_MAX = 26;                              // 11-26 sit at the tables out in the world
++    uint32 const CARD_CHEST = 191600;                       // a hidden chest: this and the card's number (portals, undead: 33-48)
++    uint32 const CARD_CHEST_GLOW = 191649;
++    uint32 const SOUND_NEAR_CHEST = 6555;                   // ShaysBell, for the hero alone
++    float const CHEST_SEEN = 45.0f;                         // here the chest is made ready: open if he has its card
++    float const CHEST_NEAR = 13.0f;                         // the bell and the glow
++    float const CHEST_LEFT = 24.0f;                         // the glow goes, the bell may ring again
++    uint32 const CHEST_OPENING_MS = 900;                    // the lid is up before the card shows
++    struct HiddenChest { uint32 card; uint32 map; float x, y, z; };
++    std::vector<HiddenChest> s_chests;
 +    uint32 const CARD_ITEM = 191600;                        // a vendor's card: this and the card's number
 +    struct TablePlayer { uint32 foe; uint32 card; };
 +    std::unordered_map<uint32, TablePlayer> s_tables;       // creature entry -> who he is and the card he plays for
@@ -2348,6 +2361,11 @@ index 000000000..9dbc46f5a
 +        ObjectGuid with;                                    // the professor or player he last spoke to
 +        uint32 foe = 0;
 +        time_t began = 0;
++        uint32 chestTick = 0;
++        uint32 chestNear = 0;                               // the card of the chest that rang
++        uint32 opening = 0;                                 // the card coming out of a chest, and when it shows
++        uint32 openingLeft = 0;
++        ObjectGuid glow;
 +    };
 +    std::unordered_map<uint32, CardState> s_cards;          // by the hero's low guid
 +    std::unordered_map<uint32, uint32> s_drops;             // creature entry -> card
@@ -2497,6 +2515,16 @@ index 000000000..9dbc46f5a
 +            s_drops[result->Fetch()[0].GetUInt32()] = result->Fetch()[1].GetUInt32();
 +        while (result->NextRow());
 +    }
++    s_chests.clear();
++    if (auto result = WorldDatabase.PQuery("SELECT `id`, `map`, `position_x`, `position_y`, `position_z` FROM `gameobject` WHERE `id` BETWEEN %u AND %u", CARD_CHEST + 1, CARD_CHEST + CARDS))
++    {
++        do
++        {
++            Field* fields = result->Fetch();
++            s_chests.push_back({ fields[0].GetUInt32() - CARD_CHEST, fields[1].GetUInt32(), fields[2].GetFloat(), fields[3].GetFloat(), fields[4].GetFloat() });
++        }
++        while (result->NextRow());
++    }
 +    s_tables.clear();
 +    if (auto result = WorldDatabase.Query("SELECT `entry`, `foe`, `card` FROM `zelda_card_player`"))
 +    {
@@ -2504,7 +2532,8 @@ index 000000000..9dbc46f5a
 +            s_tables[result->Fetch()[0].GetUInt32()] = { result->Fetch()[1].GetUInt32(), result->Fetch()[2].GetUInt32() };
 +        while (result->NextRow());
 +    }
-+    sLog.outString(">> Zelda: %u enemies carry a Darkmoon card, %u card players sit out in the world", uint32(s_drops.size()), uint32(s_tables.size()));
++    sLog.outString(">> Zelda: %u enemies carry a Darkmoon card, %u card players sit out in the world, %u chests are hidden",
++                    uint32(s_drops.size()), uint32(s_tables.size()), uint32(s_chests.size()));
 +}
 +
 +void ZeldaCardsForget(uint32 guidLow)
@@ -2525,6 +2554,93 @@ index 000000000..9dbc46f5a
 +    static float const chance = sConfig.GetFloatDefault("Zelda.CardChance", 10.0f);
 +    if (roll_chance_f(chance))
 +        NewCard(killer, drop->second);
++}
++
++static void ChestGlow(Player* player, uint32 card, HiddenChest const* chest)
++{
++    auto& state = CardsOf(player);
++    Map* map = player->GetMap();
++    if (GameObject* old = state.glow ? map->GetGameObject(state.glow) : nullptr)
++        old->Delete();
++    state.glow.Clear();
++    state.chestNear = chest ? card : 0;
++    if (!chest)
++        return;
++    GameObject* glow = GameObject::CreateGameObject(CARD_CHEST_GLOW);
++    uint32 const low = map->GenerateLocalLowGuid(HIGHGUID_GAMEOBJECT);
++    if (!glow->Create(low, low, CARD_CHEST_GLOW, map, chest->x, chest->y, chest->z, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, GO_ANIMPROGRESS_DEFAULT, GO_STATE_READY))
++    {
++        delete glow;
++        return;
++    }
++    glow->SetRespawnDelay(0);
++    map->Add(glow);
++    glow->AIM_Initialize();
++    state.glow = glow->GetObjectGuid();
++}
++
++void ZeldaCardsUpdate(Player* player, uint32 diff)
++{
++    if (!On() || s_chests.empty() || !player->IsInWorld() || player->IsBeingTeleported())
++        return;
++    CardState& state = CardsOf(player);
++    if (state.opening)
++    {
++        if (state.openingLeft > diff)
++            state.openingLeft -= diff;
++        else
++        {
++            uint32 const card = state.opening;
++            state.opening = 0;
++            NewCard(player, card);
++        }
++    }
++    if ((state.chestTick += diff) < 400)
++        return;
++    state.chestTick = 0;
++
++    bool still = false;                                     // is he still by the chest that rang
++    for (HiddenChest const& chest : s_chests)
++    {
++        if (chest.map != player->GetMapId())
++            continue;
++        float const d = player->GetDistance(chest.x, chest.y, chest.z);
++        if (d > CHEST_SEEN)
++            continue;
++        GameObject* go = GetClosestGameObjectWithEntry(player, CARD_CHEST + chest.card, CHEST_SEEN + 10.0f);
++        if (!go)
++            continue;
++        bool const open = state.has.test(chest.card) || state.opening == chest.card;
++        GOState const look = open ? GO_STATE_ACTIVE : GO_STATE_READY;
++        if (go->GetGoState() != look)
++            go->SetGoState(look);
++        if (open)
++            continue;
++        if (state.chestNear == chest.card)
++            still = d < CHEST_LEFT;
++        else if (d < CHEST_NEAR)
++        {
++            ChestGlow(player, chest.card, &chest);
++            player->PlayDirectSound(SOUND_NEAR_CHEST, PlayPacketParameters(PlayPacketSettings::TARGET, player));
++            still = true;
++        }
++    }
++    if (state.chestNear && !still)
++        ChestGlow(player, 0, nullptr);
++}
++
++bool ZeldaCardChestUsed(Player* player, GameObject* go)
++{
++    if (!player || !go || go->GetEntry() <= CARD_CHEST || go->GetEntry() > CARD_CHEST + CARDS)
++        return false;
++    CardState& state = CardsOf(player);
++    uint32 const card = go->GetEntry() - CARD_CHEST;
++    if (!On() || state.has.test(card) || state.opening)
++        return true;                                        // it is empty, or the lid is still going up
++    go->SetGoState(GO_STATE_ACTIVE);                        // the game's own opening, with its creak
++    state.opening = card;
++    state.openingLeft = CHEST_OPENING_MS;
++    return true;
 +}
 +
 +uint32 ZeldaCardOfItem(uint32 item)
@@ -2674,10 +2790,10 @@ index 000000000..9dbc46f5a
 +}
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..64e918748
+index 000000000..bba07b42f
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,11335 @@
+@@ -0,0 +1,11336 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -4733,6 +4849,7 @@ index 000000000..64e918748
 +    }
 +
 +    ZeldaProfessionUpdate(player);              // the trainer at work for him
++    ZeldaCardsUpdate(player, diff);             // the hidden card chests
 +    ZeldaRaidDisarmUpdate(player, state);       // a raid boss throws his weapon away (disarm, stage 3)
 +    ZeldaDaggerUpdate(player, state);           // dagger mode (disarm, stage 1)
 +    // the dagger's stats count while it is the weapon (Zelda.DaggerStatsAlways: with a sword in hand too)
@@ -14015,10 +14132,10 @@ index 000000000..64e918748
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..dc73ae580
+index 000000000..593334bc2
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,435 @@
+@@ -0,0 +1,437 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -14337,6 +14454,8 @@ index 000000000..dc73ae580
 +bool ZeldaCardsHello(Player* player, Creature* who);     // true: his window opened, no stock gossip
 +void ZeldaCardsGossip(Player* player, Creature* who);    // a player's gossip gets "Let's play"
 +bool ZeldaCardsSelect(Player* player, Creature* who, uint32 sender, uint32 action);
++void ZeldaCardsUpdate(Player* player, uint32 diff);      // the hidden chests: bell, glow, open or closed
++bool ZeldaCardChestUsed(Player* player, GameObject* go); // true: it is one of the hidden chests, nothing else to do
 +uint32 ZeldaCardOfItem(uint32 item);                     // the card a vendor's thing stands for, 0 for everything else
 +bool ZeldaHasCard(Player* player, uint32 card);
 +bool ZeldaCardBought(Player* player, uint32 card);       // into the collection; false: he has it
@@ -18273,7 +18392,7 @@ index a9fb2306c..e9743d3e0 100644
  }
  
 diff --git a/src/game/Spells/SpellHandler.cpp b/src/game/Spells/SpellHandler.cpp
-index c0919ce01..0771a684c 100644
+index c0919ce01..07d2f63da 100644
 --- a/src/game/Spells/SpellHandler.cpp
 +++ b/src/game/Spells/SpellHandler.cpp
 @@ -29,6 +29,7 @@
@@ -18284,7 +18403,7 @@ index c0919ce01..0771a684c 100644
  
  void WorldSession::HandleUseItemOpcode(WorldPacket& recvPacket)
  {
-@@ -305,6 +306,10 @@ void WorldSession::HandleGameObjectUseOpcode(WorldPacket& recv_data)
+@@ -305,6 +306,13 @@ void WorldSession::HandleGameObjectUseOpcode(WorldPacket& recv_data)
      if (!obj->CanUseNow(_player))
          return;
  
@@ -18292,10 +18411,13 @@ index c0919ce01..0771a684c 100644
 +    if (_player->IsMounted())
 +        _player->RemoveSpellsCausingAura(SPELL_AURA_MOUNTED);
 +
++    if (ZeldaCardChestUsed(_player, obj))                   // a hidden Darkmoon chest
++        return;
++
      obj->Use(_player);
  }
  
-@@ -332,6 +337,13 @@ void WorldSession::HandleCastSpellOpcode(WorldPacket& recvPacket)
+@@ -332,6 +340,13 @@ void WorldSession::HandleCastSpellOpcode(WorldPacket& recvPacket)
          return;
      }
  
