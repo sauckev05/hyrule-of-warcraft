@@ -2734,3 +2734,18 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Chest look: tools/chest_render/render_chest.py (the game's TreasureChest01 shape and opening, purple and gold, moon on the lid). WAITING FOR HIS OK.
   - Legendary, suggested to him: after a dungeon's last boss the hero's spirit appears, a fight with him, the first win gives the card. Lothar Lower Blackrock Spire, Orgrim Upper Blackrock Spire, Uther Stratholme (Scarlet side),
     Mograine Stratholme (undead side), Medivh Scholomance, Illidan Dire Maul West, Grom Dire Maul East, Durotan Dire Maul North. WAITING FOR HIS OK.
+
+## 2026-12-29 (15:08) - Darkmoon cards step 3: 16 hidden chests. INSTALLED (server and game closed, files read back)
+  - User (14:36): the chest look and the places of the 8 heroes APPROVED (see the list above); "save the chest model since we might use it for something else like boss keys or items when defeating the middle boss
+    like in Zelda". Saved in Claude outputs\models\darkmoon_chest (FBX, OBJ, m2, blp, png). Made by content/build_darkmoon_chest.py <out folder> [look]; LOOKS holds the colours, so a boss-key chest is one new look.
+  - SECRET FROM THE USER: the 16 places. They are in content/card_chest_places.json (plan: content/card_chests.json). Never write them in a reply or in the checklist.
+  - tools/plan_card_chests.py <mmaps> <vmaps> <socket> <db> [picture] plans them; tools/chest_views.py <server data> <out.png> draws each place cut from above and from the side; heights from tools/true_floor.py.
+  - content/build_card_chests.py writes zelda-sql/037_card_chests.sql and holds the hints (content/build_cards.py reads them); "build_card_chests.py dbc <in> <out>" adds display 7902 (the chest) to GameObjectDisplayInfo.dbc.
+    The same file must be in patch-V.MPQ (client) and server\data\dbc (server). Gameobjects 191633-191648 (191600 + card number, type 10, size 0.8), glow 191649 (display 363, 0.6), guids 9106001+.
+  - Server (ZeldaCards.cpp): within 13 yards of a chest whose card is missing: the bell (sound 6555) once and a purple glow, for this player only; away past 24 yards it stops. Using the chest (hook in SpellHandler.cpp
+    before obj->Use) opens the lid, 0.9 s later the card. A chest whose card is owned stays open. No map marks.
+  - mangosd.exe 9560921d (backup mangosd.before-chests.exe 85e52deb); zelda-sql\037_card_chests.sql a6664205 (new); server\data\dbc\GameObjectDisplayInfo.dbc d7c9f585 (backup server\GameObjectDisplayInfo.dbc.before-chests);
+    patch-V.MPQ 0830066a (backup .before-chests 2d56bb82; 67 files unchanged plus the chest's 2, only the display list changed); ZeldaHUD\cards.lua 78f5d1e8, carddata.lua 8e378c3c (backups .before-chests).
+  - Checked: the client's own model reader opens the chest and its lid movement; the hints fit in the window. NOT SEEN IN THE GAME YET: the chest itself, the bell, the glow, the opening, the card.
+  - The PC's C: drive is short of space (the Linux shell on the PC cannot start); installs go by file copy.
+  - NEXT: championship at the Faire with the dreadsteed mount, then the 8 hero fights, then the trinket.
