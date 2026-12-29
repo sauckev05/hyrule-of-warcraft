@@ -22,16 +22,16 @@ def shellmat():                                             # purple with gold b
     L(col, p.inputs['Base Color']); L(op('MULTIPLY', gold, .9), p.inputs['Metallic']); L(op('SUBTRACT', .46, op('MULTIPLY', gold, .15)), p.inputs['Roughness']); return m
 shell = shellmat()
 def chest(clip, x, y, o):
-    A = np.concatenate([REST, M.pose(clip, .5)], 1); T = F0
+    A = np.concatenate([REST, M.pose(clip, .5)], 1); T = F0; moves = np.linalg.norm(M.pose(149, .5) - REST, axis=1)[F0].mean(1) > .05
     for _ in range(4):
         e = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1); u, inv = np.unique(e, axis=0, return_inverse=True); inv = inv.ravel(); n = len(T); mid = len(A) + inv
         A = np.concatenate([A, (A[u[:, 0]] + A[u[:, 1]]) / 2]); a, c, d = mid[:n], mid[n:2 * n], mid[2 * n:]
-        T = np.concatenate([np.stack(k, 1) for k in ((T[:, 0], a, d), (a, T[:, 1], c), (d, c, T[:, 2]), (a, c, d))])
+        T = np.concatenate([np.stack(k, 1) for k in ((T[:, 0], a, d), (a, T[:, 1], c), (d, c, T[:, 2]), (a, c, d))]); moves = np.tile(moves, 4)
     r = A[T, :3].mean(1); p = A[T, 3:]; nr = np.cross(A[T[:, 1], :3] - A[T[:, 0], :3], A[T[:, 2], :3] - A[T[:, 0], :3]); nr /= np.linalg.norm(nr, axis=1)[:, None] + 1e-12
-    ay = abs(r[:, 1]); lid = r[:, 2] > .60; inside = np.where(lid, (nr[:, 2] < -.2) & (r[:, 2] > .66), (nr[:, 0] * r[:, 0] + nr[:, 1] * r[:, 1] < 0) & (r[:, 2] > .08) & (abs(r[:, 0]) < .52) & (ay < .74))
-    P = put(A[:, 3:], x, y, 0, o); mesh(P, T, [shell, velvet], inside.astype(int), np.c_[abs(A[:, 1]), 1 - A[:, 2]])
+    ay = abs(r[:, 1]); lid = moves; under = lid & (nr[:, 2] < -.2); rim = under & ((ay > .60) | (abs(r[:, 0]) > .42) | (r[:, 2] < .66)); inside = np.where(lid, under & ~rim, (nr[:, 0] * r[:, 0] + nr[:, 1] * r[:, 1] < 0) & (r[:, 2] > .08) & (abs(r[:, 0]) < .52) & (ay < .74))
+    P = put(A[:, 3:], x, y, 0, o); mesh(P, T, [shell, velvet, goldm], np.where(rim, 2, inside.astype(int)), np.c_[abs(A[:, 1]), 1 - A[:, 2]])
     return lambda V: put(np.asarray(V, float), x, y, 0, o)
-velvet, black = mat((.20, .03, .30), .95, noise=.2, scale=20), mat((.02, .01, .04), .6)
+goldm = mat((.86, .55, .15), .31, .9); velvet, black = mat((.20, .03, .30), .95, noise=.2, scale=20), mat((.02, .01, .04), .6)
 glow, pale = mat((.62, .32, 1.), emit=6), mat((1., .80, .42), .3, .5, 1.1)
 def moon(R=.17, n=48):                                      # the Darkmoon crescent, in its own plane
     o_ = [(R * math.cos(t), R * math.sin(t)) for t in np.linspace(math.radians(48), math.radians(312), n)]; cx, r = .42 * R, .80 * R; a0 = math.atan2(o_[0][1], o_[0][0] - cx); return o_ + [(cx + r * math.cos(t), r * math.sin(t)) for t in np.linspace(a0, 2 * math.pi - a0, n)]
