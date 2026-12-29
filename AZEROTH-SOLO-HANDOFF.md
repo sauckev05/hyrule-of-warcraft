@@ -2717,3 +2717,12 @@ installed on the PC with models in `E:\.ollama` (unused).
   - mangosd.exe 85e52deb (backup mangosd.before-step2cards.exe ec3e0ddd); zelda-sql\036_card_players.sql b2274fd3 (new); ZeldaHUD\cards.lua 3acbf82c, carddata.lua 446bd998, ZeldaHUD.toc 6900a90d (backups .before-step2cards),
     cardplayers.lua ec4b7bbf (new).
   - NOT SEEN IN THE GAME YET: the seated pose of gnomes and dwarves, sitting on the free chair, the banner's size, the tables on uneven ground, the vendor's list after buying.
+
+## 2026-12-29 (14:20) - Card players not on their chairs: FIXED AND INSTALLED (server closed, only one SQL file)
+  - User (14:06, 14:14, with a picture of Nib): "love all the sounds"; "the players npcs are not seated on the chair". Galahad sits well on the free chair.
+  - Cause: Nib WAS in the sitting pose, 0.6 yards below his chair. The path files (data/mmaps) the tables were planned on are up to 0.66 yards too high; the client sets people on the real floor, furniture stays where
+    it is put. All 16 tables were too high (0.02 to 0.66).
+  - tools/true_floor.py: the real floor's height from the terrain (data/maps) and the collision models (data/vmaps). Checked: Acolyte Porena 53.55 = 53.55, Nib's floor 53.55 (was planned 54.15).
+    RULE: whatever is planned on the path files gets its height from true_floor.py. Run it after plan_card_tables.py (it rewrites content/card_tables.json; 'planned' keeps the old height).
+  - Gnomes and the orc sit 0.1 further back on the chair. The banner has its own height.
+  - zelda-sql\036_card_players.sql 71426d73 (backup server\036_card_players.sql.before-floor b2274fd3). mangosd.exe 85e52deb unchanged.

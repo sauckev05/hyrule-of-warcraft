@@ -3,7 +3,7 @@
 during a game). For each entry of content/card_players.json it looks at the server's walkable floor (data/mmaps) around the
 place, finds level ground for the table that can be walked to, near a wall or a tree, where the fewest enemies come within QUIET
 yards (their wandering and their patrols counted), and lists those few to take out. Never a named or rare one, nor the last of a kind.
-Writes content/card_tables.json. plan_card_tables.py <mmaps folder> <vmaps folder> <FactionTemplate.dbc> <socket> <db> [picture]"""
+Writes content/card_tables.json. AFTERWARDS run true_floor.py: the path files' heights are too rough for furniture. plan_card_tables.py <mmaps folder> <vmaps folder> <FactionTemplate.dbc> <socket> <db> [picture]"""
 import collections, json, math, os, struct, subprocess, sys
 import numpy as np
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); import plan_goblin_camps as P, vmap_things

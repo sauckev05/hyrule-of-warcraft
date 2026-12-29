@@ -24,9 +24,9 @@ for p in P:
     t = T[p['kind'], p['rank']]; e = NPC + p['foe']; o = t['o']; c, s = math.cos(o), math.sin(o)
     m = creature_template(e, p['name'], 'Card Player', p['display'], 35, 0, 55, 1, ''); m['NpcFlags'] = 1; m['UnitFlags'] = 0x300; m['ExperienceMultiplier'] = 0; people.append(m)
     at = lambda f, l, z=None: dict(map=t['map'], spawnMask=1, position_x=round(t['x'] + f * c - l * s, 3), position_y=round(t['y'] + f * s + l * c, 3), position_z=round(t['z'] if z is None else z, 3))
-    # he sits where the game puts a hero who uses the chair, and looks over the table
-    spawns.append(dict(guid=GUID + p['foe'] - 11, id=e, **at(-1.17, 0, t['player'][2]), orientation=round(o, 3), spawntimesecsmin=30, spawntimesecsmax=30, spawndist=0, MovementType=0))
-    for piece, f, l, z, turn in (('table', 0, 0, t['z'], 0), ('chair', -1.17, 0, t['player'][2], 0), ('chair', 1.17, 0, t['free'][2], math.pi), ('candle', 0, -.56, t['z'] + .94, 0), ('mat', 0, 0, t['z'] + .935, 0), ('banner', -1.25, 1.6, t['z'], 0)):
+    # he sits where the game puts a hero who uses the chair (gnomes a little further back, their legs are short; the orc for his knees)
+    spawns.append(dict(guid=GUID + p['foe'] - 11, id=e, **at(-1.17 - {'Pim Eggwarmer': .1, 'Nib Sootpocket': .1, 'Tibbin Crashstar': .1, 'Karnok the Grey': .1}.get(p['name'], 0), 0, t['player'][2]), orientation=round(o, 3), spawntimesecsmin=30, spawntimesecsmax=30, spawndist=0, MovementType=0))
+    for piece, f, l, z, turn in (('table', 0, 0, t['z'], 0), ('chair', -1.17, 0, t['player'][2], 0), ('chair', 1.17, 0, t['free'][2], math.pi), ('candle', 0, -.56, t['z'] + .94, 0), ('mat', 0, 0, t['z'] + .935, 0), ('banner', -1.25, 1.6, t['banner'], 0)):
         a = (o + turn) % (2 * math.pi)
         things.append(dict(guid=GO_GUID + len(things), id=PIECES[piece][0], **at(f, l, z), orientation=round(a, 3), rotation0=0, rotation1=0, rotation2=round(math.sin(a / 2), 5), rotation3=round(math.cos(a / 2), 5), spawntimesecsmin=30, spawntimesecsmax=30))
 out += [insert('creature_template', people), insert('creature_template_addon', [dict(entry=m['Entry'], stand_state=5, sheath_state=0) for m in people]), insert('creature', spawns),
