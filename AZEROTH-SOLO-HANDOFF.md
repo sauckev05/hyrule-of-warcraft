@@ -2726,3 +2726,11 @@ installed on the PC with models in `E:\.ollama` (unused).
     RULE: whatever is planned on the path files gets its height from true_floor.py. Run it after plan_card_tables.py (it rewrites content/card_tables.json; 'planned' keeps the old height).
   - Gnomes and the orc sit 0.1 further back on the chair. The banner has its own height.
   - zelda-sql\036_card_players.sql 71426d73 (backup server\036_card_players.sql.before-floor b2274fd3). mangosd.exe 85e52deb unchanged.
+
+## 2026-12-29 (14:45) - Darkmoon cards step 3, PLAN AND PICTURE ONLY. Nothing built or installed
+  - User (14:20): "perfect what is next?"; (14:24) happy with the chest plan, "continue both sets", and the legendary cards in end-game dungeons instead of long quest chains ("a chain quest can be long, what do you think?").
+  - Chest plan APPROVED: 16 chests, one card each, opened once; Portals 1-8 out in the world, Undead 1-8 in dungeons off the normal path; low numbers easier; the professor hints, never the exact place; no map marks;
+    a soft chime and a small purple glow when very close. Do NOT tell the user the places.
+  - Chest look: tools/chest_render/render_chest.py (the game's TreasureChest01 shape and opening, purple and gold, moon on the lid). WAITING FOR HIS OK.
+  - Legendary, suggested to him: after a dungeon's last boss the hero's spirit appears, a fight with him, the first win gives the card. Lothar Lower Blackrock Spire, Orgrim Upper Blackrock Spire, Uther Stratholme (Scarlet side),
+    Mograine Stratholme (undead side), Medivh Scholomance, Illidan Dire Maul West, Grom Dire Maul East, Durotan Dire Maul North. WAITING FOR HIS OK.
