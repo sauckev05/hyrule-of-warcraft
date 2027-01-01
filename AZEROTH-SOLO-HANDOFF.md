@@ -2749,3 +2749,13 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Checked: the client's own model reader opens the chest and its lid movement; the hints fit in the window. NOT SEEN IN THE GAME YET: the chest itself, the bell, the glow, the opening, the card.
   - The PC's C: drive is short of space (the Linux shell on the PC cannot start); installs go by file copy.
   - NEXT: championship at the Faire with the dreadsteed mount, then the 8 hero fights, then the trinket.
+
+## 2026-12-31 (21:00) - Clean-up program for old files. ON THE PC, the user runs it himself
+  - User (20:37): "delete the files that we don't need in the game". The Linux shell on the PC cannot start (disk too full), so nothing could be deleted from here.
+  - tools/cleanup/CLEAN-OLD-FILES.bat -> E:\wow\New folder\CLEAN-OLD-FILES.bat. Counts first, deletes only after he types YES, asks separately for SoloCraft.rar (5.3 GB, the first download). About 15 GB.
+    Deletes: old benilla.before-*, mangosd.before-*.exe, patch-Z/V/N backups, _download\srv* servers, ZeldaWoW.zip*, ZeldaWoW\_update, empty bot_test_results logs, and UPDATE.bat / INSTALL-HEAVY-BLOWS.bat (they would copy an
+    October or December server over the new one).
+    Keeps the newest: benilla before-reach, before-beasts; mangosd before-chests, before-step2cards, before-borrow; patch-Z before-professions, before-curve; patch-V before-chests, before-bridge; patch-N before-browtwirl.
+    New backups with other names would be deleted by a later run: change the keep lists in :all first.
+  - tools/cleanup/test_cleanup.py: passed on a real Windows machine (a throw-away branch and workflow on GitHub); run it again after any change.
+  - Seen in his log of 2026-12-31 20:10: the 16 hidden chests are loaded, no database errors from them. zelda-sql\100_scarlet_tabard.sql (2026-12-30) is NOT from here; leave it.
