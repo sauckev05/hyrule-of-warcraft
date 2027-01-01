@@ -73,10 +73,10 @@ exit /b 1
 
 :all
 for %%F in ("ZeldaWoW\benilla.before-*.exe") do call :one "%%~F" "reach beasts"
-for %%F in ("AzerothSolo\server\mangosd.before-*.exe") do call :one "%%~F" "chests step2cards borrow"
+for %%F in ("AzerothSolo\server\mangosd.before-*.exe") do call :one "%%~F" "cardfly chests step2cards borrow"
 for %%F in ("SoloCraft 1.12.1\Data\patch-Z.before-*.MPQ.bak") do call :one "%%~F" ""
 for %%F in ("SoloCraft 1.12.1\Data\patch-Z.MPQ.before-*") do call :one "%%~F" "professions curve"
-for %%F in ("SoloCraft 1.12.1\Data\patch-V.MPQ.before-*") do call :one "%%~F" "chests bridge"
+for %%F in ("SoloCraft 1.12.1\Data\patch-V.MPQ.before-*") do call :one "%%~F" "cardfly chests bridge"
 for %%F in ("SoloCraft 1.12.1\Data\patch-N.MPQ.before-*") do call :one "%%~F" "browtwirl"
 for %%F in ("SoloCraft 1.12.1\Data\patch-N.MPQ.skin-mother.before-*") do call :one "%%~F" "browtwirl"
 for %%F in ("SoloCraft 1.12.1\Data\patch-N.MPQ.skin-old.before-*") do call :one "%%~F" "browtwirl"

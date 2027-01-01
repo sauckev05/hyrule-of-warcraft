@@ -2769,3 +2769,16 @@ installed on the PC with models in `E:\.ollama` (unused).
   - zelda-sql\037_card_chests.sql fc3f88c6 (backup server\037_card_chests.sql.before-glow a6664205).
   - Card: content/build_card_faces.py <out> [card numbers] draws the 72 cards and the back as the window shows them; tools/chest_render/render_card_rise.py draws the concept. After his OK: one small model per card that rises,
     turns and stands above the chest, then the card window.
+
+## 2026-12-31 (21:43) - The card flies up out of a hidden chest. INSTALLED (server and game closed, files read back)
+  - User (21:19): "its fine like that" to the picture. The lid swings, after 0.35 s the card comes up turning with sparkles, stands over the chest with its face to the hero, the card window comes at 2.7 s, the card shrinks away at 5.2 s.
+    Window and sound as before. The card is saved the moment the chest is used.
+  - content/build_card_faces.py <faces> then content/build_card_models.py <faces> <out> [kinds]: one model per card written from nothing (format 256, 1.0 yd high, 26 sparkles on their own bones, one sequence of 5.6 s played once),
+    plus DarkmoonCardBack.blp. Made for portals, undead and heroes (33-48, 65-72); other kinds: give their numbers and add them to CARDS in build_card_chests.py. Check with tools/chest_render/render_card_model.py (it showed a
+    mirrored card the first time).
+  - Displays 7910 + card number (7943-7958, 7975-7982) in GameObjectDisplayInfo.dbc, in patch-V.MPQ and server\data\dbc. Gameobject 191650 (type 5) takes the look of its card. CardFlies() in ZeldaCards.cpp can be used for the heroes.
+  - A glow left behind when the hero goes away by a teleport now goes by itself after 5 minutes.
+  - mangosd.exe 96878f9e (backup mangosd.before-cardfly.exe 9560921d); zelda-sql\037_card_chests.sql 103d04ad (backup server\...before-cardfly fc3f88c6); GameObjectDisplayInfo.dbc ad6b6769 (backup d7c9f585);
+    patch-V.MPQ de9154b7, 118 files (backup .before-cardfly 0830066a).
+  - CLEAN-OLD-FILES.bat keeps the .before-cardfly backups too.
+  - NOT SEEN IN THE GAME YET: the card in the air, the new glow.
