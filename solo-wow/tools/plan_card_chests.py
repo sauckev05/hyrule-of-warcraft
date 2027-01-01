@@ -24,7 +24,7 @@ for c in json.load(open(os.path.join(C, 'card_chests.json'))):
     m, (sx, sy, sz), (ax, ay, az, R) = c['map'], c['start'], c['area']; names = {'%03d%02d%02d.mmtile' % (m, int(32 - (ax + a) / 533.33333), int(32 - (ay + b) / 533.33333)) for a in (-70, 0, 70) for b in (-70, 0, 70)}
     miss = [n for n in names if not os.path.exists(os.path.join(T, n))]; tris = np.concatenate([P.tile_triangles(os.path.join(T, n)) for n in sorted(names) if n not in miss]); fl = P.Floor(tris, (sx, sy, sz, 0))
     if not fl.ok: print(c['card'], 'no floor at the start', miss); continue
-    folk = np.array([[float(q) for q in l.split('\t')] for l in subprocess.run(['mariadb', '-S', SOCK, DB, '-N', '-e', f"select position_x,position_y,position_z from creature where map={m} and abs(position_x-{ax})<120 and abs(position_y-{ay})<120 union select position_x,position_y,position_z from gameobject where map={m} and abs(position_x-{ax})<120 and abs(position_y-{ay})<120"], capture_output=True, text=True).stdout.splitlines()] or [[1e9] * 3])
+    folk = np.array([[float(q) for q in l.split('\t')] for l in subprocess.run(['mariadb', '-S', SOCK, DB, '-N', '-e', f"select position_x,position_y,position_z from creature where map={m} and abs(position_x-{ax})<120 and abs(position_y-{ay})<120 union select position_x,position_y,position_z from gameobject where id not between 191601 and 191672 and map={m} and abs(position_x-{ax})<120 and abs(position_y-{ay})<120"], capture_output=True, text=True).stdout.splitlines()] or [[1e9] * 3])
     best = []
     for i, j in np.argwhere(fl.free & (fl.edge > .95) & (fl.edge < 2.2)):
         x, y, z = fl.ox + (i + .5) * P.CELL, fl.oy + (j + .5) * P.CELL, fl.z[i, j]

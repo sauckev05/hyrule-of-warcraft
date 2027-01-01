@@ -2759,3 +2759,13 @@ installed on the PC with models in `E:\.ollama` (unused).
     New backups with other names would be deleted by a later run: change the keep lists in :all first.
   - tools/cleanup/test_cleanup.py: passed on a real Windows machine (a throw-away branch and workflow on GitHub); run it again after any change.
   - Seen in his log of 2026-12-31 20:10: the 16 hidden chests are loaded, no database errors from them. zelda-sql\100_scarlet_tabard.sql (2026-12-30) is NOT from here; leave it.
+
+## 2026-12-31 (21:13) - Hidden chests: glow and places FIXED AND INSTALLED (one SQL file). Card that flies up: PICTURE ONLY, waiting for his OK
+  - User (20:55): hears the bell, sees no purple glow; "cant see the card animation when opening the chest". Asked: the lid swings, the card window and sound come. He wants the card to fly up out of the chest as well.
+    Blink and Grave Hand are in his collection (read from his database files).
+  - Glow: AuraPurpleShort at 0.6 was smaller than the chest (0.5 yd wide, 0.9 tall), so it was inside it. Now display 4471 (AuraPurple) at 1.1: 1 yd round the chest, 3.4 tall.
+  - Places: plan_card_chests.py counted its own chests in the database as obstacles, so the last run before the install moved 6 of them (Thunder Bluff, Twisting Nether, Ghoul, Banshee, Abomination, Black Plague) to spots
+    nobody had looked at. Put back to the checked ones; the planner now leaves 191601-191672 out; all 16 are 'fixed' in card_chests.json. Checked again with chest_views.py.
+  - zelda-sql\037_card_chests.sql fc3f88c6 (backup server\037_card_chests.sql.before-glow a6664205).
+  - Card: content/build_card_faces.py <out> [card numbers] draws the 72 cards and the back as the window shows them; tools/chest_render/render_card_rise.py draws the concept. After his OK: one small model per card that rises,
+    turns and stands above the chest, then the card window.
