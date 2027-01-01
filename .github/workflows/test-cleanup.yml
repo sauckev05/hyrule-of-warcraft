@@ -1,0 +1,8 @@
+name: test-cleanup
+on: {push: {branches: [test-cleanup]}}
+jobs:
+  test:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: python solo-wow/tools/cleanup/test_cleanup.py
