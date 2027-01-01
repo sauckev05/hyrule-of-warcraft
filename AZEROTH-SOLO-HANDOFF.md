@@ -2797,3 +2797,12 @@ installed on the PC with models in `E:\.ollama` (unused).
     Rinling Mograine, Sayge Lothar, Chronos Illidan, Silas Darkmoon Medivh. All stand at the Faire already.
   - Decks and heads: solo-wow/tools/moon_battle/champions.lua, which also measures how often a fair player wins with each kind of deck.
   - Asked him what happens after a lost game.
+
+## 2026-12-31 (22:38) - Darkmoon dreadsteed: MODEL BUILT, picture shown, waiting for his OK. NOT INSTALLED
+  - Championship decided: the 8 players and their hero cards are "perfect"; a lost game means "start again from player 1" (his choice, the hardest one); the horse first, then the games.
+    Measured with a fair player: with epic cards and a hero all 8 in a row is about 1 in 10 tries, with epic cards alone about 1 in 100. Told him; if it is too hard, let him keep the players he beat.
+  - content/build_dreadsteed.py <out>: the felsteed Nightmare.m2 with its bones and movements; body split in sixteen with the armour pushed out (paint code taken from tools/mount_render/render_dreadsteed.py), own skin 1024, horns,
+    spikes, three moons, mane and tail as sheets with a flowing picture (texture animation) and 25 emitters. Names: Creature\DarkmoonSteed\DarkmoonSteed*.
+  - The moon hoofprints need NO client change: four burst emitters (flags 0x8000 one burst per gate, 0x1000 flat on the ground) on the still bone 2, opened by a gate at each hoof's step in the walk and the run.
+  - tools/mount_render/render_steed_model.py <out> <run|stand> <png> [samples] [scale] [light|dark] [low] reads it all back from the file; "low" = his effects setting (spellEffectLevel 0, a third of the particles).
+  - Still to do for it: display and model rows, the mount item and spell, the sounds, the saddle check with Galahad in the game.
