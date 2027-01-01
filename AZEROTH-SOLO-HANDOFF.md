@@ -2806,3 +2806,14 @@ installed on the PC with models in `E:\.ollama` (unused).
   - The moon hoofprints need NO client change: four burst emitters (flags 0x8000 one burst per gate, 0x1000 flat on the ground) on the still bone 2, opened by a gate at each hoof's step in the walk and the run.
   - tools/mount_render/render_steed_model.py <out> <run|stand> <png> [samples] [scale] [light|dark] [low] reads it all back from the file; "low" = his effects setting (spellEffectLevel 0, a third of the particles).
   - Still to do for it: display and model rows, the mount item and spell, the sounds, the saddle check with Galahad in the game.
+
+## 2026-12-31 (22:54) - Darkmoon dreadsteed IN THE GAME FOR A TEST (server and game closed, files read back)
+  - User (22:50): "let me test it so give it on my bag and after the test just remove it".
+  - Spell 40076 (build_mastery.py STEED_SPELL, 200%, visual 656, icon 1715), ridden creature 190730, reins 191700, display 17570, model row 2410. "build_dreadsteed.py files <CreatureModelData.dbc> <CreatureDisplayInfo.dbc> <out>"
+    writes both tables and zelda-sql/094_darkmoon_steed.sql (named 09* so that it runs again when 025 or 006 changed). Its spur and call sounds are the felsteed's.
+  - mangosd.conf Zelda.Gifts got "Galahad:191700:test1": the reins come into his bag at the next login, once.
+    AFTER THE TEST: add "Zelda.TakeBack = \"Galahad:9372 Galahad:191700\"" (the code's own default is Galahad:9372, keep it) and take the gift out of Zelda.Gifts. TakeBack works once per item; the championship gives the real one later.
+  - patch-Z.MPQ 3f8f4813, 315 files (backup .before-steed 6b68632d); 006_mastery.sql 896c6f3a (f751df21); 094_darkmoon_steed.sql 6287ccac (new); server dbc CreatureDisplayInfo c827d09b (aa6786a6), CreatureModelData 1e4b6f9f
+    (86efa8ee); mangosd.conf 9fc3eaea (21aa6421). Backups of the server's files: AzerothSolo\server\*.before-steed. mangosd.exe and benilla.exe unchanged.
+  - Checked with the game's own readers: the emitters, and that the hoofprints' gate opens only in the walk and the run. NOT SEEN IN THE GAME YET: the seat, the cape over the horse, the fire's size, the prints on slopes
+    (they lie flat and turn with the horse, by the engine's rule).

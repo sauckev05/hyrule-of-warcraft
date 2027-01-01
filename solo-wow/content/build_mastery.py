@@ -46,6 +46,8 @@ SCARLET_HORSE_TEXTURE = 'ZeldaScarletWarHorse'
 SCARLET_HORSE_NPC = 191160          # the ridden creature, from Riding Horse (Warhorse) 9158
 SCARLET_HORSE_SPELL = 40019
 SCARLET_HORSE_ITEM = 191161         # the reins, from the Black War Steed Bridle 18241
+# the Darkmoon dreadsteed, the card championship's prize (build_dreadsteed.py makes the model, its rows and the reins)
+STEED_SPELL, STEED_NPC = 40076, 190730
 WARHORSE_LOOK, WARHORSE_NPC, WARHORSE_SPELL, WAR_STEED_BRIDLE = 8469, 9158, 13819, 18241
 # the Vanquisher's Sword's smite: Holy Smite (13519) for 50, with only its impact on the enemy - a
 # SpellVisual of its own without Holy Smite's precast and cast kits, so the hero plays no cast
@@ -217,6 +219,8 @@ SPELLS = [
      dict(EffectApplyAuraName1=4, EffectBasePoints1=4, EffectMiscValue1=0)),
     (SCARLET_HORSE_SPELL, 13819, 'Scarlet Warhorse', 'Summons a Scarlet Warhorse, a fast mount. Increases speed by 150%.',
      dict(EffectMiscValue1=SCARLET_HORSE_NPC, EffectBasePoints2=149)),
+    (STEED_SPELL, 13819, 'Darkmoon Dreadsteed', 'Summons the Darkmoon Dreadsteed, a very fast mount. Increases speed by 200%.',
+     dict(EffectMiscValue1=STEED_NPC, EffectBasePoints2=199, SpellVisual=656, SpellIconID=1715)),
     (VANQUISHER_SMITE, HOLY_SMITE, 'Holy Smite', 'Smites an enemy for $s1 Holy damage.',
      dict(EffectBasePoints1=49, SpellVisual=SMITE_IMPACT_VISUAL)),
     (MIRROR_WARD, ARENA_WARD, 'Mirror Ward', 'Absorbs $s1 damage.  Lasts $d.',
