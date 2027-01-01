@@ -2782,3 +2782,7 @@ installed on the PC with models in `E:\.ollama` (unused).
     patch-V.MPQ de9154b7, 118 files (backup .before-cardfly 0830066a).
   - CLEAN-OLD-FILES.bat keeps the .before-cardfly backups too.
   - NOT SEEN IN THE GAME YET: the card in the air, the new glow.
+
+## 2026-12-31 (22:05) - Blink taken out of Galahad's collection, so he can test the mage tower chest again. INSTALLED (server closed)
+  - User (22:04): "remove it in my collection so i can collect again". zelda-sql\038_card_again.sql (only on his PC; copy in tools/removed/card_again_blink.sql), applied once at the next start.
+  - At the next install: take that file away, so that it can never run a second time.
