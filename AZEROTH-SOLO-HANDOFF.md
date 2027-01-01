@@ -2789,5 +2789,5 @@ installed on the PC with models in `E:\.ollama` (unused).
 
 ## 2026-12-31 (22:14) - Hidden chests, new glow and flying card: TESTED BY THE USER, "its perfect" (22:13)
   - His log of 22:07: 037 and 038 applied with 0 failed, 16 chests hidden, no errors. Card step 3 is done.
-  - zelda-sql\038_card_again.sql on his PC now holds nothing but "SELECT 1" (it cannot be deleted from here), so Blink cannot be taken out twice.
+  - zelda-sql\038_card_again.sql on his PC now holds nothing but "DO 0" (never a SELECT in these files: its unread answer would block the next command) (it cannot be deleted from here), so Blink cannot be taken out twice.
   - NEXT: the championship; the plan was told to him and waits for his OK (three games in a row at the Faire on a Saturday or Sunday, the last one against Silas Darkmoon, prize the approved dreadsteed).
