@@ -2281,10 +2281,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCards.cpp b/src/game/Chat/ZeldaCards.cpp
 new file mode 100644
-index 000000000..e9097d92b
+index 000000000..d5b3c777a
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCards.cpp
-@@ -0,0 +1,503 @@
+@@ -0,0 +1,543 @@
 +/*
 + * Zelda of Warcraft: the Darkmoon cards and Moon Battle (user, 2026-12-27). Professor Thaddeus Paleo keeps the hero's cards,
 + * not the bags: his window (ZeldaHUD/cards.lua) shows all 72 with hints for the missing ones, the hero's deck, and who to
@@ -2344,7 +2344,12 @@ index 000000000..e9097d92b
 +    float const CHEST_SEEN = 45.0f;                         // here the chest is made ready: open if he has its card
 +    float const CHEST_NEAR = 13.0f;                         // the bell and the glow
 +    float const CHEST_LEFT = 24.0f;                         // the glow goes, the bell may ring again
-+    uint32 const CHEST_OPENING_MS = 900;                    // the lid is up before the card shows
++    uint32 const CARD_FLYING = 191650;                      // the card that flies up out of the chest; it looks like CARD_LOOKS + its number
++    uint32 const CARD_LOOKS = 7910;
++    uint32 const CARD_UP_MS = 350;                          // the lid is half open: the card comes
++    uint32 const CARD_WINDOW_MS = 2700;                     // it stands in the air, he has read it: the window
++    uint32 const CARD_GONE_MS = 5500;                       // it has shrunk away (the model's own 5.6 seconds)
++    uint32 const GLOW_MS = 300000;                          // a glow left behind goes by itself; by the chest it is lit again
 +    struct HiddenChest { uint32 card; uint32 map; float x, y, z; };
 +    std::vector<HiddenChest> s_chests;
 +    uint32 const CARD_ITEM = 191600;                        // a vendor's card: this and the card's number
@@ -2363,8 +2368,9 @@ index 000000000..e9097d92b
 +        time_t began = 0;
 +        uint32 chestTick = 0;
 +        uint32 chestNear = 0;                               // the card of the chest that rang
-+        uint32 opening = 0;                                 // the card coming out of a chest, and when it shows
-+        uint32 openingLeft = 0;
++        uint32 opening = 0;                                 // the card coming out of a chest, for how long already
++        uint32 openingFor = 0;
++        ObjectGuid openingFrom;                             // that chest, until the card is in the air
 +        ObjectGuid glow;
 +    };
 +    std::unordered_map<uint32, CardState> s_cards;          // by the hero's low guid
@@ -2455,13 +2461,18 @@ index 000000000..e9097d92b
 +        Tell(player, "ZCARD:O:" + std::to_string(foe) + "^" + (FaireOpen() ? "1" : "0") + "^" + who->GetName());
 +    }
 +
++    void ShowNewCard(Player* player, uint32 card)
++    {
++        SendCards(player);
++        Tell(player, "ZCARD:N:" + std::to_string(card));
++    }
++
 +    // a new card, shown to the hero
 +    bool NewCard(Player* player, uint32 card)
 +    {
 +        if (!GiveCard(player, card))
 +            return false;
-+        SendCards(player);
-+        Tell(player, "ZCARD:N:" + std::to_string(card));
++        ShowNewCard(player, card);
 +        return true;
 +    }
 +
@@ -2576,7 +2587,27 @@ index 000000000..e9097d92b
 +    glow->SetRespawnDelay(0);
 +    map->Add(glow);
 +    glow->AIM_Initialize();
++    glow->ForcedDespawn(GLOW_MS);
 +    state.glow = glow->GetObjectGuid();
++}
++
++// the card flies up out of its chest, turning, its face to the hero (content/build_card_models.py); then it goes by itself
++static void CardFlies(Player* player, GameObject* chest, uint32 card)
++{
++    Map* map = chest->GetMap();
++    GameObject* fly = GameObject::CreateGameObject(CARD_FLYING);
++    uint32 const low = map->GenerateLocalLowGuid(HIGHGUID_GAMEOBJECT);
++    if (!fly->Create(low, low, CARD_FLYING, map, chest->GetPositionX(), chest->GetPositionY(), chest->GetPositionZ(), chest->GetAngle(player),
++                     0.0f, 0.0f, 0.0f, 0.0f, GO_ANIMPROGRESS_DEFAULT, GO_STATE_READY))
++    {
++        delete fly;
++        return;
++    }
++    fly->SetUInt32Value(GAMEOBJECT_DISPLAYID, CARD_LOOKS + card);
++    fly->SetRespawnDelay(0);
++    map->Add(fly);
++    fly->AIM_Initialize();
++    fly->ForcedDespawn(CARD_GONE_MS);
 +}
 +
 +void ZeldaCardsUpdate(Player* player, uint32 diff)
@@ -2586,13 +2617,17 @@ index 000000000..e9097d92b
 +    CardState& state = CardsOf(player);
 +    if (state.opening)
 +    {
-+        if (state.openingLeft > diff)
-+            state.openingLeft -= diff;
-+        else
++        state.openingFor += diff;
++        if (state.openingFrom && state.openingFor >= CARD_UP_MS)
 +        {
-+            uint32 const card = state.opening;
++            if (GameObject* chest = player->GetMap()->GetGameObject(state.openingFrom))
++                CardFlies(player, chest, state.opening);
++            state.openingFrom.Clear();
++        }
++        if (state.openingFor >= CARD_WINDOW_MS)
++        {
++            ShowNewCard(player, state.opening);             // it has been his since he opened the chest
 +            state.opening = 0;
-+            NewCard(player, card);
 +        }
 +    }
 +    if ((state.chestTick += diff) < 400)
@@ -2617,7 +2652,11 @@ index 000000000..e9097d92b
 +        if (open)
 +            continue;
 +        if (state.chestNear == chest.card)
++        {
 +            still = d < CHEST_LEFT;
++            if (still && !player->GetMap()->GetGameObject(state.glow))
++                ChestGlow(player, chest.card, &chest);
++        }
 +        else if (d < CHEST_NEAR)
 +        {
 +            ChestGlow(player, chest.card, &chest);
@@ -2635,11 +2674,12 @@ index 000000000..e9097d92b
 +        return false;
 +    CardState& state = CardsOf(player);
 +    uint32 const card = go->GetEntry() - CARD_CHEST;
-+    if (!On() || state.has.test(card) || state.opening)
++    if (!On() || state.opening || !GiveCard(player, card))
 +        return true;                                        // it is empty, or the lid is still going up
 +    go->SetGoState(GO_STATE_ACTIVE);                        // the game's own opening, with its creak
 +    state.opening = card;
-+    state.openingLeft = CHEST_OPENING_MS;
++    state.openingFor = 0;
++    state.openingFrom = go->GetObjectGuid();
 +    return true;
 +}
 +

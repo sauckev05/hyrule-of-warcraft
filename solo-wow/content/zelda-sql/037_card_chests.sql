@@ -19,7 +19,8 @@ INSERT INTO `gameobject_template` (`entry`,`type`,`displayId`,`name`,`faction`,`
 (191646,10,7902,'Darkmoon Chest',0,0,0.8),
 (191647,10,7902,'Darkmoon Chest',0,0,0.8),
 (191648,10,7902,'Darkmoon Chest',0,0,0.8),
-(191649,5,4471,'Darkmoon Glow',0,0,1.1);
+(191649,5,4471,'Darkmoon Glow',0,0,1.1),
+(191650,5,7943,'Darkmoon Card',0,0,1);
 
 INSERT INTO `gameobject` (`guid`,`id`,`map`,`spawnMask`,`position_x`,`position_y`,`position_z`,`orientation`,`rotation0`,`rotation1`,`rotation2`,`rotation3`,`spawntimesecsmin`,`spawntimesecsmax`) VALUES
 (9106001,191633,0,1,-9558.25,-706.75,99.1,2.269,0,0,0.90632,0.42259,30,30),
