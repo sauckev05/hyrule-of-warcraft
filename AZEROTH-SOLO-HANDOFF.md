@@ -2786,3 +2786,8 @@ installed on the PC with models in `E:\.ollama` (unused).
 ## 2026-12-31 (22:05) - Blink taken out of Galahad's collection, so he can test the mage tower chest again. INSTALLED (server closed)
   - User (22:04): "remove it in my collection so i can collect again". zelda-sql\038_card_again.sql (only on his PC; copy in tools/removed/card_again_blink.sql), applied once at the next start.
   - At the next install: take that file away, so that it can never run a second time.
+
+## 2026-12-31 (22:14) - Hidden chests, new glow and flying card: TESTED BY THE USER, "its perfect" (22:13)
+  - His log of 22:07: 037 and 038 applied with 0 failed, 16 chests hidden, no errors. Card step 3 is done.
+  - zelda-sql\038_card_again.sql on his PC now holds nothing but "SELECT 1" (it cannot be deleted from here), so Blink cannot be taken out twice.
+  - NEXT: the championship; the plan was told to him and waits for his OK (three games in a row at the Faire on a Saturday or Sunday, the last one against Silas Darkmoon, prize the approved dreadsteed).
