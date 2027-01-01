@@ -2791,3 +2791,9 @@ installed on the PC with models in `E:\.ollama` (unused).
   - His log of 22:07: 037 and 038 applied with 0 failed, 16 chests hidden, no errors. Card step 3 is done.
   - zelda-sql\038_card_again.sql on his PC now holds nothing but "DO 0" (never a SELECT in these files: its unread answer would block the next command) (it cannot be deleted from here), so Blink cannot be taken out twice.
   - NEXT: the championship; the plan was told to him and waits for his OK (three games in a row at the Faire on a Saturday or Sunday, the last one against Silas Darkmoon, prize the approved dreadsteed).
+
+## 2026-12-31 (22:23) - Championship: 8 players. PLAN ONLY, nothing built
+  - User (22:19): "8 in total each one of them will be hard but it gets harder everyone each of the players will have one legendary card". One hero card each: Flik Durotan, Kerri Hicks Grom, Burth Orgrim, Selina Dourman Uther,
+    Rinling Mograine, Sayge Lothar, Chronos Illidan, Silas Darkmoon Medivh. All stand at the Faire already.
+  - Decks and heads: solo-wow/tools/moon_battle/champions.lua, which also measures how often a fair player wins with each kind of deck.
+  - Asked him what happens after a lost game.
