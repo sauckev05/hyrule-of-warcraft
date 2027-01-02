@@ -2855,3 +2855,20 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Plain game bodies with ordinary game armour and weapons (names in the W table), see-through pale blue, own light on the weapon and the eyes, mist at the feet. Nobody's own look is copied. Armour pictures are missing here
     (texture.MPQ is too big to fetch), so bodies look smooth and the boots look like feet; the game has the real ones.
   - Moves for each were proposed in the same message; the first two to build: Grom and Uther.
+
+## 2027-01-02 (00:20) - HERO GHOSTS: Grom and Uther INSTALLED for his test (server and game closed, files read back). NOT SEEN IN THE GAME YET
+  - User (23:49), after the picture and the moves: "looks good continue".
+  - Server: AI/ScriptDevAI/scripts/world/zelda_ghosts.cpp (who, words, moves, the ring, when they rise). The last boss dead (spawn 11492 Alzzin on 429, 10812 Dathrohan on 329; his respawn time counts, so also after coming
+    back), the hero within 70 yd and out of combat, 5 s later the ghost rises on the boss's spot. Gossip starts the fight (faction 35 -> 14). He never dies: at 1 health he bows, the card flies (ZeldaCardFromGhost), he fades;
+    that copy of the dungeon is done. Lost: he goes home and waits. Zelda.HeroGhosts 0 turns it off.
+  - Entries 191010 + hero number (1 Durotan, 2 Grom, 3 Orgrim, 4 Uther, 5 Mograine, 6 Lothar, 7 Illidan, 8 Medivh); cards 64 + number; ring 191020; ThreatOf makes 191011-191018 bosses everywhere, so strings, heavy blow and
+    winded come by themselves. ZeldaBossHold keeps strings and footwork off during his own moves; ZeldaBossFree says when one may start; ZeldaGhostHit is a told blow for a part of the heavy blow.
+  - A ring = an invisible creature casting the stomp 40059, which Benilla draws already (radius: its combat reach + 6). No client change.
+  - Spells 40077-40082, SpellVisuals 7908-7911, SpellVisualKits 5401 (one whirl turn, pushed every 0.25 s: Benilla's aura state kits never pose a body) and 5402 (the ghost look, 65% solid).
+  - WATCH OUT: CreatureDisplayInfoExtra.dbc and SpellVisualKit.dbc in dbc.MPQ are OLD. The real ones are in patch.MPQ; the server's data/dbc has them. patch-Z now carries both, whole. rebuild_spells_local.py takes the
+    server's SpellVisualKit.dbc as its third argument when patch-Z has none.
+  - Looks 17573 / 17575 (Extra 12032 / 12034), build_ghosts.py. Axe item 191018. Professor's hints for the heroes in build_cards.py and carddata.lua.
+  - TEST, take out after it: ".zghost grom|uther|off" (Chat.h, Chat.cpp, zelda_ghosts.cpp HandleZeldaGhostCommand, m_test).
+  - mangosd.exe b7cad64d, patch-Z.MPQ 90323b99 (318 files), 006 6f4c8c11, 039 3270479e (new), CreatureDisplayInfo.dbc 7d256083, CreatureDisplayInfoExtra.dbc 93e4f020 (server too), carddata.lua b80151f9. Backups *.before-ghosts
+    (the server's tables and 006 in AzerothSolo\server\, carddata.lua in Claude outputs\backups\ZeldaHUD-before-ghosts).
+  - NEXT after his test: the other six (Lothar, Orgrim, Mograine, Medivh, Illidan, Durotan; moves in the message of 2027-01-01 23:55), then the trinket.
