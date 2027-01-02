@@ -28,4 +28,5 @@ shop.lua
 carddata.lua
 cardgame.lua
 cardplayers.lua
+cardchampions.lua
 cards.lua

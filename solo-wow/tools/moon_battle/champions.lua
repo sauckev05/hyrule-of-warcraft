@@ -3,9 +3,9 @@
 math.mod = math.mod or math.fmod; table.getn = table.getn or function(t) return #t end
 local H = arg[0]:gsub("[^/]*$", ""); dofile(H .. "../../package/addons/ZeldaHUD/cardgame.lua"); local G = ZeldaCardGame
 local N = tonumber(arg[1]) or 60; math.randomseed(7)
-local C = {
-	{ "Flik", "Durotan", "95656565", 2, 2.0 }, { "Kerri Hicks", "Grom", "69565675", 4, 1.3 }, { "Burth", "Orgrim", "65956785", 5, 1.1 }, { "Selina Dourman", "Uther", "65796758", 5, 1.0 },
-	{ "Rinling", "Mograine", "67589678", 6, .8 }, { "Sayge", "Lothar", "78677978", 7, .6 }, { "Chronos", "Illidan", "87878798", 8, .4 }, { "Silas Darkmoon", "Medivh", "78787879", 12, .2 } }
+dofile(H .. "../../package/addons/ZeldaHUD/cardchampions.lua")       -- the players the game itself uses
+local heroes, C = { "Durotan", "Grom", "Orgrim", "Uther", "Mograine", "Lothar", "Illidan", "Medivh" }, {}
+for i, c in ipairs(ZeldaCardChampions) do C[i] = { c.name, heroes[i], c.deck, c.deep, c.careless } end
 local function D(s) local t = {}; for i = 1, 8 do t[i] = tonumber(s:sub(i, i)) end return t end
 local function Play(mine, c, first)
 	local g = G.New(D(mine), D(c[3]), first)

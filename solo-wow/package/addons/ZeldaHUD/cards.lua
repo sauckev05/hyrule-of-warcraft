@@ -24,12 +24,18 @@ local FOES = {
 for id, one in pairs(ZeldaCardPlayers) do                -- the ones at the tables out in the world (cardplayers.lua)
 	FOES[id] = one
 end
+local CHAMPIONS, CHAMPION = ZeldaCardChampions, 30       -- the championship's eight (cardchampions.lua) are foes 31 to 38
+for i = 1, 8 do
+	FOES[CHAMPION + i] = CHAMPIONS[i]
+end
 
 local ui = {}                          -- the window's parts
 local have, deck, wins = {}, { 0, 0, 0, 0, 0, 0, 0, 0 }, {}
 local open = { faire = false }         -- what the server said when the window opened
 local view, kindShown, look = "cards", 1, nil      -- look: { kind, rank } in the panel on the right
 local slot = 1                         -- the number being chosen in the deck
+local champ = { place = 0, times = 0, horse = 0, lost = 0, cost = 10000, today = true }        -- the championship, as the server tells it
+local kept = nil                       -- a championship game waiting behind the closed window
 local game = nil                       -- the game on the table
 local queue, clock = {}, 0             -- what happens next, and when
 local Draw, Turn
@@ -49,6 +55,8 @@ end
 local function Has(kind, rank)
 	return kind == 0 or have[(kind - 1) * 8 + rank]
 end
+
+local HERO_SHORT = { "Durotan", "Grom", "Orgrim", "Uther", "Mograine", "Lothar", "Illidan", "Medivh" }      -- on the small cards
 
 local function NameOf(kind, rank)
 	return kind == 0 and "Practice " .. rank or DATA[kind].cards[rank][1]
@@ -119,7 +127,7 @@ local function Card(parent, w)
 		f.art:SetTexture(IconOf(kind, rank))
 		f.sign:SetTexture(MEDIA .. DATA[kind].art)
 		f.num:SetText(rank)
-		f.name:SetText(NameOf(kind, rank))
+		f.name:SetText(kind == 9 and w < 120 and HERO_SHORT[rank] or NameOf(kind, rank))
 		f.hit.value:SetText(hit)
 		f.life.value:SetText(life)
 		local dim = how == "miss" and 0.28 or 1
@@ -172,7 +180,7 @@ end)
 ui.book = CreateFrame("Frame", nil, window)
 ui.book:SetAllPoints(window)
 ui.tabs = {}
-for i, t in ipairs({ { "cards", "Collection", 124 }, { "deck", "My deck", 104 }, { "play", "Play", 84 }, { "shop", "Shop", 84 } }) do
+for i, t in ipairs({ { "cards", "Collection", 124 }, { "deck", "My deck", 104 }, { "play", "Play", 84 }, { "champ", "Championship", 128 }, { "shop", "Shop", 84 } }) do
 	local b = PushButton(ui.book, t[3], 30, 14)
 	b.view = t[1]
 	b.label:SetText(t[2])
@@ -449,6 +457,47 @@ ui.practice.label:SetText("Play")
 ui.practice.Look(true)
 ui.rules = {}
 
+-- ------------------------------------------------------------------ the championship
+ui.champ = CreateFrame("Frame", nil, ui.book)
+ui.champ:SetAllPoints(window)
+ui.champTop = Panel(ui.champ, W - 28, 214)
+ui.champTop:SetPoint("TOPLEFT", window, "TOPLEFT", 14, TOP)
+ui.champTitle = Text(ui.champTop, 13, 0.82, 0.64, 0.29)
+ui.champTitle:SetPoint("TOPLEFT", ui.champTop, "TOPLEFT", 14, -9)
+ui.champTitle:SetText("Eight games in a row. Every player is harder than the one before, and each one has a legendary card.")
+ui.eightOf = {}
+for i = 1, 8 do
+	local c = Card(ui.champTop, 98)
+	c:SetPoint("TOPLEFT", ui.champTop, "TOPLEFT", 14 + (i - 1) * 106.5, -52)
+	c.who = Text(ui.champTop, 12, 0.95, 0.9, 0.8, "CENTER")
+	c.who:SetPoint("BOTTOM", c, "TOP", 0, 4)
+	c.who:SetText(i .. ". " .. CHAMPIONS[i].name)
+	c.state = Text(ui.champTop, 12, 0.37, 0.83, 0.37, "CENTER")
+	c.state:SetPoint("TOP", c, "BOTTOM", 0, -4)
+	ui.eightOf[i] = c
+end
+ui.champLow = Panel(ui.champ, W - 28 - 270, BODY_H - 224)
+ui.champLow:SetPoint("TOPLEFT", ui.champTop, "BOTTOMLEFT", 0, -10)
+ui.champLines = {}
+ui.champGo = PushButton(ui.champLow, 220, 38, 16)
+ui.champGo:SetPoint("BOTTOMLEFT", ui.champLow, "BOTTOMLEFT", 16, 14)
+ui.champGo.Look(true)
+ui.champDeck = PushButton(ui.champLow, 150, 38, 14)
+ui.champDeck:SetPoint("LEFT", ui.champGo, "RIGHT", 10, 0)
+ui.champDeck.label:SetText("My deck")
+ui.champDeck:SetScript("OnClick", function()
+	PlaySound("igCharacterInfoTab")
+	view = "deck"
+	Draw()
+end)
+ui.champPrize = Panel(ui.champ, 260, BODY_H - 224)
+ui.champPrize:SetPoint("TOPLEFT", ui.champLow, "TOPRIGHT", 10, 0)
+ui.prizePicture = Picture(ui.champPrize, MEDIA .. "card_steed", 236, "ARTWORK")      -- made by tools/mount_render, kept on the PC only
+ui.prizePicture:SetHeight(154)
+ui.prizePicture:SetPoint("TOP", ui.champPrize, "TOP", 0, -12)
+ui.prizePicture:SetTexCoord(0, 1, 0, 0.65234375)
+ui.prizeLines = {}
+
 -- ------------------------------------------------------------------ the table
 ui.table = CreateFrame("Frame", nil, window)
 ui.table:SetAllPoints(window)
@@ -654,8 +703,85 @@ local function DrawPlay()
 		{ 13, 0.71, 0.64, 0.48, "The number says when you can play a card. The color of the frame says how strong it is.", 12 },
 		{ 15, 1, 0.84, 0.42, "Card players out in the world: you beat " .. beaten .. " of 16", 16 },
 		{ 13, 0.91, 0.87, 0.78, "They sit at small tables far from the towns. The first time you win, you get an epic card. Look at Dragons and Demons for the hints. Portals and Undead are in 16 hidden chests.", 6 },
-		{ 13, 0.71, 0.64, 0.48, "The championship is still to come.", 10 },
+		{ 13, 0.71, 0.64, 0.48, "Ready for more? Eight strong players wait on the Championship page.", 10 },
 	})
+end
+
+-- what is still missing before the championship: { text, done }
+local function Needs()
+	local cost = math.floor(champ.cost / 10000)
+	local list = {}
+	for id = 1, 3 do
+		table.insert(list, { "Win once against " .. FOES[id].name, (wins[id] or 0) > 0 })
+	end
+	table.insert(list, { "The Darkmoon Faire is here (Saturday and Sunday in the game)", open.faire })
+	if not champ.today then
+		table.insert(list, { "Wait for the next day in the game", false })
+	end
+	table.insert(list, { "Have " .. cost .. " gold with you", GetMoney() >= champ.cost })
+	return list
+end
+
+local function DrawChamp()
+	local at = champ.place
+	for i = 1, 8 do
+		local c = ui.eightOf[i]
+		c.Put(9, i, at > 0 and i > at and "off" or nil, i == at)
+		if i < at then
+			c.state:SetText("Beaten")
+			c.state:SetTextColor(0.37, 0.83, 0.37)
+		elseif i == at then
+			c.state:SetText("Now")
+			c.state:SetTextColor(1, 0.84, 0.42)
+		else
+			c.state:SetText("")
+		end
+	end
+	local list, ready = {}, true
+	if at > 0 then
+		local one = CHAMPIONS[at]
+		list = { { 18, 1, 0.84, 0.42, "Game " .. at .. " of 8: " .. one.name }, { 15, 0.9, 0.84, 1, "\"" .. one.says .. "\"", 10 } }
+		if kept then
+			table.insert(list, { 14, 0.91, 0.87, 0.78, "Your game is still on the table, just as you left it.", 16 })
+		elseif not open.faire and not open.test then
+			ready = false
+			table.insert(list, { 14, 0.82, 0.64, 0.29, "The Faire is away now. Your place is kept: come back on Saturday or Sunday in the game.", 16 })
+		else
+			table.insert(list, { 14, 0.91, 0.87, 0.78, "You can change your deck before every game.", 16 })
+		end
+		table.insert(list, { 13, 0.71, 0.64, 0.48, "If you lose, you start again from player 1 on the next day in the game. If nobody wins, you play the same game once more.", 8 })
+		ui.champGo.label:SetText(kept and "Go on with the game" or "Play " .. one.name)
+	else
+		list = { { 18, 1, 0.84, 0.42, open.test and "A try with borrowed cards" or "The Moon Battle championship" } }
+		if champ.lost > 0 then
+			table.insert(list, { 14, 1, 0.61, 0.55, CHAMPIONS[champ.lost].name .. " stopped you in game " .. champ.lost .. " last time.", 8 })
+		end
+		table.insert(list, { 13, 0.91, 0.87, 0.78, "Win all eight games to be the champion. Lose one, and you start again from player 1 on the next day in the game. You can change your deck between the games.", 8 })
+		if open.test then
+			table.insert(list, { 13, 0.82, 0.64, 0.29, "With borrowed cards it is only for trying: it is free, it is open every day, and you can not win the horse.", 10 })
+		else
+			for i, n in ipairs(Needs()) do
+				ready = ready and n[2]
+				if n[2] then
+					table.insert(list, { 13, 0.37, 0.83, 0.37, "Done:  " .. n[1], i == 1 and 12 or 5 })
+				else
+					table.insert(list, { 13, 1, 0.61, 0.55, "Not yet:  " .. n[1], i == 1 and 12 or 5 })
+				end
+			end
+		end
+		ui.champGo.label:SetText(open.test and "Start the try" or "Enter for " .. math.floor(champ.cost / 10000) .. " gold")
+	end
+	ui.champGo.ok = ready
+	ui.champGo:SetAlpha(ready and 1 or 0.4)
+	Lines(ui.champLow, ui.champLines, 16, -10, W - 28 - 270 - 32, list)
+	local prize = { { 16, 0.72, 0.4, 1, "Darkmoon Dreadsteed" }, { 13, 0.91, 0.87, 0.78, "The prize for the champion: an epic horse with the colors of the Faire.", 8 } }
+	if champ.horse == 1 then
+		table.insert(prize, { 13, 0.37, 0.83, 0.37, "You won it.", 12 })
+	end
+	if champ.times > 0 then
+		table.insert(prize, { 13, 1, 0.84, 0.42, "Champion " .. champ.times .. (champ.times == 1 and " time" or " times"), 12 })
+	end
+	Lines(ui.champPrize, ui.prizeLines, 16, -174, 228, prize)
 end
 
 -- ------------------------------------------------------------------ drawing the table
@@ -786,7 +912,7 @@ local function DrawTable()
 		end
 	end
 	Show(ui.help, my)
-	ui.leave.label:SetText(game.done and "Close" or "Give up")
+	ui.leave.label:SetText(game.done and "Close" or game.sure and "Yes, I give up" or "Give up")
 	TipNow()
 	if game.try and game.pick then
 		Marks(game.try)
@@ -798,17 +924,18 @@ Draw = function()
 	Show(ui.book, not playing)
 	Show(ui.table, playing)
 	if playing then
-		ui.title:SetText("Moon Battle")
+		ui.title:SetText(game.id > CHAMPION and "The championship: game " .. (game.id - CHAMPION) .. " of 8" or "Moon Battle")
 		DrawTable()
 		return
 	end
 	ui.title:SetText("Professor Thaddeus Paleo")
-	for i = 1, 4 do
+	for i = 1, 5 do
 		ui.tabs[i].Look(ui.tabs[i].view == view)
 	end
 	Show(ui.cards, view == "cards")
 	Show(ui.deck, view == "deck")
 	Show(ui.play, view == "play")
+	Show(ui.champ, view == "champ")
 	local n = 0
 	for i = 1, 72 do
 		n = n + (have[i] and 1 or 0)
@@ -820,6 +947,8 @@ Draw = function()
 		DrawCards()
 	elseif view == "deck" then
 		DrawDeck()
+	elseif view == "champ" then
+		DrawChamp()
 	else
 		DrawPlay()
 	end
@@ -828,6 +957,12 @@ end
 -- ------------------------------------------------------------------ playing
 local function Begin(id)
 	local foe, his = FOES[id], {}
+	if kept and kept.id == id then                       -- the game he left on the table
+		game, kept, queue = kept, nil, {}
+		Turn()
+		return
+	end
+	kept = nil
 	for i = 1, 8 do
 		his[i] = tonumber(string.sub(foe.deck, i, i))
 	end
@@ -846,6 +981,29 @@ local function Over()
 	ui.overTitle:SetText(w == 1 and "You win!" or w == 2 and game.foe.name .. " wins" or "Nobody wins")
 	ui.overText:SetText("You have " .. a .. " creatures, " .. game.foe.name .. " has " .. b .. "." .. (a == b and " Life left: " .. la .. " against " .. lb .. "." or ""))
 	ui.back.label:SetText(open.foe == 0 and "Back to the professor" or "Leave the table")
+	ui.again.label:SetText("Play again")
+	Show(ui.again, true)
+	Show(ui.back, true)
+	local n = game.id - CHAMPION
+	if n > 0 then
+		ui.back.label:SetText("My deck")
+		if w == 1 and n < 8 then
+			ui.overText:SetText(game.foe.name .. " is beaten. Next comes " .. CHAMPIONS[n + 1].name .. ".")
+			ui.again.label:SetText("Go on")
+		elseif w == 1 then
+			game.prize8 = true
+			ui.overTitle:SetText("You are the champion of Moon Battle!")
+			ui.overText:SetText("All eight players are beaten. Silas Darkmoon is coming to see you!")
+			ui.again.label:SetText("Meet Silas Darkmoon")
+			Show(ui.back, false)
+		elseif w == 2 then
+			ui.overText:SetText("Your championship ends in game " .. n .. ". " .. (open.test and "You can try again right now." or "You can start again on the next day in the game."))
+			ui.again.label:SetText("Back to the professor")
+			Show(ui.back, false)
+		else
+			ui.overText:SetText("It is even, so this game is played once more.")
+		end
+	end
 	if w == 1 then
 		PlaySound("QUESTCOMPLETED")
 		SendChatMessage(".zcard won " .. game.id, "SAY")
@@ -910,7 +1068,7 @@ local function Act(rank, square)
 	local function Hear(what, at, from, amount, result)
 		table.insert(steps, { what, at, from, amount, result, cell = G.CopyBoard(g.cell) })
 	end
-	game.pick, game.try, game.busy = nil, nil, true
+	game.pick, game.try, game.busy, game.sure = nil, nil, true, nil
 	if rank then
 		game.say = (side == 1 and "You play " or game.foe.name .. " plays ") .. NameOf(g.hand[side][rank], rank) .. "."
 		G.Place(g, rank, square, Hear)
@@ -996,6 +1154,28 @@ ui.help:SetScript("OnClick", function()
 	end
 end)
 local function LeaveTable()
+	local n = game and game.id - CHAMPION or 0
+	if n > 0 then
+		if not game.done and not game.sure then              -- a whole championship is easy to lose by one wrong click
+			game.sure = true
+			game.say = "If you give up, your championship is over. Click once more if you are sure."
+			PlaySound("igQuestFailed")
+			Draw()
+			return
+		end
+		if game.prize8 then                                  -- OnHide calls the fireworks
+			window:Hide()
+			return
+		end
+		if not game.done then
+			SendChatMessage(".zcard lost " .. game.id, "SAY")
+			champ.place, champ.lost, champ.today = 0, n, open.test
+		end
+		game, queue = nil, {}
+		view = "champ"
+		Draw()
+		return
+	end
 	game, queue = nil, {}
 	if open.foe == 0 then
 		view = "play"
@@ -1005,9 +1185,32 @@ local function LeaveTable()
 	end
 end
 ui.leave:SetScript("OnClick", LeaveTable)
-ui.back:SetScript("OnClick", LeaveTable)
+ui.back:SetScript("OnClick", function()
+	local deckNext = game and game.id > CHAMPION
+	LeaveTable()
+	if deckNext then
+		view = "deck"
+		Draw()
+	end
+end)
 ui.again:SetScript("OnClick", function()
-	Begin(game.id)
+	if game.id > CHAMPION and G.Winner(game.g) > 0 then
+		LeaveTable()
+	else
+		Begin(game.id)
+	end
+end)
+ui.champGo:SetScript("OnClick", function()
+	if not this.ok then
+		return
+	end
+	PlaySound("igMainMenuOptionCheckBoxOn")
+	if champ.place > 0 then
+		Begin(CHAMPION + champ.place)
+	else
+		kept = nil
+		SendChatMessage(".zcard champ", "SAY")
+	end
 end)
 ui.practice:SetScript("OnClick", function()
 	PlaySound("igMainMenuOptionCheckBoxOn")
@@ -1072,11 +1275,30 @@ local function Hear(line)
 			end
 		end
 	elseif kind == "T" then
+		if open.test ~= (body == "1") then
+			kept = nil
+		end
 		open.test = body == "1"
+	elseif kind == "H" then
+		local _, _, place, faire, today, times, horse, lost, cost = string.find(body, "^(%d+)%^(%d)%^(%d)%^(%d+)%^(%d)%^(%d+)%^(%d+)")
+		if place then
+			local entered = champ.place == 0 and place == "1"
+			champ = { place = tonumber(place), today = today == "1", times = tonumber(times), horse = tonumber(horse), lost = tonumber(lost), cost = tonumber(cost) }
+			open.faire = faire == "1"
+			if kept and kept.id ~= CHAMPION + champ.place then
+				kept = nil
+			end
+			if window:IsVisible() and not game then
+				if entered and view == "champ" then
+					PlaySound("LOOTWINDOWCOINSOUND")
+				end
+				Draw()
+			end
+		end
 	elseif kind == "O" then
 		local _, _, foe, faire = string.find(body, "^(%d+)%^(%d)")
 		open.foe, open.faire = tonumber(foe) or 0, faire == "1"
-		game, queue, look, view = nil, {}, nil, "cards"
+		game, queue, look, view = nil, {}, nil, champ.place > 0 and "champ" or "cards"
 		if GossipFrame and GossipFrame:IsVisible() then
 			HideUIPanel(GossipFrame)
 		end
@@ -1125,6 +1347,13 @@ window:SetScript("OnShow", function()
 	PlaySound("igCharacterInfoOpen")
 end)
 window:SetScript("OnHide", function()
+	if game and game.id > CHAMPION then
+		if game.prize8 then
+			SendChatMessage(".zcard party", "SAY")
+		elseif not game.done then                            -- closed in the middle: the game waits
+			kept, game.sure = game, nil
+		end
+	end
 	game, queue = nil, {}
 	PlaySound("igCharacterInfoClose")
 end)

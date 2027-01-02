@@ -2281,10 +2281,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCards.cpp b/src/game/Chat/ZeldaCards.cpp
 new file mode 100644
-index 000000000..d5b3c777a
+index 000000000..17d2a255d
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCards.cpp
-@@ -0,0 +1,543 @@
+@@ -0,0 +1,850 @@
 +/*
 + * Zelda of Warcraft: the Darkmoon cards and Moon Battle (user, 2026-12-27). Professor Thaddeus Paleo keeps the hero's cards,
 + * not the bags: his window (ZeldaHUD/cards.lua) shows all 72 with hints for the missing ones, the hero's deck, and who to
@@ -2295,6 +2295,11 @@ index 000000000..d5b3c777a
 + * hidden chests hold the portals (out in the world) and the undead (in dungeons), one card each (build_card_chests.py): a soft
 + * bell and a small purple glow when the hero is very close, and an opened chest stays open for him.
 + *
++ * The championship (user, 2026-12-31): at the Faire, on its two days, the hero plays eight people one after another, each
++ * harder than the one before (cardchampions.lua). One lost game ends the run: back to the first player, and not before the next
++ * in-game day. Between two games the place is kept, also over a logout or when the Faire leaves. Who beats all eight gets the
++ * Darkmoon Dreadsteed, once, with fireworks and the whole Faire cheering. With borrowed cards it is a trial: free, any day, no horse.
++ *
 + * A card is (kind - 1) * 8 + rank: kinds 1 beasts, 2 wild, 3 warlords, 4 elementals, 5 portals, 6 undead, 7 dragons,
 + * 8 demons, 9 heroes; kind 0 is a practice card, which nobody needs to own. A deck is eight kinds, for the numbers 1 to 8.
 + *
@@ -2303,10 +2308,14 @@ index 000000000..d5b3c777a
 + *   O:<foe>^<1 the Faire is open>^<name>                      a window opens: foe 0 is the professor
 + *   N:<card>                                                  a new card, just found
 + *   T:<1 or 0>                                                every card is borrowed, for a test
-+ * Said by the addon: ".zcard deck <8 digits>", ".zcard won <foe>", ".zcard lost <foe>", ".zcard shop", ".zcard test [off]"
++ *   H:<place 0-8>^<1 the Faire is open>^<1 not lost today>^<times won>^<horse: 0 no, 1 has it, 2 it waits>^<lost to>^<copper>
++ *                                                             the championship: place is the player to play now, 0 before entering
++ * Said by the addon: ".zcard deck <8 digits>", ".zcard won <foe>", ".zcard lost <foe>", ".zcard shop", ".zcard test [off]",
++ * ".zcard champ" (enter the championship; its players are foes 31-38), ".zcard party" (fireworks; the horse, when it waits)
 + */
 +
 +#include <bitset>
++#include <cmath>
 +#include <ctime>
 +#include <sstream>
 +#include <string>
@@ -2323,6 +2332,7 @@ index 000000000..d5b3c777a
 +#include "Database/DatabaseEnv.h"
 +#include "Globals/ObjectMgr.h"
 +#include "Log/Log.h"
++#include "Mails/Mail.h"
 +#include "MotionGenerators/MotionMaster.h"
 +#include "Server/WorldSession.h"
 +#include "Util/Util.h"
@@ -2338,6 +2348,22 @@ index 000000000..d5b3c777a
 +    CardPlayer const s_players[] = { { 14860, 1 }, { 14832, 2 }, { 14841, 3 } };        // Flik, Kerri Hicks, Rinling
 +    uint32 const FOE_PRACTICE = 9;                          // the professor's own practice game
 +    uint32 const FOE_MAX = 26;                              // 11-26 sit at the tables out in the world
++    uint32 const FOE_CHAMPION = 30;                         // the championship: this and 1 to 8
++    uint32 const s_champions[8] = { 14860, 14832, 14827, 10445, 14841, 14822, 14833, 14823 };   // Flik, Kerri Hicks, Burth, Selina Dourman, Rinling, Sayge, Chronos, Silas Darkmoon
++    uint32 const NPC_SILAS = 14823;
++    uint32 const ITEM_DREADSTEED = 191700;
++    uint32 const CHAMPION_COST = 1 * GOLD;
++    uint32 const CHAMPION_COST_AGAIN = 20 * GOLD;           // once the horse is his
++    // the prize: fireworks, the people of the Faire, and Silas Darkmoon with the reins
++    std::vector<uint32> const s_faire = { 10445, 14822, 14823, 14827, 14828, 14829, 14832, 14833, 14841, 14844, 14845, 14846, 14847, 14849, 14860, 14871 };
++    uint32 const s_fireworks[12] = { 180733, 180737, 180722, 180741, 180731, 180726, 180739, 180708, 180723, 180707, 180725, 180729 };
++    float const FAIRE_NEAR = 90.0f;
++    uint32 const PARTY_STEP_MS = 400;
++    uint32 const PARTY_SPOTS_MS = 1600;                     // the rockets are standing and loaded before the first one goes off
++    uint32 const PARTY_GIFT_MS = 8000;
++    uint32 const PARTY_HOME_MS = 20000;
++    uint32 const PARTY_END_MS = 30000;
++    uint32 const SOUND_CROWD = 8571;                        // CrowdCheerAlliance1, and 2 after it
 +    uint32 const CARD_CHEST = 191600;                       // a hidden chest: this and the card's number (portals, undead: 33-48)
 +    uint32 const CARD_CHEST_GLOW = 191649;
 +    uint32 const SOUND_NEAR_CHEST = 6555;                   // ShaysBell, for the hero alone
@@ -2356,6 +2382,15 @@ index 000000000..d5b3c777a
 +    struct TablePlayer { uint32 foe; uint32 card; };
 +    std::unordered_map<uint32, TablePlayer> s_tables;       // creature entry -> who he is and the card he plays for
 +
++    struct Champion
++    {
++        uint32 place = 0;                                   // the player to play now, 1 to 8; 0 before entering
++        uint32 lostDay = 0;                                 // the in-game day of the last lost game
++        uint32 lostTo = 0;
++        uint32 times = 0;
++        uint32 horse = 0;                                   // 1 he has it, 2 won, and waiting for him
++    };
++
 +    struct CardState
 +    {
 +        bool loaded = false;
@@ -2372,6 +2407,12 @@ index 000000000..d5b3c777a
 +        uint32 openingFor = 0;
 +        ObjectGuid openingFrom;                             // that chest, until the card is in the air
 +        ObjectGuid glow;
++        Champion champion;
++        Champion trial;                                     // with borrowed cards: nothing of it is kept
++        uint32 party = 0;                                   // how long the fireworks are going on
++        uint32 partyStep = 0;
++        bool partyGift = false;
++        std::vector<ObjectGuid> rockets;
 +    };
 +    std::unordered_map<uint32, CardState> s_cards;          // by the hero's low guid
 +    std::unordered_map<uint32, uint32> s_drops;             // creature entry -> card
@@ -2412,7 +2453,39 @@ index 000000000..d5b3c777a
 +                state.wins[result->Fetch()[0].GetUInt32()] = result->Fetch()[1].GetUInt32();
 +            while (result->NextRow());
 +        }
++        if (auto result = CharacterDatabase.PQuery("SELECT `place`, `lost_day`, `lost_to`, `times`, `horse` FROM `zelda_card_champion` WHERE `guid` = '%u'", player->GetGUIDLow()))
++        {
++            Field* fields = result->Fetch();
++            state.champion = { fields[0].GetUInt32() <= 8 ? fields[0].GetUInt32() : 0, fields[1].GetUInt32(), fields[2].GetUInt32(), fields[3].GetUInt32(), fields[4].GetUInt32() };
++        }
 +        return state;
++    }
++
++    bool FaireOpen()
++    {
++        int const open = ZeldaFaireEventState(4, time(nullptr), nullptr);
++        return open == 1;
++    }
++
++    Champion& ChampionOf(CardState& state) { return state.test ? state.trial : state.champion; }
++
++    void SaveChampion(Player* player)
++    {
++        Champion const& c = CardsOf(player).champion;
++        CharacterDatabase.PExecute("REPLACE INTO `zelda_card_champion` (`guid`, `place`, `lost_day`, `lost_to`, `times`, `horse`) VALUES ('%u', '%u', '%u', '%u', '%u', '%u')",
++                                   player->GetGUIDLow(), c.place, c.lostDay, c.lostTo, c.times, c.horse);
++    }
++
++    bool LostToday(Champion const& c) { return c.lostDay && ZeldaGameDayIndex(time(nullptr)) <= c.lostDay; }
++    uint32 ChampionCost(Champion const& c) { return c.horse ? CHAMPION_COST_AGAIN : CHAMPION_COST; }
++
++    void SendChampion(Player* player)
++    {
++        CardState& state = CardsOf(player);
++        Champion const& c = ChampionOf(state);
++        std::ostringstream ss;
++        ss << "ZCARD:H:" << c.place << '^' << (FaireOpen() ? 1 : 0) << '^' << (LostToday(c) ? 0 : 1) << '^' << c.times << '^' << c.horse << '^' << c.lostTo << '^' << ChampionCost(c);
++        Tell(player, ss.str());
 +    }
 +
 +    void SendCards(Player* player)
@@ -2431,6 +2504,7 @@ index 000000000..d5b3c777a
 +        }
 +        Tell(player, state.test ? "ZCARD:T:1" : "ZCARD:T:0");
 +        Tell(player, ss.str());
++        SendChampion(player);
 +    }
 +
 +    // false: he has it already
@@ -2442,12 +2516,6 @@ index 000000000..d5b3c777a
 +        state.has.set(card);
 +        CharacterDatabase.PExecute("REPLACE INTO `zelda_card` (`guid`, `card`) VALUES ('%u', '%u')", player->GetGUIDLow(), card);
 +        return true;
-+    }
-+
-+    bool FaireOpen()
-+    {
-+        int const open = ZeldaFaireEventState(4, time(nullptr), nullptr);
-+        return open == 1;
 +    }
 +
 +    void Open(Player* player, Creature* who, uint32 foe)
@@ -2518,6 +2586,9 @@ index 000000000..d5b3c777a
 +                                    "ENGINE=InnoDB DEFAULT CHARSET=utf8");
 +    CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `zelda_card_win` (`guid` INT UNSIGNED NOT NULL, `foe` TINYINT UNSIGNED NOT NULL, "
 +                                    "`wins` INT UNSIGNED NOT NULL, PRIMARY KEY (`guid`, `foe`)) ENGINE=InnoDB DEFAULT CHARSET=utf8");
++    CharacterDatabase.DirectExecute("CREATE TABLE IF NOT EXISTS `zelda_card_champion` (`guid` INT UNSIGNED NOT NULL PRIMARY KEY, `place` TINYINT UNSIGNED NOT NULL, "
++                                    "`lost_day` INT UNSIGNED NOT NULL, `lost_to` TINYINT UNSIGNED NOT NULL, `times` INT UNSIGNED NOT NULL, `horse` TINYINT UNSIGNED NOT NULL) "
++                                    "ENGINE=InnoDB DEFAULT CHARSET=utf8");
 +    s_cards.clear();
 +    s_drops.clear();
 +    if (auto result = WorldDatabase.Query("SELECT `entry`, `card` FROM `zelda_card_drop`"))
@@ -2553,6 +2624,7 @@ index 000000000..d5b3c777a
 +    CharacterDatabase.PExecute("DELETE FROM `zelda_card` WHERE `guid` = '%u'", guidLow);
 +    CharacterDatabase.PExecute("DELETE FROM `zelda_card_deck` WHERE `guid` = '%u'", guidLow);
 +    CharacterDatabase.PExecute("DELETE FROM `zelda_card_win` WHERE `guid` = '%u'", guidLow);
++    CharacterDatabase.PExecute("DELETE FROM `zelda_card_champion` WHERE `guid` = '%u'", guidLow);
 +}
 +
 +void ZeldaCardDrop(Player* killer, Creature* victim)
@@ -2610,11 +2682,142 @@ index 000000000..d5b3c777a
 +    fly->ForcedDespawn(CARD_GONE_MS);
 +}
 +
++// the fireworks stand in a ring around the hero, up in the air a little; they go off one after another
++static void PartyStart(Player* player)
++{
++    CardState& state = CardsOf(player);
++    if (state.party || player->IsInCombat())
++        return;
++    state.party = 1;
++    state.partyStep = 0;
++    state.partyGift = false;
++    state.rockets.clear();
++    Map* map = player->GetMap();
++    for (uint32 i = 0; i < 12; ++i)
++    {
++        float const angle = player->GetOrientation() + float(i) * M_PI_F / 6.0f;
++        float const far_ = 16.0f + float(i % 3) * 7.0f;
++        float const x = player->GetPositionX() + std::cos(angle) * far_, y = player->GetPositionY() + std::sin(angle) * far_;
++        float z = player->GetPositionZ() + 1.0f;
++        player->UpdateGroundPositionZ(x, y, z);
++        GameObject* rocket = GameObject::CreateGameObject(s_fireworks[i]);
++        uint32 const low = map->GenerateLocalLowGuid(HIGHGUID_GAMEOBJECT);
++        if (!rocket->Create(low, low, s_fireworks[i], map, x, y, z, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, GO_ANIMPROGRESS_DEFAULT, GO_STATE_READY))
++        {
++            delete rocket;
++            continue;
++        }
++        rocket->SetRespawnDelay(0);
++        map->Add(rocket);
++        rocket->AIM_Initialize();
++        rocket->ForcedDespawn(PARTY_END_MS + 4000);
++        state.rockets.push_back(rocket->GetObjectGuid());
++    }
++    Creature* silas = GetClosestCreatureWithEntry(player, NPC_SILAS, FAIRE_NEAR);
++    if (silas)
++    {
++        float x, y, z;
++        player->GetClosePoint(x, y, z, silas->GetObjectBoundingRadius(), 2.0f, 0.0f);      // in front of the hero
++        silas->GetMotionMaster()->MovePoint(1, x, y, z, FORCED_MOVEMENT_RUN);
++    }
++    else
++        silas = GetClosestCreatureWithEntry(player, NPC_PROFESSOR, FAIRE_NEAR);             // the Faire left in the middle of the last game
++    if (silas)
++        silas->MonsterYell((std::string("Ladies and gentlemen! We have a champion of Moon Battle: ") + player->GetName() + "!").c_str(), LANG_UNIVERSAL);
++}
++
++static void GiveDreadsteed(Player* player, Creature* who)
++{
++    CardState& state = CardsOf(player);
++    if (state.champion.horse != 2)
++    {
++        if (who)
++            who->MonsterWhisper(state.test ? "You played with borrowed cards, so this was only a trial. Win it with your own cards, and my best horse is yours."
++                                           : "Champion again! There is only one horse like that, and you have it. Enjoy the fireworks!", player);
++        return;
++    }
++    ItemPosCountVec dest;
++    bool given = false;
++    if (player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, ITEM_DREADSTEED, 1) == EQUIP_ERR_OK)
++    {
++        if (Item* item = player->StoreNewItem(dest, ITEM_DREADSTEED, true))
++        {
++            player->SendNewItem(item, 1, true, false);
++            given = true;
++        }
++    }
++    else if (Item* item = Item::CreateItem(ITEM_DREADSTEED, 1, player))
++    {
++        CharacterDatabase.BeginTransaction();
++        item->SaveToDB();
++        CharacterDatabase.CommitTransaction();
++        MailDraft("The Darkmoon Dreadsteed", "Your bags were full, champion, so I sent the reins here. Ride well!")
++            .AddItem(item).SendMailTo(player, MailSender(MAIL_CREATURE, NPC_SILAS), MAIL_CHECK_MASK_COPIED);
++        ChatHandler(player).SendSysMessage("Your bags are full: the reins were sent to your mailbox.");
++        given = true;
++    }
++    sLog.outString("Zelda: the Darkmoon Dreadsteed for %s, %s", player->GetName(), given ? "given" : "NOT given");
++    if (!given)
++        return;                                             // it goes on waiting: the professor gives the party again
++    state.champion.horse = 1;
++    SaveChampion(player);
++    SendChampion(player);
++    if (who)
++        who->MonsterWhisper("Nobody has won this prize for a very long time. The Darkmoon Dreadsteed is yours now. Ride well, champion!", player);
++}
++
++static void PartyGoesOn(Player* player, uint32 diff)
++{
++    CardState& state = CardsOf(player);
++    uint32 const before = state.party;
++    state.party += diff;
++    auto const passed = [&](uint32 ms) { return before < ms && state.party >= ms; };
++    if (passed(PARTY_SPOTS_MS) || passed(PARTY_GIFT_MS + 1500) || passed(PARTY_HOME_MS))
++        player->PlayDirectSound(SOUND_CROWD + (before > PARTY_GIFT_MS ? 1 : 0), PlayPacketParameters(PlayPacketSettings::TARGET, player));
++    if (passed(PARTY_GIFT_MS) && !state.partyGift)
++    {
++        state.partyGift = true;
++        Creature* who = GetClosestCreatureWithEntry(player, NPC_SILAS, FAIRE_NEAR);
++        if (!who)
++            who = GetClosestCreatureWithEntry(player, NPC_PROFESSOR, FAIRE_NEAR);
++        if (who)
++        {
++            who->SetFacingToObject(player);
++            who->HandleEmote(EMOTE_ONESHOT_BOW);
++        }
++        GiveDreadsteed(player, who);
++    }
++    if (passed(PARTY_HOME_MS))
++        if (Creature* silas = GetClosestCreatureWithEntry(player, NPC_SILAS, FAIRE_NEAR))
++            if (!silas->IsInCombat())
++                silas->GetMotionMaster()->MoveTargetedHome(false);
++    if (state.party >= PARTY_END_MS)
++    {
++        state.party = 0;                                    // the rockets go by themselves
++        state.rockets.clear();
++        return;
++    }
++    if (state.party < PARTY_SPOTS_MS || (state.partyStep += diff) < PARTY_STEP_MS)
++        return;
++    state.partyStep = 0;
++    if (!state.rockets.empty())
++        if (GameObject* rocket = player->GetMap()->GetGameObject(state.rockets[urand(0, state.rockets.size() - 1)]))
++            rocket->SendGameObjectCustomAnim(rocket->GetObjectGuid(), 0);
++    CreatureList people;                                    // now and then each of them cheers
++    if (urand(0, 2) == 0)
++        GetCreatureListWithEntryInGrid(people, player, s_faire, FAIRE_NEAR);
++    for (Creature* one : people)
++        if (one->IsAlive() && !one->IsInCombat() && urand(0, 3) == 0 && (one->GetEntry() != NPC_SILAS || state.party > PARTY_GIFT_MS + 3000))
++            one->HandleEmote(urand(0, 1) ? EMOTE_ONESHOT_CHEER : EMOTE_ONESHOT_APPLAUD);
++}
++
 +void ZeldaCardsUpdate(Player* player, uint32 diff)
 +{
-+    if (!On() || s_chests.empty() || !player->IsInWorld() || player->IsBeingTeleported())
++    if (!On() || !player->IsInWorld() || player->IsBeingTeleported())
 +        return;
 +    CardState& state = CardsOf(player);
++    if (state.party)
++        PartyGoesOn(player, diff);
 +    if (state.opening)
 +    {
 +        state.openingFor += diff;
@@ -2713,7 +2916,15 @@ index 000000000..d5b3c777a
 +    who->GetMotionMaster()->PauseWaypoints(90 * IN_MILLISECONDS);
 +    who->SetFacingToObject(player);
 +    uint32 const taken = TakeOldCards(player);
-+    Open(player, who, 0);
++    CardState& state = CardsOf(player);
++    if (state.champion.horse != 2 || state.party)
++        Open(player, who, 0);
++    if (state.champion.horse == 2 && !state.party)          // he left before the prize: it waited here
++    {
++        player->GetPlayerMenu()->CloseGossip();
++        PartyStart(player);
++        return true;
++    }
 +    if (taken)
 +        who->MonsterWhisper(taken == 1 ? "An old Darkmoon card! I will keep it with your collection." : "Old Darkmoon cards! I will keep them with your collection.", player);
 +    return true;
@@ -2736,6 +2947,84 @@ index 000000000..d5b3c777a
 +        if (one.entry == who->GetEntry() && one.foe == action)
 +            Open(player, who, one.foe);
 +    return true;
++}
++
++// one of the eight answers the end of his game, when he is near enough to be seen
++static void ChampionReacts(Player* player, uint32 place, uint32 emote)
++{
++    if (Creature* who = GetClosestCreatureWithEntry(player, s_champions[place - 1], FAIRE_NEAR))
++        if (who->IsAlive() && !who->IsInCombat())
++            who->HandleEmote(emote);
++}
++
++static void EnterChampionship(Player* player)
++{
++    CardState& state = CardsOf(player);
++    Champion& c = ChampionOf(state);
++    Creature* who = player->GetMap()->GetCreature(state.with);
++    if (c.place || !who || who->GetEntry() != NPC_PROFESSOR)
++        return;
++    if (!state.test)
++    {
++        for (uint32 foe = 1; foe <= 3; ++foe)
++        {
++            auto const win = state.wins.find(foe);
++            if (win == state.wins.end() || !win->second)
++                return;
++        }
++        uint32 const cost = ChampionCost(c);
++        if (!FaireOpen() || LostToday(c) || player->GetMoney() < cost)
++            return;
++        player->ModifyMoney(-int32(cost));
++    }
++    c.place = 1;
++    c.lostTo = 0;
++    state.began = time(nullptr);
++    if (!state.test)
++        SaveChampion(player);
++}
++
++static void ChampionshipWon(Player* player, uint32 place)
++{
++    CardState& state = CardsOf(player);
++    Champion& c = ChampionOf(state);
++    if (c.place != place || time(nullptr) < state.began + 8)
++        return SendChampion(player);
++    state.began = time(nullptr);
++    ChampionReacts(player, place, EMOTE_ONESHOT_APPLAUD);
++    if (place < 8)
++        c.place = place + 1;
++    else
++    {
++        c.place = 0;
++        ++c.times;
++        if (!c.horse && !state.test)
++            c.horse = 2;
++        sLog.outString("Zelda: %s won the Moon Battle championship%s", player->GetName(), state.test ? " with borrowed cards" : "");
++    }
++    if (!state.test)
++    {
++        SaveChampion(player);
++        CharacterDatabase.PExecute("REPLACE INTO `zelda_card_win` (`guid`, `foe`, `wins`) VALUES ('%u', '%u', '%u')", player->GetGUIDLow(), FOE_CHAMPION + place, ++state.wins[FOE_CHAMPION + place]);
++    }
++    SendCards(player);
++}
++
++static void ChampionshipLost(Player* player, uint32 place)
++{
++    CardState& state = CardsOf(player);
++    Champion& c = ChampionOf(state);
++    if (c.place != place)
++        return SendChampion(player);
++    ChampionReacts(player, place, EMOTE_ONESHOT_LAUGH);
++    c.place = 0;
++    c.lostTo = place;
++    if (!state.test)
++    {
++        c.lostDay = ZeldaGameDayIndex(time(nullptr));
++        SaveChampion(player);
++    }
++    SendChampion(player);
 +}
 +
 +bool ChatHandler::HandleZeldaCardCommand(char* args)
@@ -2769,7 +3058,14 @@ index 000000000..d5b3c777a
 +    {
 +        // the addon plays the game; eight moons cannot be over in a few seconds
 +        uint32 foe = 0;
-+        if (!ExtractUInt32(&args, foe) || !foe || foe > FOE_MAX || (foe != state.foe && foe != FOE_PRACTICE) || time(nullptr) < state.began + 8)
++        if (!ExtractUInt32(&args, foe))
++            return true;
++        if (foe > FOE_CHAMPION && foe <= FOE_CHAMPION + 8)
++        {
++            ChampionshipWon(player, foe - FOE_CHAMPION);
++            return true;
++        }
++        if (!foe || foe > FOE_MAX || (foe != state.foe && foe != FOE_PRACTICE) || time(nullptr) < state.began + 8)
 +            return true;
 +        state.began = time(nullptr);
 +        CharacterDatabase.PExecute("REPLACE INTO `zelda_card_win` (`guid`, `foe`, `wins`) VALUES ('%u', '%u', '%u')", player->GetGUIDLow(), foe, ++state.wins[foe]);
@@ -2800,10 +3096,20 @@ index 000000000..d5b3c777a
 +    }
 +    else if (word == "lost")
 +    {
-+        if (Creature* who = player->GetMap()->GetCreature(state.with))
++        uint32 foe = 0;
++        if (ExtractUInt32(&args, foe) && foe > FOE_CHAMPION && foe <= FOE_CHAMPION + 8)
++            ChampionshipLost(player, foe - FOE_CHAMPION);
++        else if (Creature* who = player->GetMap()->GetCreature(state.with))
 +            if (s_tables.find(who->GetEntry()) == s_tables.end())
 +                who->HandleEmote(EMOTE_ONESHOT_LAUGH);
 +    }
++    else if (word == "champ")
++    {
++        EnterChampionship(player);
++        SendChampion(player);
++    }
++    else if (word == "party")
++        PartyStart(player);
 +    else if (word == "shop")
 +    {
 +        if (Creature* who = player->GetNPCIfCanInteractWith(state.with, UNIT_NPC_FLAG_VENDOR))
@@ -2814,6 +3120,7 @@ index 000000000..d5b3c777a
 +        // to try the rare cards before they are in the world: nothing of it is kept
 +        char* off = ExtractLiteralArg(&args);
 +        state.test = !(off && std::string(off) == "off");
++        state.trial = Champion();
 +        if (!state.test)
 +        {
 +            std::string deck = "00000000";

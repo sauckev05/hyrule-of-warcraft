@@ -7,7 +7,7 @@ from fontTools.ttLib import TTFont
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
 from mpq import Archive
 SOCK, DB, UI, BIN, OUT, STEPS = sys.argv[1:7]; WHAT = sys.argv[7] if len(sys.argv) > 7 else 'auction'
-ADDON = ','.join(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../package/addons/ZeldaHUD', f) for f in ['widgets.lua'] + (['carddata.lua', 'cardgame.lua', 'cardplayers.lua'] if WHAT == 'cards' else []) + [w + '.lua' for w in (WHAT + os.environ.get('ALSO', '')).split(',')])
+ADDON = ','.join(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../package/addons/ZeldaHUD', f) for f in ['widgets.lua'] + (['carddata.lua', 'cardgame.lua', 'cardplayers.lua', 'cardchampions.lua'] if WHAT == 'cards' else []) + [w + '.lua' for w in (WHAT + os.environ.get('ALSO', '')).split(',')])
 DATA = '/mnt/user-data/uploads/New folder/SoloCraft 1.12.1/Data/'
 ARCH = [Archive(DATA + n) for n in ('patch-Z.MPQ', 'patch-2.MPQ', 'dbc.MPQ', 'interface.MPQ')]
 def chain(p):
