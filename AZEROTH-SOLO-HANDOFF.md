@@ -2849,3 +2849,9 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Selina's deck changed to 66796768 / careless 0.9: she was easier than Burth. tools/moon_battle/test_championship.lua plays whole championships through the real window code.
   - mangosd.exe 168586d3 (backup mangosd.before-champion.exe 96878f9e); cards.lua 334570d8, cardchampions.lua 3d2f0854, ZeldaHUD.toc 3417f23a, card_steed.tga 6d50486e (old ones in Claude outputs\backups\ZeldaHUD-before-champion).
   - NEXT: the 8 hero fights in the end-game dungeons (places approved), then the trinket for all 72 cards.
+
+## 2027-01-01 (23:55) - The 8 heroes as GHOSTS: picture shown, waiting for his OK. NOTHING BUILT OR INSTALLED
+  - User (23:35): "continue but make them into ghost". tools/ghost_render/render_ghost.py (one cut-out each) and ghost_sheet.py (the sheet, sent as hero_ghosts.png, never in the repo).
+  - Plain game bodies with ordinary game armour and weapons (names in the W table), see-through pale blue, own light on the weapon and the eyes, mist at the feet. Nobody's own look is copied. Armour pictures are missing here
+    (texture.MPQ is too big to fetch), so bodies look smooth and the boots look like feet; the game has the real ones.
+  - Moves for each were proposed in the same message; the first two to build: Grom and Uther.
