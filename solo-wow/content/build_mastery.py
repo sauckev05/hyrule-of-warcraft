@@ -105,8 +105,13 @@ KIT_VISUALS = {7898: (2719, [0, 0, 1666, 0, 0, 0]), 7899: (2719, [0, 1066, 1284,
                GUARD_VISUAL: (SHIELD_WALL_VISUAL, [0, 0, 0, SHIELD_WALL_IMPACT_KIT, 0, 0]),
                # the heroes' ghosts (zelda_ghosts.cpp): Uther's hands shine (kit 140, no pose, no sound); the whirl is
                # Herod's (visual 6664's state kit 370, Whirlwind 126 all the while); the prayer Lay on Hands' ready
-               # pose with light in the hands (kit 184)
-               7908: (2719, [0, 0, 0, 140, 0, 0]), 7909: (2719, [0, 0, 0, 370, 0, 0]), 7910: (2719, [0, 0, 0, 184, 0, 0])}
+               # pose with light in the hands (kit 184), held through a 4 s cast
+               7908: (2719, [0, 0, 0, 140, 0, 0]), 7909: (2719, [0, 0, 0, 370, 0, 0]), 7910: (2719, [184, 0, 0, 0, 0, 0]),
+               7911: (886, [0, 0, 0, 5402, 0, 0])}
+# SpellVisualKits of our own: {new id: (stock kit, {field: value})}. 5401 is one bare turn of the Whirlwind (126), pushed again and
+# again while Grom whirls; 5402 the game's Ghost Visual (989: pale blue, mist at the feet), a little less see-through
+KITS = {5401: (86, {2: 126}), 5402: (989, {})}
+GHOST_ALPHA = 0.65
 # The shadow arrow (40074, visual 7906) and shadow knife (40075, visual 7907) archers and throwers wind up instead of the
 # shadow ball (user, 2026-12-24): Shadow Shot's visual (3222: no kits, so the client draws the shooter's own bow, gun or
 # throw), the shadow ball's burst on the hero (kit 219) and our own missiles - SpellVisualEffectName 2603 and 2604, built
@@ -530,14 +535,18 @@ SPELLS += [
 # The ghosts of the eight heroes (zelda_ghosts.cpp, build_ghosts.py): dummy auras with only a look - a weapon's light for as
 # long as he stands there, Grom's whirl, Uther's prayer - and the ground that burns after a ring of light (Consecration's
 # picture on the ground with a dummy aura: the server deals its damage)
-GHOST_RED_HANDS, GHOST_GOLD_HANDS, GHOST_WHIRL, GHOST_PRAYER, GHOST_HOLY_GROUND = 40077, 40078, 40079, 40080, 40081
+GHOST_RED_HANDS, GHOST_GOLD_HANDS, GHOST_WHIRL, GHOST_PRAYER, GHOST_HOLY_GROUND, GHOST_LOOK = range(40077, 40083)
 CONSECRATION = 26573
 _LOOK_AURA = dict(_GUARD_AURA, EffectApplyAuraName1=4)
 SPELLS += [
     (GHOST_RED_HANDS, STEALTH, 'Warsong Rage', 'His anger never went out.', dict(_LOOK_AURA, DurationIndex=DURATION_FOREVER, SpellVisual=WINDUP_GLOW_VISUAL)),
     (GHOST_GOLD_HANDS, STEALTH, 'The Light', 'The Light never left him.', dict(_LOOK_AURA, DurationIndex=DURATION_FOREVER, SpellVisual=7908)),
     (GHOST_WHIRL, STEALTH, 'Whirling Axe', 'Whirling: step away or raise your shield!', dict(_LOOK_AURA, SpellVisual=7909, tooltip='Whirling.')),
-    (GHOST_PRAYER, STEALTH, 'Prayer', 'Praying for strength: hit him hard to stop it!', dict(_LOOK_AURA, SpellVisual=7910, tooltip='Praying.')),
+    (GHOST_PRAYER, 1464, 'Prayer', 'Praying for strength: hit him hard to stop it!',
+     dict(CastingTimeIndex=15, Effect1=3, EffectBasePoints1=0, EffectImplicitTargetA1=1, DmgClass=0, ManaCost=0, PowerType=0, InterruptFlags=4, EquippedItemClass=-1,
+          SpellFamilyName=0, SpellFamilyFlags=0, Attributes=16, AttributesEx=0, AttributesEx3=0, SpellVisual=7910, RangeIndex=1, School=1,
+          StartRecoveryCategory=0, StartRecoveryTime=0, RecoveryTime=0, CategoryRecoveryTime=0, Category=0)),
+    (GHOST_LOOK, STEALTH, 'Ghost', 'A hero of long ago.', dict(_LOOK_AURA, DurationIndex=DURATION_FOREVER, SpellVisual=7911)),
     (GHOST_HOLY_GROUND, CONSECRATION, 'Holy Ground', 'Burning holy ground. Step off it!',
      dict(EffectApplyAuraName1=4, EffectBasePoints1=0, EffectAmplitude1=0, ManaCost=0, SpellFamilyName=0, SpellFamilyFlags=0, CategoryRecoveryTime=0, RecoveryTime=0)),
 ]
@@ -1098,6 +1107,22 @@ def patch_spell_visual(path):
         row[3:7] = [0, 0, 0, 0]                             # ImpactKit, StateKit, StateDoneKit, ChannelKit
         rows.append(row)
     rows.sort(key=lambda r: r[0])
+    return write_dbc(f, rows, strings)
+
+
+def patch_spell_visual_kit(path):
+    """SpellVisualKit with our own kits (KITS). The table must be the newest one (patch.MPQ's, as the server's data/dbc has it)."""
+    f, rows, strings = read_dbc(path)
+    assert f == 35 and len(rows) >= 1772, (f, len(rows))
+    rows = [r for r in rows if r[0] not in KITS]
+    byid = {r[0]: r for r in rows}
+    for new_id, (source, changes) in KITS.items():
+        row = list(byid[source]); row[0] = new_id
+        for k, v in changes.items(): row[k] = v
+        if source == 989:
+            at = next(k for k in range(19, 35) if row[k] == 0x3F000000)     # the see-through half (proc 14)
+            row[at] = struct.unpack('<I', struct.pack('<f', GHOST_ALPHA))[0]
+        rows.append(row)
     return write_dbc(f, rows, strings)
 
 

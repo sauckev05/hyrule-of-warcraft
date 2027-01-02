@@ -13,7 +13,10 @@ for n in lst:
     files[n] = a.read(n)
 print(len(files), 'files; has visual', 'DBFilesClient\\SpellVisual.dbc' in files)
 tmp = tempfile.mkdtemp()
-for key, fn in (('DBFilesClient\\Spell.dbc', bm.patch_spells), ('DBFilesClient\\SpellVisual.dbc', bm.patch_spell_visual)):
+# our own SpellVisualKits: the first time, the table comes from the server's data/dbc (third argument), not from dbc.MPQ (old)
+KIT = 'DBFilesClient\\SpellVisualKit.dbc'
+if KIT not in files: files[KIT] = open(sys.argv[3], 'rb').read()
+for key, fn in (('DBFilesClient\\Spell.dbc', bm.patch_spells), ('DBFilesClient\\SpellVisual.dbc', bm.patch_spell_visual), (KIT, bm.patch_spell_visual_kit)):
     p = os.path.join(tmp, key.split('\\')[-1]); open(p, 'wb').write(files[key])
     files[key] = fn(p)
 mpq.write_archive(out, files)

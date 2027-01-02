@@ -1868,10 +1868,10 @@ index 000000000..41139774f
 +}
 diff --git a/src/game/AI/ScriptDevAI/scripts/world/zelda_ghosts.cpp b/src/game/AI/ScriptDevAI/scripts/world/zelda_ghosts.cpp
 new file mode 100644
-index 000000000..db2396653
+index 000000000..cdd02dae1
 --- /dev/null
 +++ b/src/game/AI/ScriptDevAI/scripts/world/zelda_ghosts.cpp
-@@ -0,0 +1,814 @@
+@@ -0,0 +1,826 @@
 +/* Zelda of Warcraft - the ghosts of the eight heroes (user, 2026-12-27 and 2027-01-01: "add the legendary at end game dungeons",
 + * "make them into ghost"). When the last boss of an end-game dungeon is dead, a hero's ghost rises where the boss stood, tells of
 + * his life and waits. Talk to him and he fights in his own way; he is never killed: beaten, he bows and his legendary card flies
@@ -1883,7 +1883,7 @@ index 000000000..db2396653
 + *
 + * A ring is an invisible creature (NPC_RING) winding up the boss stomp (40059), which the Zelda client draws as a brightening red
 + * ring on the ground around it; the ring itself settles who is inside (ZeldaGhostHit).
-+ * Data: content/build_ghosts.py (zelda-sql/039_hero_ghosts.sql, the two looks); spells 40077-40081: build_mastery.py.
++ * Data: content/build_ghosts.py (zelda-sql/039_hero_ghosts.sql, the two looks); spells 40077-40082: build_mastery.py.
 + */
 +
 +#include "AI/ScriptDevAI/include/sc_common.h"
@@ -1912,8 +1912,9 @@ index 000000000..db2396653
 +    uint32 const SPELL_STOMP        = 40059;        // FAIR_STOMP, the ring
 +    uint32 const SPELL_WINDUP_GLOW  = 40058;        // FAIR_WINDUP_GLOW
 +    uint32 const SPELL_WINDED       = 40073;        // BOSS_WINDED
-+    uint32 const SPELL_GHOST_LOOK   = 22650;        // Ghost Visual: pale blue, see-through, mist at the feet
++    uint32 const SPELL_GHOST_LOOK   = 40082;        // the game's Ghost Visual: pale blue, see-through, mist at the feet
 +    uint32 const KIT_SMASH          = 86;           // SpellVisualKit: the two-handed smash, nothing else
++    uint32 const KIT_SPIN           = 5401;         // one turn of the Whirlwind, 0.27 s (an aura cannot hold a body in a pose)
 +    uint32 const KIT_ROAR           = 373;          // the roar of an enrage
 +    uint32 const KIT_HOLY_CAST      = 165;          // Consecration's cast
 +    uint32 const KIT_HEALED         = 228;          // Lay on Hands' light
@@ -2095,7 +2096,7 @@ index 000000000..db2396653
 +    bool m_test = false;                                    // called by .zghost: no card
 +
 +    Step m_step = STEP_NONE;
-+    uint32 m_time = 0, m_tick = 0;
++    uint32 m_time = 0, m_tick = 0, m_spin = 250;
 +    uint32 m_next = 6000;                                   // until the next move of his own
 +    uint32 m_rings = 0;
 +    uint32 m_fury = 0;
@@ -2300,7 +2301,8 @@ index 000000000..db2396653
 +        if (was == STEP_NONE)
 +            return;
 +        m_creature->RemoveAurasDueToSpell(SPELL_WHIRL);
-+        m_creature->RemoveAurasDueToSpell(SPELL_PRAYER);
++        if (was == STEP_PRAY)
++            m_creature->InterruptNonMeleeSpells(false);
 +        m_creature->RemoveAurasDueToSpell(SPELL_WINDUP_GLOW);
 +        m_creature->SetSpeedRate(MOVE_RUN, m_creature->GetCreatureInfo()->SpeedRun);
 +        m_creature->setAttackTimer(BASE_ATTACK, std::max<uint32>(m_creature->getAttackTimer(BASE_ATTACK), 1200));
@@ -2353,7 +2355,11 @@ index 000000000..db2396653
 +                    Stand();
 +                    m_hurt = 0;
 +                    Say("Light, give me strength!");
-+                    ZeldaPutAura(m_creature, m_creature, SPELL_PRAYER, 4200);
++                    if (m_creature->CastSpell(m_creature, SPELL_PRAYER, TRIGGERED_NONE) != SPELL_CAST_OK)
++                    {
++                        StepOver(false);
++                        return true;
++                    }
 +                    ChatHandler(hero).PSendSysMessage("ZCAST:%s;%s;%u", m_creature->GetName(), "Prayer", 4000u);
 +                    hero->GetSession()->SendAreaTriggerMessage("|cffffd040%s is healing himself - hit him hard to stop it!|r", m_creature->GetName());
 +                    return true;
@@ -2405,6 +2411,12 @@ index 000000000..db2396653
 +    {
 +        m_time += diff;
 +        m_tick += diff;
++        if (m_step == STEP_WHIRL_UP || m_step == STEP_WHIRL)
++            if ((m_spin += diff) >= 250)
++            {
++                m_spin = 0;
++                m_creature->PlaySpellVisual(KIT_SPIN);
++            }
 +        m_creature->setAttackTimer(BASE_ATTACK, std::max<uint32>(m_creature->getAttackTimer(BASE_ATTACK), 800));
 +        switch (m_step)
 +        {
@@ -2456,7 +2468,7 @@ index 000000000..db2396653
 +            case STEP_PRAY:
 +            {
 +                uint32 const need = m_creature->GetMaxHealth() / 25;        // 4% of his health in four seconds
-+                if (m_hurt >= need || !m_creature->HasAura(SPELL_PRAYER))
++                if (m_time < 4000 && (m_hurt >= need || (m_time < 3700 && !m_creature->IsNonMeleeSpellCasted(false))))
 +                {
 +                    ChatHandler(hero).PSendSysMessage("ZCAST:%s;;0", m_creature->GetName());
 +                    hero->GetSession()->SendAreaTriggerMessage("|cff66ccffYou broke the prayer - strike now!|r");
@@ -2528,7 +2540,7 @@ index 000000000..db2396653
 +        if (m_creature->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL))
 +        {
 +            if (m_step == STEP_PRAY)
-+                m_creature->RemoveAurasDueToSpell(SPELL_PRAYER);     // the next step tells the hero
++                m_creature->InterruptNonMeleeSpells(false);          // the next step tells the hero
 +            else if (m_step != STEP_NONE && m_step != STEP_FLY)
 +                StepOver(false);
 +        }
