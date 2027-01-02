@@ -209,7 +209,7 @@ for k in range(8):
     else: L.append(emitter(k, tex=2, cells=LICK, col=[argb(PINK, .35), argb(VIO, .45), argb(VIO, 0)], size=(.03, .09, .03)))                             # the breath
 for sx, sz, g in ((1.54, 2.48, .15), (1.34, 2.44, .16), (1.14, 2.36, .15), (.96, 2.24, .12)): j = near((sx, 0, sz)); L.append(emitter(0, bone=int(np.argmax(A[j, 8:])), pos=(sx - .05, 0, sz + .02), tex=2, cells=LICK, col=[argb(GOLD, .45), argb(PINK, .36), argb(VIO, 0)], size=(.10, g, .05), life=.45, speed=.30, rate=26., len=.22, wid=.10, mid=.4))      # low: the rider looks over it
 for k in (8, 15, 22, 29, 35): o_, out_, wd = rim[k]; L.append(emitter(0, bone=int(np.argmax(TW)), pos=(o_[0] + out_[0] * .03, 0, o_[1] + out_[1] * .03), tex=2, cells=LICK, col=[argb(GOLD, .42), argb(PINK, .40), argb(VIO, 0)], size=(.07, .15, .05), life=.55, speed=.30, rate=22., len=.12, wid=.06, mid=.4))
-MOONS.append((int(np.argmax(TW)), (rim[NA // 2][0][0] + .16, 0, rim[NA // 2][0][1]), .62))
+# no soft glow round the tail (user, 2027-01-01: "just remove the glow on the tail")
 for bone, q, sz in MOONS: L.append(emitter(2, flags=0x11, bone=bone, pos=q, tex=4, tiles=(1, 1), cells=ONE, col=[argb((1, .72, .35), .0), argb((1, .70, .38), .34), argb((1, .6, .5), .0)], size=(sz, sz, sz), life=1.2, speed=0., var=0., rate=8., len=.01, wid=.01, mid=.5, twinkle=(1, 1, 1, 1)))
 # when does each hoof stand on the ground? read from the walk and the run
 HOOF = ((65, (.87, .21, .06)), (66, (.87, -.21, .06)), (69, (-.70, .21, .06)), (70, (-.70, -.21, .06))); ai = {a[0]: i for i, a in reversed(list(enumerate(M.anims)))}
