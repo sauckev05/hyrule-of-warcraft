@@ -2872,3 +2872,13 @@ installed on the PC with models in `E:\.ollama` (unused).
   - mangosd.exe b7cad64d, patch-Z.MPQ 90323b99 (318 files), 006 6f4c8c11, 039 3270479e (new), CreatureDisplayInfo.dbc 7d256083, CreatureDisplayInfoExtra.dbc 93e4f020 (server too), carddata.lua b80151f9. Backups *.before-ghosts
     (the server's tables and 006 in AzerothSolo\server\, carddata.lua in Claude outputs\backups\ZeldaHUD-before-ghosts).
   - NEXT after his test: the other six (Lothar, Orgrim, Mograine, Medivh, Illidan, Durotan; moves in the message of 2027-01-01 23:55), then the trinket.
+
+## 2027-01-02 (01:07) - Hero ghosts: bow and leap FIXED AND INSTALLED (server and game closed, files read back). Waiting for his second test
+  - User (00:34): "looks nice". (00:38): "i beat both but none of them bow to me also [Grom] did not jump but he did whirl".
+  - Bow, two causes: (1) ZeldaStaggerHit makes a blow bigger AFTER the AI's DamageTaken, so a staggered ghost really died (no bow, and in the real dungeon no card). Now SetDeathPrevention: the core itself stops at 1 health,
+    and UpdateAI sees it. Do the same for every enemy that must not die. (2) Benilla leaves SMSG_EMOTE out while a unit is engaged, so poses go as SpellVisualKits: 5403 bow, 5404 battle roar.
+  - Leap: from melee range he only hopped on the spot, and Benilla pitches a body along a flying path. Now he springs back up to 12 yd (needs 6), roars, the ring comes, and he lands on it in 0.8 s, 5 yd high.
+    Client: Flying + the footwork bit 0x800 + facing a target = MonsterMoveFacing::Leap: upright, eyes on the hero, jump clip (monster_move.rs, spline.rs `leap`, select.rs unify).
+  - Server.log tells it now: "Zelda ghosts:" leaps, no room, the prayer broken or not, beaten by. (Server.log is new at every server start, so read it before the next one.)
+  - mangosd.exe 02d785ba, benilla.exe 8ef325b5 (both backups .before-heroleap: b7cad64d, f88bcd13), patch-Z.MPQ 1e469460 (backup .before-leap 90323b99). .before-leap.exe files are older ones of the jump attack.
+  - Uther's numbers from his first test: swings 12% at 4,025 armor, 7% at 6,449 with a shield; heavy blow 58% / 46%; taken 5.7% a second, then 2.9%. Left as they are.
