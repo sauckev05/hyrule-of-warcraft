@@ -2830,3 +2830,9 @@ installed on the PC with models in `E:\.ollama` (unused).
 ## 2027-01-01 (21:42) - Dreadsteed with the moon tail INSTALLED for his second test (user: "install"; server and game closed, files read back)
   - Only patch-Z.MPQ changed: 696f3053, 316 files (backup .before-moontail 3f8f4813): new DarkmoonSteed.m2, new DarkmoonSteedTail.blp. The reins stay in his bag.
   - AFTER THE TEST: take the reins back as written in the entry of 2026-12-31 (Zelda.TakeBack and Zelda.Gifts in mangosd.conf), then build the 8 championship games.
+
+## 2027-01-01 (22:54) - Dreadsteed FINISHED: "everything is perfect just remove the glow on the tail and that will be it" (22:43). INSTALLED (closed, files read back)
+  - The soft glow emitter on the tail is gone (24 emitters). patch-Z.MPQ 87d032af, 316 files, only DarkmoonSteed.m2 changed (backup .before-noglow 696f3053).
+  - Reins: mangosd.conf 5cdef9c7 (backup .before-takeback 9fc3eaea): the test gift is out of Zelda.Gifts, Zelda.TakeBack = "Galahad:9372 Galahad:191700" takes them at his next login, once.
+    The championship must give item 191700 itself (StoreNewItem), not through Zelda.Gifts; TakeBack will not take it a second time.
+  - NEXT: the 8 championship games (players and decks in tools/moon_battle/champions.lua, a lost game starts again from player 1, prize 191700).
