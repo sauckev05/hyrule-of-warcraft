@@ -53,7 +53,7 @@ for _ in range(2):
     A = np.concatenate([A, (A[q[:, 0]] + A[q[:, 1]]) / 2]); a_, b_, d_ = mid[:n], mid[n:2 * n], mid[2 * n:]
     T = np.concatenate([np.stack(k, 1) for k in ((T[:, 0], a_, d_), (a_, T[:, 1], b_), (d_, b_, T[:, 2]), (a_, b_, d_))])
 pos, nr = A[:, :3].copy(), A[:, 3:6] / (np.linalg.norm(A[:, 3:6], axis=1)[:, None] + 1e-9); dis = paint(pos, nr)[3]; BP = pos + nr * dis[:, None]; _, w2 = np.unique(pos.round(4), axis=0, return_inverse=True); BN = normals(BP, T, w2.ravel()) * turned; BN = BN * .6 + nr * .4; BN /= np.linalg.norm(BN, axis=1)[:, None]
-V, Nn, U, Wt = [*BP], [*BN], [*A[:, 6:8]], [*A[:, 8:]]; parts = {'body': T.tolist(), 'glow': [], 'fire': []}; body_n = len(V)
+V, Nn, U, Wt = [*BP], [*BN], [*A[:, 6:8]], [*A[:, 8:]]; parts = {'body': T.tolist(), 'glow': [], 'tail': [], 'fire': []}; body_n = len(V)
 near = lambda q, pool=slice(None): np.argmin(((A[pool, :3] - np.asarray(q)) ** 2).sum(1))
 def only(k): w = np.zeros(len(M.bones)); w[k] = 1; return w
 def add(P, Fc, uv, wt, part, flip=False):
@@ -116,21 +116,29 @@ for sd in (-1, 1):
     add([base + n0 * (.035 + v[1]) + fr * v[0] + up * v[2] for v in P], Fc, MOONUV, A[j, 8:], 'glow'); MOONS.append((int(np.argmax(A[j, 8:])), tuple(base + n0 * .05), .36))
 # ---- fire in sheets: the mane stands along the neck, the tail hangs from the croup. u runs along (it flows), v from the root (1) to the tips (0)
 crest = np.array([(1.66, 2.46), (1.54, 2.47), (1.42, 2.44), (1.28, 2.40), (1.14, 2.35), (1.00, 2.26), (.88, 2.16), (.76, 2.07), (.64, 2.00)])
-for lean, hgt, off in ((0, .46, 0), (.30, .40, .33), (-.30, .40, .66)):
+for lean, hgt, off in ((0, .24, 0), (.38, .20, .33), (-.38, .20, .66)):
     P, uv, wt = [], [], []
     for k, (sx, sz) in enumerate(crest):
         j = near((sx, 0, sz)); t = k / (len(crest) - 1); hh = hgt * (.55 + .9 * math.sin(math.pi * min(1, t * .9 + .12))) * (1 - .30 * t ** 3)
-        for v in (0, .5, 1): P.append((sx - .55 * hh * v ** 1.3, lean * hh * v, sz - .05 + hh * v * (1 - .15 * v))); uv.append((t * 1.6 + off - .25 * v, 1 - v)); wt.append(A[j, 8:])
+        for v in (0, .5, 1): P.append((sx - .55 * hh * v ** 1.3, lean * hh * v, sz - .05 + hh * v * (1 - .15 * v))); uv.append((t * 1.6 + off - .25 * v, .985 - .95 * v)); wt.append(A[j, 8:])
     n = len(crest); add(P, [(k * 3 + i, (k + 1) * 3 + i, (k + 1) * 3 + i + 1, k * 3 + i + 1) for k in range(n - 1) for i in (0, 1)], np.array(uv), np.array(wt), 'fire')
 kn = np.array([(-.80, 1.86), (-.93, 1.74), (-1.00, 1.55), (-1.06, 1.30), (-1.11, 1.02), (-1.15, .75), (-1.24, .48), (-1.42, .22)])
 def tailw(q):                                               # like the old tail's own corners near there
     d = ((R[tailv] - (q[0], 0, q[1])) ** 2).sum(1) ** .5; k = np.argsort(d)[:6]; w = 1 / (d[k] + .03); return (W0[tailv[k]] * w[:, None]).sum(0) / w.sum()
-for ang, off in ((0, 0), (math.pi / 3, .33), (-math.pi / 3, .66)):
-    P, uv, wt = [], [], []
-    for k, (sx, sz) in enumerate(kn):
-        t = k / (len(kn) - 1); wd = .10 + .17 * math.sin(math.pi * min(1, .18 + t * .9)) ; d = kn[min(k + 1, len(kn) - 1)] - kn[max(k - 1, 0)]; d = np.array([d[0], 0, d[1]]) / np.linalg.norm(d); side = np.cross(d, (0, 1, 0)); w_ = tailw((sx, sz))
-        for v in (-1, 0, 1): P.append(np.array([sx, 0, sz]) + (math.cos(ang) * side + math.sin(ang) * np.array([0, 1., 0])) * wd * v * 1.2); uv.append((t * 2.0 + off, .5 * (1 - abs(v)) + .44 if v == 0 else .02)); wt.append(w_)
-    n = len(kn); add(P, [(k * 3 + i, (k + 1) * 3 + i, (k + 1) * 3 + i + 1, k * 3 + i + 1) for k in range(n - 1) for i in (0, 1)], np.array(uv), np.array(wt), 'fire')
+# the tail is a crescent moon (user, 2027-01-01: "the tail looks very off make it like the moon tail shape"): thick in the middle, sharp at both ends, its upper end in the croup; one piece, so it keeps its shape
+TR0, CUT = .70, 64; R1, R2, OFF = TR0, TR0 * .80, TR0 * .46; top_, low_ = np.array([-.80, 1.90]), np.array([-1.13, .70]); d_ = (low_ - top_) / np.linalg.norm(low_ - top_); op = np.array([-d_[1], d_[0]]); op = op if op[0] > 0 else -op
+ct = (top_ + low_) / 2 - op * math.sqrt(max(0, R1 ** 2 - (np.linalg.norm(low_ - top_) / 2) ** 2)); half = math.asin(np.linalg.norm(low_ - top_) / 2 / R1); sgn_ = np.sign(op[0] * (top_ - ct)[1] - op[1] * (top_ - ct)[0]); base_ = math.atan2(op[1], op[0]); TW = tailw((-.86, 1.84)); NA, NC = 40, 10; P, uv, rim = [], [], []
+for i in range(NA + 1):
+    t = i / NA; an = base_ + sgn_ * (half + (2 * math.pi - 2 * half) * t); o_ = ct + R1 * np.array([math.cos(an), math.sin(an)]); q = ct + op * OFF; dr = (q - o_); dr = dr / np.linalg.norm(dr); far = np.linalg.norm(q - o_) - R2; wd = max(.004, far); rim.append((o_, -dr, wd))
+    for j in range(2 * NC):                                 # a lens across: flat edges, a full middle
+        g = j / NC; v = g if g <= 1 else 2 - g; side = 1 if g <= 1 else -1; c_ = o_ + dr * wd * v; P.append((c_[0], side * .30 * wd * math.sqrt(max(0, 1 - (2 * v - 1) ** 2)), c_[1])); uv.append((.01 + .98 * t, .03 + .94 * v))
+m_ = 2 * NC; add(P, [(i * m_ + j, i * m_ + (j + 1) % m_, (i + 1) * m_ + (j + 1) % m_, (i + 1) * m_ + j) for i in range(NA) for j in range(m_)], np.array(uv), TW, 'tail'); add(P, [(i * m_ + j, (i + 1) * m_ + j, (i + 1) * m_ + (j + 1) % m_, i * m_ + (j + 1) % m_) for i in range(NA) for j in range(m_)], np.array(uv), TW, 'tail')      # both ways round, so it shows from every side
+for lean, off in ((0, 0), (.45, .4), (-.45, .7)):           # short flames on its outer edge
+    P, uv = [], []
+    for i, (o_, out_, wd) in enumerate(rim):
+        t = i / NA; hh = (.05 + .20 * math.sin(math.pi * min(1, .1 + t * .9)) ** .8) * (1 if 0 < i < NA else .3); bk = np.array([-.0, -.35]) * hh
+        for v in (0, .5, 1): c_ = o_ + out_ * (hh * v - .03) + bk * v * v; P.append((c_[0], lean * hh * v, c_[1])); uv.append((t * 2.6 + off - .2 * v, .985 - .95 * v))
+    add(P, [(k * 3 + i, (k + 1) * 3 + i, (k + 1) * 3 + i + 1, k * 3 + i + 1) for k in range(NA) for i in (0, 1)], np.array(uv), TW, 'fire')
 # ---- pictures of fire, moon and glow
 CK = [0, .22, .55, 1]; CC = np.array([[1., .66, .20], [1., .28, .30], [.72, .10, .66], [.26, .07, .86]]); ramp = lambda t: np.stack([np.interp(t, CK, CC[:, k]) for k in range(3)], -1)
 w, h = 512, 128; yy, xx = np.mgrid[0:h, 0:w]; hv = 1 - (yy + .5) / h; th = 2 * math.pi * xx / w; warp = np.zeros((h, w)); edge = np.zeros((h, w))
@@ -141,14 +149,18 @@ fire = np.zeros((256, 256))
 for k in range(16):                                         # sixteen licks, each older than the one before
     t = k / 15; n = 64; yy, xx = np.mgrid[0:n, 0:n] / (n - 1.); no = cv2.resize(rng.random((6, 6)).astype('f'), (n, n), interpolation=cv2.INTER_CUBIC) - .5; X = xx + no * (.18 + .3 * t) * (1 - yy); wd = (.34 * np.clip(yy, 0, 1) ** 1.1 * np.clip((1 - yy) * 2.6, 0, 1) ** .6) * (1 - .2 * t) + .012
     q = np.clip(1 - ((X - .5) / wd) ** 2, 0, 1) ** 1.6 * np.clip(yy * 3.5, 0, 1) * np.clip((1 - yy) * 7, 0, 1); q *= 1 - t * np.clip(cv2.resize(rng.random((9, 9)).astype('f'), (n, n), interpolation=cv2.INTER_CUBIC) * 1.5 - .2, 0, 1); fire[k // 4 * 64:k // 4 * 64 + 64, k % 4 * 64:k % 4 * 64 + 64] = q
+w, h = 256, 64; yy, xx = np.mgrid[0:h, 0:w]; v_, t_ = (yy + .5) / h, (xx + .5) / w; nz = noise(w, h, 10, 4); k_ = np.clip(.95 - v_ * 1.25 + (nz - .5) * .5, 0, 1) * (.55 + .45 * t_)       # the tail's skin: moon gold inside, pink and violet on the outer edge
+tl = np.array([1., .84, .46]) * (1 - k_[..., None]) + ramp(np.clip(.15 + k_ * .95, 0, 1)) * k_[..., None]; tl *= (.90 + .22 * nz)[..., None]
+for cx, cy, rr in ((.33, .62, 5), (.47, .74, 7), (.58, .58, 4), (.68, .72, 5)): d_c = np.hypot(xx - cx * w, (yy - cy * h) * 1.0); tl *= (1 - .16 * np.clip((rr - d_c) / 1.5, 0, 1))[..., None]
+tail_im = Image.fromarray((np.clip(tl, 0, 1) * 255).astype('u1'))
 white = lambda a: Image.fromarray((np.clip(np.concatenate([np.ones(a.shape + (3,)), a[..., None]], -1), 0, 1) * 255).astype('u1'), 'RGBA'); fire_im = white(fire)
 n = 128; yy, xx = np.mgrid[0:n, 0:n] / (n - 1.) * 2 - 1; R0 = .74; m = ((np.hypot(xx, yy) < R0) & (np.hypot(xx - R0 * .42, yy) > R0 * .80)).astype('f'); m4 = cv2.GaussianBlur(m, (0, 0), 1.0); moon_im = white(np.clip(m4 + .55 * cv2.GaussianBlur(m, (0, 0), 7), 0, 1)); glow_im = white(np.clip(1 - np.hypot(*(np.mgrid[0:64, 0:64] / 31.5 - 1)), 0, 1) ** 2.2)
-for nm, im in (('Skin', skin), ('Mane', mane_im), ('Fire', fire_im), ('Moon', moon_im), ('Glow', glow_im)): im.save(f'{OUT}/{N}{nm}.png'); open(f'{OUT}/{N}{nm}.blp', 'wb').write(blp(im, nm != 'Skin'))
+for nm, im in (('Skin', skin), ('Mane', mane_im), ('Fire', fire_im), ('Moon', moon_im), ('Glow', glow_im), ('Tail', tail_im)): im.save(f'{OUT}/{N}{nm}.png'); open(f'{OUT}/{N}{nm}.blp', 'wb').write(blp(im, nm not in ('Skin', 'Tail')))
 # ---- the file: everything new at the end, the header points there
 def put(d):
     while len(b) % 16: b.append(0)
     o = len(b); b.extend(d); return o
-order = parts['body'] + parts['glow'] + parts['fire']; remap = {}; idv = []
+order = parts['body'] + parts['glow'] + parts['tail'] + parts['fire']; remap = {}; idv = []
 for f in order:
     for i in f:
         if i not in remap: remap[i] = len(idv); idv.append(i)
@@ -156,14 +168,14 @@ tri = np.array([[remap[i] for i in f] for f in order], '<u2').ravel(); nv = len(
 for i in idv:
     w_ = np.asarray(Wt[i]); k = np.argsort(-w_)[:4]; q = w_[k] / w_[k].sum(); q = np.round(q * 255).astype(int); q[0] += 255 - q.sum(); k = np.where(q > 0, k, 0); verts += struct.pack('<3f4B4B3f4f', *V[i], *q.tolist(), *k.tolist(), *Nn[i], *U[i], 0, 0); prop += bytes(k.tolist())
 struct.pack_into('<II', b, 0x44, nv, put(verts)); ids, tr, pr = put(np.arange(nv, dtype='<u2').tobytes()), put(tri.tobytes()), put(prop); nview, oview = u(0x4C); s0 = bytearray(b[view[7]:view[7] + 32]); subs = bytearray(); units = bytearray(); v0 = t0 = 0
-for k, nm in enumerate(('body', 'glow', 'fire')):
+for k, nm in enumerate(('body', 'glow', 'tail', 'fire')):
     fs = parts[nm]; cnt = len({i for f in fs for i in f}); q = bytearray(s0); struct.pack_into('<8H', q, 0, k, 0, v0, cnt, t0, len(fs) * 3, struct.unpack_from('<H', s0, 12)[0], 0); mid = np.mean([V[i] for f in fs for i in f], 0); struct.pack_into('<3f', q, 20, *mid); subs += q
-    units += struct.pack('<12H', 0 if nm == 'fire' else 16, 0, k, k, 0xFFFF, k, 0, 1, [0, 0, 1][k], 0, 0, [0, 0, 1][k]); v0 += cnt; t0 += len(fs) * 3
+    units += struct.pack('<12H', 0 if nm == 'fire' else 16, 0, k, k, 0xFFFF, [0, 1, 1, 2][k], 0, 1, [0, 0, 2, 1][k], 0, 0, [0, 0, 0, 1][k]); v0 += cnt; t0 += len(fs) * 3
 assert v0 == nv
 so, uo = put(subs), put(units)
-for k in range(nview): struct.pack_into('<11I', b, oview + k * 44, nv, ids, len(tri), tr, nv, pr, 3, so, 3, uo, 256)
+for k in range(nview): struct.pack_into('<11I', b, oview + k * 44, nv, ids, len(tri), tr, nv, pr, 4, so, 4, uo, 256)
 struct.pack_into('<II', b, 0x84, 3, put(struct.pack('<6H', 0, 0, 1, 0, 1 | 4 | 16, 2)))                             # the body takes the light; the moons and the fire shine by themselves
-T_ = ['Skin', 'Mane', 'Fire', 'Moon', 'Glow']; rec = b''.join(struct.pack('<4I', 0, 3 if t == 'Mane' else 0, len(DIR + N + t) + 5, put((DIR + N + t + '.blp').encode() + b'\0')) for t in T_); struct.pack_into('<II', b, 0x5C, 5, put(rec)); struct.pack_into('<II', b, 0x94, 2, put(struct.pack('<2H', 0, 1)))
+T_ = ['Skin', 'Mane', 'Fire', 'Moon', 'Glow', 'Tail']; rec = b''.join(struct.pack('<4I', 0, 3 if t == 'Mane' else 0, len(DIR + N + t) + 5, put((DIR + N + t + '.blp').encode() + b'\0')) for t in T_); struct.pack_into('<II', b, 0x5C, 6, put(rec)); struct.pack_into('<II', b, 0x94, 3, put(struct.pack('<3H', 0, 1, 5)))
 def track(keys, fmt='<f', interp=0, gseq=-1, ranges=None):   # keys: (time, value...)
     rg = ranges or [(0, len(keys) - 1)]
     return struct.pack('<hhIIIIII', interp, gseq, len(rg), put(b''.join(struct.pack('<2I', *q) for q in rg)), len(keys), put(b''.join(struct.pack('<I', k[0]) for k in keys)), len(keys), put(b''.join(struct.pack(fmt, *k[1:]) for k in keys)))
@@ -193,10 +205,11 @@ TR = dict(speed=0x34, var=0x50, lat=0x6C, lon=0x88, grav=0xA4, life=0xC0, rate=0
 LICK, ONE = (0, 7, 1, 8, 15, 1), (0, 0, 1, 0, 0, 1); warm = [argb(GOLD, .80), argb(PINK, .62), argb(VIO, 0)]; L = []
 for k in range(8):
     if k in (0, 1, 6, 7): L.append(emitter(k, tex=2, cells=LICK, col=warm, size=(.13, .28, .12), life=.65, speed=.75, rate=46., mid=.45))           # the hooves
-    elif k in (3, 4): L.append(emitter(k, flags=0x4011, tex=2, cells=LICK, col=[argb((1, .86, .45), .9), argb(PINK, .5), argb(VIO, 0)], size=(.035, .075, .02)))       # the eyes
+    elif k in (3, 4): L.append(emitter(k, flags=0x11, speed=.10, life=.5, tex=2, cells=LICK, col=[argb((1, .86, .45), .9), argb(PINK, .5), argb(VIO, 0)], size=(.035, .075, .02)))       # the eyes
     else: L.append(emitter(k, tex=2, cells=LICK, col=[argb(PINK, .35), argb(VIO, .45), argb(VIO, 0)], size=(.03, .09, .03)))                             # the breath
-for sx, sz, g in ((1.56, 2.50, .30), (1.36, 2.46, .34), (1.16, 2.38, .36), (.96, 2.24, .32), (.80, 2.12, .22)): j = near((sx, 0, sz)); L.append(emitter(0, bone=int(np.argmax(A[j, 8:])), pos=(sx - .05, 0, sz + .06), tex=2, cells=LICK, col=[argb(GOLD, .55), argb(PINK, .48), argb(VIO, 0)], size=(.16, g, .14), life=.8, speed=.85, rate=34., len=.22, wid=.10, mid=.4))
-for k in (1, 2, 4, 5, 6): q = kn[k]; w_ = tailw(q); L.append(emitter(0, bone=int(np.argmax(w_)), pos=(q[0], 0, q[1]), tex=2, cells=LICK, col=[argb(GOLD, .55), argb(PINK, .48), argb(VIO, 0)], size=(.15, .27, .10), life=.7, speed=.35, rate=34., len=.16, wid=.12, mid=.4))
+for sx, sz, g in ((1.54, 2.48, .15), (1.34, 2.44, .16), (1.14, 2.36, .15), (.96, 2.24, .12)): j = near((sx, 0, sz)); L.append(emitter(0, bone=int(np.argmax(A[j, 8:])), pos=(sx - .05, 0, sz + .02), tex=2, cells=LICK, col=[argb(GOLD, .45), argb(PINK, .36), argb(VIO, 0)], size=(.10, g, .05), life=.45, speed=.30, rate=26., len=.22, wid=.10, mid=.4))      # low: the rider looks over it
+for k in (8, 15, 22, 29, 35): o_, out_, wd = rim[k]; L.append(emitter(0, bone=int(np.argmax(TW)), pos=(o_[0] + out_[0] * .03, 0, o_[1] + out_[1] * .03), tex=2, cells=LICK, col=[argb(GOLD, .42), argb(PINK, .40), argb(VIO, 0)], size=(.07, .15, .05), life=.55, speed=.30, rate=22., len=.12, wid=.06, mid=.4))
+MOONS.append((int(np.argmax(TW)), (rim[NA // 2][0][0] + .16, 0, rim[NA // 2][0][1]), .62))
 for bone, q, sz in MOONS: L.append(emitter(2, flags=0x11, bone=bone, pos=q, tex=4, tiles=(1, 1), cells=ONE, col=[argb((1, .72, .35), .0), argb((1, .70, .38), .34), argb((1, .6, .5), .0)], size=(sz, sz, sz), life=1.2, speed=0., var=0., rate=8., len=.01, wid=.01, mid=.5, twinkle=(1, 1, 1, 1)))
 # when does each hoof stand on the ground? read from the walk and the run
 HOOF = ((65, (.87, .21, .06)), (66, (.87, -.21, .06)), (69, (-.70, .21, .06)), (70, (-.70, -.21, .06))); ai = {a[0]: i for i, a in reversed(list(enumerate(M.anims)))}

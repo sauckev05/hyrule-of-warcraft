@@ -2817,3 +2817,12 @@ installed on the PC with models in `E:\.ollama` (unused).
     (86efa8ee); mangosd.conf 9fc3eaea (21aa6421). Backups of the server's files: AzerothSolo\server\*.before-steed. mangosd.exe and benilla.exe unchanged.
   - Checked with the game's own readers: the emitters, and that the hoofprints' gate opens only in the walk and the run. NOT SEEN IN THE GAME YET: the seat, the cape over the horse, the fire's size, the prints on slopes
     (they lie flat and turn with the horse, by the engine's rule).
+
+## 2027-01-01 (20:41) - Darkmoon dreadsteed: his test, three fixes BUILT, picture shown, waiting for his OK. NOT INSTALLED
+  - User (20:33): "the fire coming out of the eyes are moving backwards when moving forward and moving backwards. the tail looks very off make it like the moon tale shape also the fire on the back of the horse neck is
+    overtaking my charator view". Seat, hoofprints, spur: nothing said against them.
+  - Eyes: flags 0x4011 moved the licks twice (with the model AND by the follow share); now 0x11. Never put 0x4000 together with 0x10.
+  - Tail: a solid crescent moon (own texture DarkmoonSteedTail.blp, fourth part of the model), upper end in the croup, all on the tail root's weights so it keeps its shape, short flames on the outer edge.
+  - Mane: sheets half as high, four small emitters instead of five tall ones. Flame sheets: v kept inside .035-.985, or the picture wraps and draws a thin line at the tips.
+  - render_steed_model.py: new views "behind" (the player's camera, with Galahad) and "sit".
+  - To install after his OK: patch-Z with the new DarkmoonSteed.m2/.blp files only. The reins stay in his bag for the second test.

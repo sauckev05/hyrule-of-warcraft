@@ -2,7 +2,7 @@
 render_steed_model.py <model folder> <run|stand> <out.png> [samples] [scale%] [light|dark]"""
 import math, os, struct, sys
 import numpy as np, cv2
-D, WHAT, OUT = sys.argv[1:4]; SAMPLES = int(sys.argv[4]) if len(sys.argv) > 4 else 24; PCT = int(sys.argv[5]) if len(sys.argv) > 5 else 100; DAY = len(sys.argv) > 6 and sys.argv[6] == 'light'; RUN = WHAT == 'run'; RIDER = False
+D, WHAT, OUT = sys.argv[1:4]; SAMPLES = int(sys.argv[4]) if len(sys.argv) > 4 else 24; PCT = int(sys.argv[5]) if len(sys.argv) > 5 else 100; DAY = len(sys.argv) > 6 and sys.argv[6] == 'light'; RUN = WHAT in ('run', 'behind'); RIDER = WHAT in ('behind', 'sit')
 sys.path.insert(0, '/tmp/wmo'); import m2x, m2anim, bpy
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
@@ -21,16 +21,19 @@ def tex(f, kind):
     mix, tr = nt.nodes.new('ShaderNodeMixShader'), nt.nodes.new('ShaderNodeBsdfTransparent'); nt.links.new(t.outputs[1], mix.inputs[0]); nt.links.new(tr.outputs[0], mix.inputs[1]); nt.links.new(e.outputs[0], mix.inputs[2]); nt.links.new(mix.outputs[0], out.inputs[0]); return m
 def put_mesh(k, m):
     F = T[part == k]; o = mesh(P, F, [m], None, True); me = o.data; l = me.uv_layers.new(); w = UV[F.ravel()].copy(); w[:, 1] = 1 - w[:, 1]; l.data.foreach_set('uv', w.ravel().astype('f')); return o
-put_mesh(0, tex('Skin', 'lit')); put_mesh(1, tex('Skin', 'glow')); flames = put_mesh(2, tex('Mane', 'cards')); bulb = None
+put_mesh(0, tex('Skin', 'lit')); put_mesh(1, tex('Skin', 'glow')); put_mesh(2, tex('Tail', 'glow')); flames = put_mesh(3, tex('Mane', 'cards')); bulb = None
+if RIDER: p = P; __file__ = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'x.py'); exec(cut('def rider():', 'if RIDER: rider()')); rider()
 exec(cut("# the Faire", "# the trail")); S.cycles.transparent_max_bounces = 16
-hoofs = []; exec(cut("if RUN: light((5,", "S.render.filepath = OUT"))
+hoofs = []; lit_ = cut("if RUN: light((5,", "S.render.filepath = OUT").replace('if RIDER:', 'if False:')
+if WHAT == 'behind': lit_ = lit_.replace('c = bpy.data.cameras.new', 'tgt, cam, lens = (1.2, 0, 2.0), (-6.2, 1.1, 4.1), 38\nc = bpy.data.cameras.new', 1)       # the player's own view
+exec(lit_)
 if DAY: W.node_tree.nodes['Background'].inputs[0].default_value = (.45, .62, .9, 1); q = bpy.data.lights.new('sun', 'SUN'); q.energy = 2.5; so = bpy.data.objects.new('sun', q); so.rotation_euler = (.6, .35, .4); bpy.context.collection.objects.link(so)
 S.render.filepath = OUT; bpy.ops.render.render(write_still=True); flames.hide_viewport = True
 # ---- the particles, from the file's own numbers; the game adds them to the picture
 img = cv2.imread(OUT).astype(np.float32)[..., ::-1] / 255; H, Wd = img.shape[:2]; acc = np.zeros_like(img); dg = bpy.context.evaluated_depsgraph_get(); eyep = Vector(cam)
 b = RAW; nt_, ot_ = u(0x5C); names = []
 for k in range(nt_): q = struct.unpack_from('<4I', b, ot_ + 16 * k); names.append(bytes(b[q[3]:q[3] + q[2] - 1]).decode().split('\\')[-1][:-4])
-PICT = {nm: cv2.imread(f'{D}/{nm}.png', cv2.IMREAD_UNCHANGED)[..., 3].astype('f') / 255 for nm in names if nm != 'DarkmoonSteedSkin'}; SPEED = 14. if RUN else 0.
+PICT = {nm: cv2.imread(f'{D}/{nm}.png', cv2.IMREAD_UNCHANGED)[..., 3].astype('f') / 255 for nm in names if nm not in ('DarkmoonSteedSkin', 'DarkmoonSteedTail')}; SPEED = 14. if RUN else 0.
 def val(p, f='<f'): i, g, rn, ro, tn, to, vn, vo = struct.unpack_from('<hhIIIIII', b, p); return struct.unpack_from(f, b, vo)[0]
 def sprite(q, half, colr, a, t, ang=0., quad=None):
     global acc
