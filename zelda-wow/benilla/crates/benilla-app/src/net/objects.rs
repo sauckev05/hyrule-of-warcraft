@@ -974,7 +974,8 @@ fn monster_move(
             run_mode,
             transport,
         ) {
-            Some(spline) => {
+            Some(mut spline) => {
+                spline.leap = matches!(facing, MonsterMoveFacing::Leap(_));
                 commands.entity(e).insert(spline).remove::<SplineStopped>();
                 // Zelda of Warcraft: a sidestep keeps its eyes on its enemy; any other path ends one
                 match facing {

@@ -849,6 +849,14 @@ pub(crate) fn unify(
     creature_swimming: bool,
     modes: Option<&crate::net::UnitMoveModes>,
 ) -> MovementState {
+    // Zelda of Warcraft: a leaping enemy is mid-air, not flying: the jump clip
+    if spline.is_some_and(|s| s.leap) {
+        return MovementState {
+            vertical_speed: 5.0,
+            flags: move_flags::FALLING,
+            ..default()
+        };
+    }
     // Every leg reads the flying spline live, as the selector does at select time (`0x5fd19c`).
     let flying = spline.is_some_and(|s| !s.grounded);
     if let Some(m) = movement {

@@ -34,6 +34,8 @@ pub(crate) struct Spline {
     /// The transport of a deck path (`SMSG_MONSTER_MOVE_TRANSPORT`), whose points are deck-local:
     /// sampled into the rider's [`crate::transport::TransportRider`] pose, never terrain-clamped.
     pub(crate) deck: Option<u64>,
+    /// Zelda of Warcraft: a leap (`MonsterMoveFacing::Leap`): the facing stays as it is, no pitch, the jump clip.
+    pub(crate) leap: bool,
 }
 
 /// The id of a spline the server ended with a stop, owed in `CMSG_MOVE_SPLINE_DONE`. vmangos arms
@@ -202,6 +204,7 @@ pub(in crate::net) fn monster_move_spline(
         grounded: !flying,
         run_mode,
         deck,
+        leap: false,
     })
 }
 
@@ -229,6 +232,7 @@ pub(in crate::net) fn create_spline(spline: CreateSpline) -> Option<Spline> {
         run_mode: spline.run_mode,
         // The create block's spline tail names no transport; its path is in world coordinates.
         deck: None,
+        leap: false,
     })
 }
 
@@ -350,7 +354,7 @@ pub(in crate::net) fn sample_splines(
         // another system writes this transform.
         let was = tick.then(|| bevy_to_wow(t.translation));
         t.translation = wow_to_bevy(wow_pos);
-        if let Some(f) = facing {
+        if let Some(f) = facing.filter(|_| !spline.leap) {
             // A flying spline takes the full attitude, a swimming unit its travel pitch
             // (`0x60a110`), a walker none; roll composes innermost, about the travel axis.
             let (pitch, bank) = if !spline.grounded {
@@ -1123,6 +1127,7 @@ mod tests {
     fn spline_at(points: Vec<[f32; 3]>, grounded: bool, frac: f32) -> (Spline, Instant) {
         let spline = Spline {
             deck: None,
+            leap: false,
             points,
             start: Instant::now() - Duration::from_secs_f32(10.0 * frac),
             duration: Duration::from_secs(10),
@@ -1453,6 +1458,7 @@ mod server_moved_players {
     fn walking(app: &mut App, e: Entity) {
         app.world_mut().entity_mut(e).insert(Spline {
             deck: None,
+            leap: false,
             points: vec![RIM_A, RIM_B],
             start: Instant::now(),
             duration: Duration::from_secs(4),
@@ -1531,6 +1537,7 @@ mod server_moved_players {
         let (mut app, body) = hollow(EntityKind::Player);
         app.world_mut().entity_mut(body).insert(Spline {
             deck: None,
+            leap: false,
             points: vec![RIM_A, RIM_B],
             start: Instant::now(),
             duration: Duration::from_secs(4),
@@ -1841,6 +1848,7 @@ mod inside_a_hull {
     fn path(app: &mut App, e: Entity, id: u32, a: [f32; 3], b: [f32; 3], secs: u64) {
         app.world_mut().entity_mut(e).insert(Spline {
             deck: None,
+            leap: false,
             points: vec![a, b],
             start: Instant::now(),
             duration: Duration::from_secs(secs),

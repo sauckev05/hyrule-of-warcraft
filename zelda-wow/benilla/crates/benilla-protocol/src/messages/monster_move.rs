@@ -63,6 +63,9 @@ pub(super) fn read_monster_move(r: &mut &[u8], on_transport: bool) -> io::Result
         let flying = spline_flags & SPLINE_FLAG_FLYING != 0;
         let run_mode = spline_flags & SPLINE_FLAG_RUNMODE != 0;
         let facing = match facing {
+            MonsterMoveFacing::Target(guid) if spline_flags & SPLINE_FLAG_FOOTWORK != 0 && flying => {
+                MonsterMoveFacing::Leap(guid)
+            }
             MonsterMoveFacing::Target(guid) if spline_flags & SPLINE_FLAG_FOOTWORK != 0 => {
                 MonsterMoveFacing::Footwork(guid)
             }

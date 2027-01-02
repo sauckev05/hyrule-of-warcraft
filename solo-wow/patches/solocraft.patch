@@ -1868,17 +1868,17 @@ index 000000000..41139774f
 +}
 diff --git a/src/game/AI/ScriptDevAI/scripts/world/zelda_ghosts.cpp b/src/game/AI/ScriptDevAI/scripts/world/zelda_ghosts.cpp
 new file mode 100644
-index 000000000..cdd02dae1
+index 000000000..3609d253c
 --- /dev/null
 +++ b/src/game/AI/ScriptDevAI/scripts/world/zelda_ghosts.cpp
-@@ -0,0 +1,826 @@
+@@ -0,0 +1,864 @@
 +/* Zelda of Warcraft - the ghosts of the eight heroes (user, 2026-12-27 and 2027-01-01: "add the legendary at end game dungeons",
 + * "make them into ghost"). When the last boss of an end-game dungeon is dead, a hero's ghost rises where the boss stood, tells of
 + * his life and waits. Talk to him and he fights in his own way; he is never killed: beaten, he bows and his legendary card flies
 + * up out of him (ZeldaCardFromGhost). Lose, and he waits for another try. He fights as every dungeon boss does (ZeldaCommands.cpp:
 + * chip swings, strings, the heavy blow, winded) with moves of his own on top:
 + *
-+ *   Grom    Dire Maul East            a leap onto a red ring, a whirl that follows the hero, and faster swings at 66% and 33%
++ *   Grom    Dire Maul East            a leap back and then a high one onto a red ring, a whirl that follows the hero, and faster swings at 66% and 33%
 + *   Uther   Stratholme, Scarlet side  rings of light that leave burning holy ground, and one prayer that heals him if it is not broken
 + *
 + * A ring is an invisible creature (NPC_RING) winding up the boss stomp (40059), which the Zelda client draws as a brightening red
@@ -1894,6 +1894,7 @@ index 000000000..cdd02dae1
 +#include "Globals/ObjectMgr.h"
 +#include "Log/Log.h"
 +#include "Maps/MapPersistentStateMgr.h"
++#include "Movement/MoveSpline.h"
 +#include "Movement/MoveSplineInit.h"
 +#include "Spells/Spell.h"
 +
@@ -1915,6 +1916,8 @@ index 000000000..cdd02dae1
 +    uint32 const SPELL_GHOST_LOOK   = 40082;        // the game's Ghost Visual: pale blue, see-through, mist at the feet
 +    uint32 const KIT_SMASH          = 86;           // SpellVisualKit: the two-handed smash, nothing else
 +    uint32 const KIT_SPIN           = 5401;         // one turn of the Whirlwind, 0.27 s (an aura cannot hold a body in a pose)
++    uint32 const KIT_BOW            = 5403;         // kits, not emotes: the client leaves emotes out while it thinks he fights
++    uint32 const KIT_BATTLEROAR     = 5404;
 +    uint32 const KIT_ROAR           = 373;          // the roar of an enrage
 +    uint32 const KIT_HOLY_CAST      = 165;          // Consecration's cast
 +    uint32 const KIT_HEALED         = 228;          // Lay on Hands' light
@@ -1925,6 +1928,8 @@ index 000000000..cdd02dae1
 +    uint32 const CARD_HEROES        = 64;           // the heroes' cards: this and his number
 +    uint32 const RING_MS            = 1600;         // the stomp's own wind-up
 +    uint32 const WAIT_AFTER_BOSS_MS = 5000;
++    uint32 const SPRING_MS          = 600;          // Grom's leap back, and the one onto the ring
++    uint32 const LEAP_MS            = 800;
 +
 +    enum Hero { HERO_DUROTAN = 1, HERO_GROM, HERO_ORGRIM, HERO_UTHER, HERO_MOGRAINE, HERO_LOTHAR, HERO_ILLIDAN, HERO_MEDIVH };
 +
@@ -2086,7 +2091,7 @@ index 000000000..cdd02dae1
 +    }
 +
 +    enum Mode { MODE_TELLS, MODE_WAITS, MODE_FIGHTS, MODE_BEATEN };
-+    enum Step { STEP_NONE, STEP_AIM, STEP_FLY, STEP_WHIRL_UP, STEP_WHIRL, STEP_CALL, STEP_PRAY };
++    enum Step { STEP_NONE, STEP_SPRING, STEP_AIM, STEP_FLY, STEP_WHIRL_UP, STEP_WHIRL, STEP_CALL, STEP_PRAY };
 +
 +    GhostHero const* m_def;
 +    Mode m_mode = MODE_TELLS;
@@ -2100,7 +2105,7 @@ index 000000000..cdd02dae1
 +    uint32 m_next = 6000;                                   // until the next move of his own
 +    uint32 m_rings = 0;
 +    uint32 m_fury = 0;
-+    uint32 m_hurt = 0;
++    uint32 m_prayHealth = 0;
 +    bool m_prayed = false, m_whirlNext = false;
 +    float m_x = 0, m_y = 0, m_z = 0;
 +    std::vector<ObjectGuid> m_ringGuids;
@@ -2128,7 +2133,6 @@ index 000000000..cdd02dae1
 +        for (; m_fury; --m_fury)
 +            m_creature->ApplyAttackTimePercentMod(BASE_ATTACK, 20.0f, false);
 +        m_next = 6000;
-+        m_hurt = 0;
 +        m_prayed = m_whirlNext = false;
 +        SetCombatMovement(true);
 +    }
@@ -2151,6 +2155,8 @@ index 000000000..cdd02dae1
 +        m_creature->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
 +        m_creature->setFaction(14);
 +        m_creature->SetHealth(m_creature->GetMaxHealth());
++        SetDeathPrevention(true);                           // a ghost does not die again: the core stops every blow at 1 health,
++        ResetDeathPrevented();                              // also one that grows after DamageTaken (a staggered enemy takes half again)
 +        Say(m_def->fight);
 +        m_creature->PlaySpellVisual(KIT_ROAR);
 +        AttackStart(player);
@@ -2179,17 +2185,7 @@ index 000000000..cdd02dae1
 +    void DamageTaken(Unit* /*dealer*/, uint32& damage, DamageEffectType /*type*/, SpellEntry const* /*spell*/) override
 +    {
 +        if (m_mode != MODE_FIGHTS)
-+        {
 +            damage = 0;
-+            return;
-+        }
-+        m_hurt += damage;
-+        if (damage < m_creature->GetHealth())
-+            return;
-+        damage = m_creature->GetHealth() > 1 ? m_creature->GetHealth() - 1 : 0;     // a ghost does not die again
-+        m_mode = MODE_BEATEN;
-+        m_clock = 0;
-+        m_line = 0;
 +    }
 +
 +    // he gives up: the fight is over for everyone, and he stays a moment longer
@@ -2198,6 +2194,7 @@ index 000000000..cdd02dae1
 +        if (m_line == 0)
 +        {
 +            m_line = 1;
++            sLog.outString("Zelda ghosts: %s is beaten by %s", m_creature->GetName(), Challenger() ? Challenger()->GetName() : "?");
 +            ClearRings();
 +            Reset();
 +            m_creature->InterruptNonMeleeSpells(false);
@@ -2225,7 +2222,7 @@ index 000000000..cdd02dae1
 +            case 1:
 +                if (hero)
 +                    m_creature->SetFacingToObject(hero);
-+                m_creature->HandleEmote(EMOTE_ONESHOT_BOW);
++                m_creature->PlaySpellVisual(KIT_BOW);
 +                Say(m_def->beaten);
 +                m_clock = 4000;
 +                break;
@@ -2335,14 +2332,11 @@ index 000000000..cdd02dae1
 +                if (d > 28.0f || !m_creature->IsWithinLOSInMap(hero))
 +                    return false;
 +                m_whirlNext = true;
-+                Begin(STEP_AIM, 4000);
++                Begin(STEP_SPRING, 7000);
 +                Stand();
 +                m_creature->SetFacingToObject(hero);
-+                m_x = hero->GetPositionX(); m_y = hero->GetPositionY(); m_z = hero->GetPositionZ();
-+                hero->UpdateGroundPositionZ(m_x, m_y, m_z);
-+                Ring(m_x, m_y, m_z);
-+                m_creature->CastSpell(m_creature, SPELL_WINDUP_GLOW, TRIGGERED_OLD_TRIGGERED);
-+                m_creature->HandleEmote(EMOTE_ONESHOT_BATTLEROAR);
++                if (d < 9.0f && !SpringBack(hero))          // no room behind him: he jumps high from where he stands
++                    sLog.outString("Zelda ghosts: %s has no room to spring back", m_creature->GetName());
 +                return true;
 +            }
 +            case HERO_UTHER:
@@ -2353,7 +2347,7 @@ index 000000000..cdd02dae1
 +                    m_prayed = true;
 +                    Begin(STEP_PRAY, 7000);
 +                    Stand();
-+                    m_hurt = 0;
++                    m_prayHealth = m_creature->GetHealth();
 +                    Say("Light, give me strength!");
 +                    if (m_creature->CastSpell(m_creature, SPELL_PRAYER, TRIGGERED_NONE) != SPELL_CAST_OK)
 +                    {
@@ -2377,34 +2371,51 @@ index 000000000..cdd02dae1
 +        }
 +    }
 +
-+    // through the air onto the ring, in a high arc
-+    void Leap()
++    // through the air in an arc of `high` yards over the straight line, eyes on the hero (the Zelda client: upright, the jump clip)
++    void Leap(float x, float y, float z, float high, uint32 ms, Unit* eyes)
 +    {
-+        float const sx = m_creature->GetPositionX(), sy = m_creature->GetPositionY(), sz = m_creature->GetPositionZ();
-+        float dx = m_x - sx, dy = m_y - sy;
-+        float const d = std::max(0.1f, std::sqrt(dx * dx + dy * dy));
-+        float const share = d > 3.0f ? (d - 1.5f) / d : 0.3f;     // he lands just before the middle of the ring
-+        dx *= share; dy *= share;
-+        float ez = m_z;
-+        m_creature->UpdateAllowedPositionZ(sx + dx, sy + dy, ez);
-+        if (std::fabs(ez - m_z) > 3.0f)
-+            ez = m_z;
++        G3D::Vector3 const from(m_creature->GetPositionX(), m_creature->GetPositionY(), m_creature->GetPositionZ()), way = G3D::Vector3(x, y, z) - from;
 +        Movement::PointsArray path;
-+        path.push_back(G3D::Vector3(sx, sy, sz));
++        path.push_back(from);
 +        float length = 0.0f;
 +        for (int i = 1; i <= 8; ++i)
 +        {
 +            float const t = float(i) / 8.0f;
-+            G3D::Vector3 const p(sx + dx * t, sy + dy * t, sz + (ez - sz) * t + 4.0f * (2.5f + d * 0.08f) * t * (1.0f - t));
++            G3D::Vector3 p = from + way * t;
++            p.z += 4.0f * high * t * (1.0f - t);
 +            length += (p - path.back()).length();
 +            path.push_back(p);
 +        }
 +        Movement::MoveSplineInit init(*m_creature);
 +        init.MovebyPath(path);
 +        init.SetFly();
-+        init.SetVelocity(length / 0.5f);
-+        init.Launch();
-+        m_creature->PlaySpellVisual(KIT_SMASH);
++        init.SetFootwork();
++        init.SetFacing(eyes);
++        init.SetVelocity(length * 1000.0f / float(ms));
++        int32 const took = init.Launch();
++        sLog.outString("Zelda ghosts: %s leaps %.1f yd, %.1f high, in %i ms", m_creature->GetName(), std::sqrt(way.x * way.x + way.y * way.y), high, took);
++    }
++
++    // away from the hero, where there is room, for a run-up through the air
++    bool SpringBack(Player* hero)
++    {
++        float const away = hero->GetAngle(m_creature);
++        float best = 0.0f;
++        Position spot;
++        for (float turn : { 0.0f, 0.7f, -0.7f, 1.4f, -1.4f })
++        {
++            Position pos = m_creature->GetPosition();
++            m_creature->GetFirstCollisionPosition(pos, 12.0f, away + turn);
++            float const dx = pos.x - m_creature->GetPositionX(), dy = pos.y - m_creature->GetPositionY(), d = std::sqrt(dx * dx + dy * dy);
++            if (std::fabs(pos.z - m_creature->GetPositionZ()) > 3.0f || d < best + 2.0f)
++                continue;
++            best = d;
++            spot = pos;
++        }
++        if (best < 6.0f)
++            return false;
++        Leap(spot.x, spot.y, spot.z, 2.2f, SPRING_MS, hero);
++        return true;
 +    }
 +
 +    void StepOn(uint32 diff, Player* hero)
@@ -2420,16 +2431,35 @@ index 000000000..cdd02dae1
 +        m_creature->setAttackTimer(BASE_ATTACK, std::max<uint32>(m_creature->getAttackTimer(BASE_ATTACK), 800));
 +        switch (m_step)
 +        {
-+            case STEP_AIM:
-+                if (m_time >= 1150)
++            case STEP_SPRING:
++                if (m_time >= SPRING_MS + 50 || m_creature->movespline->Finalized())
 +                {
-+                    Leap();
++                    m_step = STEP_AIM;
++                    m_time = 0;
++                    m_x = hero->GetPositionX(); m_y = hero->GetPositionY(); m_z = hero->GetPositionZ();
++                    hero->UpdateGroundPositionZ(m_x, m_y, m_z);
++                    Ring(m_x, m_y, m_z);
++                    m_creature->CastSpell(m_creature, SPELL_WINDUP_GLOW, TRIGGERED_OLD_TRIGGERED);
++                    m_creature->PlaySpellVisual(KIT_BATTLEROAR);
++                }
++                break;
++            case STEP_AIM:                                  // he lands as the ring goes off
++                if (m_time >= RING_MS + 50 - LEAP_MS)
++                {
++                    float const dx = m_x - m_creature->GetPositionX(), dy = m_y - m_creature->GetPositionY(), d = std::sqrt(dx * dx + dy * dy);
++                    float const share = d > 2.5f ? (d - 1.5f) / d : 0.0f;      // just before the middle
++                    float x = m_creature->GetPositionX() + dx * share, y = m_creature->GetPositionY() + dy * share, z = m_z;
++                    m_creature->UpdateAllowedPositionZ(x, y, z);
++                    if (std::fabs(z - m_z) > 3.0f)
++                        z = m_z;
++                    Leap(x, y, z, 5.0f, LEAP_MS, hero);
++                    m_creature->PlaySpellVisual(KIT_SMASH);
 +                    m_step = STEP_FLY;
 +                    m_time = 0;
 +                }
 +                break;
 +            case STEP_FLY:
-+                if (m_time >= 900)
++                if (m_time >= LEAP_MS + 500)
 +                    StepOver(false);
 +                break;
 +            case STEP_WHIRL_UP:                             // one second on the spot, then he comes
@@ -2468,10 +2498,12 @@ index 000000000..cdd02dae1
 +            case STEP_PRAY:
 +            {
 +                uint32 const need = m_creature->GetMaxHealth() / 25;        // 4% of his health in four seconds
-+                if (m_time < 4000 && (m_hurt >= need || (m_time < 3700 && !m_creature->IsNonMeleeSpellCasted(false))))
++                uint32 const hurt = m_prayHealth > m_creature->GetHealth() ? m_prayHealth - m_creature->GetHealth() : 0;
++                if (m_time < 4000 && (hurt >= need || (m_time < 3700 && !m_creature->IsNonMeleeSpellCasted(false))))
 +                {
 +                    ChatHandler(hero).PSendSysMessage("ZCAST:%s;;0", m_creature->GetName());
 +                    hero->GetSession()->SendAreaTriggerMessage("|cff66ccffYou broke the prayer - strike now!|r");
++                    sLog.outString("Zelda ghosts: the prayer is broken, %u of %u", hurt, need);
 +                    StepOver(true);
 +                }
 +                else if (m_time >= 4000)
@@ -2479,6 +2511,7 @@ index 000000000..cdd02dae1
 +                    ChatHandler(hero).PSendSysMessage("ZCAST:%s;;0", m_creature->GetName());
 +                    m_creature->SetHealth(std::min(m_creature->GetMaxHealth(), m_creature->GetHealth() + m_creature->GetMaxHealth() / 5));
 +                    m_creature->PlaySpellVisual(KIT_HEALED);
++                    sLog.outString("Zelda ghosts: the prayer heals him, only %u of %u against it", hurt, need);
 +                    StepOver(false);
 +                }
 +                break;
@@ -2502,6 +2535,11 @@ index 000000000..cdd02dae1
 +    {
 +        if (!m_def)
 +            return;
++        if (m_mode == MODE_FIGHTS && m_creature->GetHealth() <= 1)
++        {
++            m_mode = MODE_BEATEN;
++            m_clock = m_line = 0;
++        }
 +        if (m_mode == MODE_BEATEN)
 +            return Beaten(diff);
 +        if (m_mode == MODE_TELLS)
@@ -2541,7 +2579,7 @@ index 000000000..cdd02dae1
 +        {
 +            if (m_step == STEP_PRAY)
 +                m_creature->InterruptNonMeleeSpells(false);          // the next step tells the hero
-+            else if (m_step != STEP_NONE && m_step != STEP_FLY)
++            else if (m_step != STEP_NONE && m_step != STEP_FLY && m_step != STEP_SPRING)
 +                StepOver(false);
 +        }
 +        if (m_step != STEP_NONE)

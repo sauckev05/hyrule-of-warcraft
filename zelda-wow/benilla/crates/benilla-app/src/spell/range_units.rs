@@ -141,6 +141,7 @@ mod tests {
             grounded: true,
             run_mode: true,
             deck: None,
+            leap: false,
         }
     }
 

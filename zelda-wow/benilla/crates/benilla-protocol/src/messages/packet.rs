@@ -36,6 +36,9 @@ pub enum MonsterMoveFacing {
     /// Zelda of Warcraft: combat footwork (`moveType` 3 with the unused spline flag `0x800`): the unit
     /// faces this one all along the path, sidestepping or walking backwards.
     Footwork(u64),
+    /// Zelda of Warcraft: a leap through the air (the Flying and the footwork bit), eyes on this unit: the
+    /// body stays upright and holds the jump clip instead of flying along the path.
+    Leap(u64),
 }
 
 /// One creature template's UI-visible head, from `SMSG_CREATURE_QUERY_RESPONSE`.

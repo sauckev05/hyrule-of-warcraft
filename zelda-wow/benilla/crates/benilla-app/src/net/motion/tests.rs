@@ -385,6 +385,7 @@ fn spline_interpolates_constant_speed_and_faces_travel() {
     let start = Instant::now();
     let s = Spline {
         deck: None,
+        leap: false,
         points: vec![[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 10.0, 0.0]],
         start,
         duration: Duration::from_secs(4),
@@ -425,6 +426,7 @@ fn spline_travel_pitch_is_the_segment_climb_angle() {
     let start = Instant::now();
     let s = Spline {
         deck: None,
+        leap: false,
         points: vec![[0.0, 0.0, 0.0], [10.0, 0.0, 10.0]],
         start,
         duration: Duration::from_secs(4),

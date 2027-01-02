@@ -110,7 +110,8 @@ KIT_VISUALS = {7898: (2719, [0, 0, 1666, 0, 0, 0]), 7899: (2719, [0, 1066, 1284,
                7911: (886, [0, 0, 0, 5402, 0, 0])}
 # SpellVisualKits of our own: {new id: (stock kit, {field: value})}. 5401 is one bare turn of the Whirlwind (126), pushed again and
 # again while Grom whirls; 5402 the game's Ghost Visual (989: pale blue, mist at the feet), a little less see-through
-KITS = {5401: (86, {2: 126}), 5402: (989, {})}
+# 5403 the bow (66) and 5404 the battle roar (55)
+KITS = {5401: (86, {2: 126}), 5402: (989, {}), 5403: (86, {2: 66}), 5404: (86, {2: 55})}
 GHOST_ALPHA = 0.65
 # The shadow arrow (40074, visual 7906) and shadow knife (40075, visual 7907) archers and throwers wind up instead of the
 # shadow ball (user, 2026-12-24): Shadow Shot's visual (3222: no kits, so the client draws the shooter's own bow, gun or

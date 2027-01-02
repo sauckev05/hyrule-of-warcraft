@@ -712,6 +712,7 @@ mod tests {
                     grounded: true,
                     run_mode: true,
                     deck: None,
+                    leap: false,
                 });
             }
             app.world_mut()
