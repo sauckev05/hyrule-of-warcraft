@@ -127,7 +127,17 @@ ZeldaCardData = {
 	},
 	[9] = { name = "Heroes", art = "card_heroes", colour = { 0.353, 0.227, 0.063 },
 		does = "Fits any moon, and hits all 8 squares around him. Only one in a deck.",
-		where = "At the end of the hero's own story.",
+		where = "Beat the last enemy of a dungeon for the strongest heroes, and a ghost may rise.",
 		cards = { { "Durotan", "Ability_Mount_WhiteDireWolf" }, { "Grom Hellscream", "Ability_Warrior_Challange" }, { "Orgrim Doomhammer", "Ability_Warrior_DecisiveStrike" }, { "Uther the Lightbringer", "Spell_Holy_SealOfMight" }, { "Alexandros Mograine", "Spell_Holy_SealOfFury" }, { "Anduin Lothar", "Ability_Warrior_OffensiveStance" }, { "Illidan Stormrage", "Ability_UpgradeMoonGlaive" }, { "Medivh", "Spell_Nature_RavenForm" } },
+		hints = {
+			"He rode with a white wolf and led his clan through the snow.",
+			"His axe sang. Listen for it where the satyrs made a garden ugly.",
+			"He carried a black hammer and led a whole Horde.",
+			"The first paladin. He waits behind a liar who wears red and white.",
+			"His sword burned the undead. His own son betrayed him.",
+			"The Lion of old Stormwind. His sword broke, but his men won.",
+			"He gave up his eyes to hunt demons.",
+			"The last Guardian. Some people still see his raven.",
+		},
 	},
 }

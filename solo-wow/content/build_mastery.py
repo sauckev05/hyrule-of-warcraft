@@ -102,7 +102,11 @@ KIT_VISUALS = {7898: (2719, [0, 0, 1666, 0, 0, 0]), 7899: (2719, [0, 1066, 1284,
                # only the Special1H swing (anim 57) and nothing else; the Zelda client holds it drawn back
                7900: (2719, [324, 0, 0, 0, 0, 0]),
                # the normal enemy's guard (7903): Shield Wall's look as its state kit
-               GUARD_VISUAL: (SHIELD_WALL_VISUAL, [0, 0, 0, SHIELD_WALL_IMPACT_KIT, 0, 0])}
+               GUARD_VISUAL: (SHIELD_WALL_VISUAL, [0, 0, 0, SHIELD_WALL_IMPACT_KIT, 0, 0]),
+               # the heroes' ghosts (zelda_ghosts.cpp): Uther's hands shine (kit 140, no pose, no sound); the whirl is
+               # Herod's (visual 6664's state kit 370, Whirlwind 126 all the while); the prayer Lay on Hands' ready
+               # pose with light in the hands (kit 184)
+               7908: (2719, [0, 0, 0, 140, 0, 0]), 7909: (2719, [0, 0, 0, 370, 0, 0]), 7910: (2719, [0, 0, 0, 184, 0, 0])}
 # The shadow arrow (40074, visual 7906) and shadow knife (40075, visual 7907) archers and throwers wind up instead of the
 # shadow ball (user, 2026-12-24): Shadow Shot's visual (3222: no kits, so the client draws the shooter's own bow, gun or
 # throw), the shadow ball's burst on the hero (kit 219) and our own missiles - SpellVisualEffectName 2603 and 2604, built
@@ -521,6 +525,21 @@ SPELLS += [
           StartRecoveryCategory=0, StartRecoveryTime=0, RecoveryTime=0, CategoryRecoveryTime=0, Category=0)),
     (BOSS_WINDED, STEALTH, 'Winded', 'Winded: catching its breath after a string of attacks.',
      dict(_GUARD_AURA, SpellVisual=0, tooltip='Winded: catching its breath after a string of attacks.')),
+]
+
+# The ghosts of the eight heroes (zelda_ghosts.cpp, build_ghosts.py): dummy auras with only a look - a weapon's light for as
+# long as he stands there, Grom's whirl, Uther's prayer - and the ground that burns after a ring of light (Consecration's
+# picture on the ground with a dummy aura: the server deals its damage)
+GHOST_RED_HANDS, GHOST_GOLD_HANDS, GHOST_WHIRL, GHOST_PRAYER, GHOST_HOLY_GROUND = 40077, 40078, 40079, 40080, 40081
+CONSECRATION = 26573
+_LOOK_AURA = dict(_GUARD_AURA, EffectApplyAuraName1=4)
+SPELLS += [
+    (GHOST_RED_HANDS, STEALTH, 'Warsong Rage', 'His anger never went out.', dict(_LOOK_AURA, DurationIndex=DURATION_FOREVER, SpellVisual=WINDUP_GLOW_VISUAL)),
+    (GHOST_GOLD_HANDS, STEALTH, 'The Light', 'The Light never left him.', dict(_LOOK_AURA, DurationIndex=DURATION_FOREVER, SpellVisual=7908)),
+    (GHOST_WHIRL, STEALTH, 'Whirling Axe', 'Whirling: step away or raise your shield!', dict(_LOOK_AURA, SpellVisual=7909, tooltip='Whirling.')),
+    (GHOST_PRAYER, STEALTH, 'Prayer', 'Praying for strength: hit him hard to stop it!', dict(_LOOK_AURA, SpellVisual=7910, tooltip='Praying.')),
+    (GHOST_HOLY_GROUND, CONSECRATION, 'Holy Ground', 'Burning holy ground. Step off it!',
+     dict(EffectApplyAuraName1=4, EffectBasePoints1=0, EffectAmplitude1=0, ManaCost=0, SpellFamilyName=0, SpellFamilyFlags=0, CategoryRecoveryTime=0, RecoveryTime=0)),
 ]
 
 # stock items changed in place: {item entry: {item_template column: value}}

@@ -17,7 +17,7 @@ DOES = {
     'demons': 'Hits twice.', 'heroes': 'Fits any moon, and hits all 8 squares around him. Only one in a deck.'}
 WHERE = {'practice': '', 'beasts': 'Some enemies carry it.', 'wild': 'Some enemies carry it.', 'warlords': 'Sold by a vendor somewhere in the world.', 'elementals': 'Sold by a vendor somewhere in the world.',
          'portals': 'In a hidden Darkmoon chest.', 'undead': 'In a hidden Darkmoon chest.', 'dragons': 'Won from a card player out in the world.', 'demons': 'Won from a card player out in the world.',
-         'heroes': 'At the end of the hero\u2019s own story.'}
+         'heroes': 'Beat the last enemy of a dungeon for the strongest heroes, and a ghost may rise.'}
 # the common cards: the professor's hint, and who carries the card (a condition on creature_template)
 FAM = lambda n, *no: 'family = %d' % n
 COMMON = {
@@ -40,6 +40,16 @@ for f in ('card_shops.json', 'card_players.json'):
     for r in sorted(json.load(open(os.path.join(H, f), encoding='utf8')), key=lambda r: r['rank']): FOUND.setdefault(r['kind'], []).append(r['hint'])
 from build_card_chests import HINTS as CHEST_HINTS         # and for the hidden chests
 FOUND.update(CHEST_HINTS)
+# the heroes' ghosts (zelda_ghosts.cpp, build_ghosts.py)
+FOUND['heroes'] = [
+    'He rode with a white wolf and led his clan through the snow.',
+    'His axe sang. Listen for it where the satyrs made a garden ugly.',
+    'He carried a black hammer and led a whole Horde.',
+    'The first paladin. He waits behind a liar who wears red and white.',
+    'His sword burned the undead. His own son betrayed him.',
+    'The Lion of old Stormwind. His sword broke, but his men won.',
+    'He gave up his eyes to hunt demons.',
+    'The last Guardian. Some people still see his raven.']
 carriers = {}
 for kind, at in (('beasts', 1), ('wild', 2)):
     for n, (hint, cond) in enumerate(COMMON[kind], 1):

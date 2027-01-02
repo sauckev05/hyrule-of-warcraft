@@ -1866,23 +1866,845 @@ index 000000000..41139774f
 +    pNewScript->pGossipSelect = &GossipSelect_npc_zelda_portal_mage;
 +    pNewScript->RegisterSelf();
 +}
+diff --git a/src/game/AI/ScriptDevAI/scripts/world/zelda_ghosts.cpp b/src/game/AI/ScriptDevAI/scripts/world/zelda_ghosts.cpp
+new file mode 100644
+index 000000000..db2396653
+--- /dev/null
++++ b/src/game/AI/ScriptDevAI/scripts/world/zelda_ghosts.cpp
+@@ -0,0 +1,814 @@
++/* Zelda of Warcraft - the ghosts of the eight heroes (user, 2026-12-27 and 2027-01-01: "add the legendary at end game dungeons",
++ * "make them into ghost"). When the last boss of an end-game dungeon is dead, a hero's ghost rises where the boss stood, tells of
++ * his life and waits. Talk to him and he fights in his own way; he is never killed: beaten, he bows and his legendary card flies
++ * up out of him (ZeldaCardFromGhost). Lose, and he waits for another try. He fights as every dungeon boss does (ZeldaCommands.cpp:
++ * chip swings, strings, the heavy blow, winded) with moves of his own on top:
++ *
++ *   Grom    Dire Maul East            a leap onto a red ring, a whirl that follows the hero, and faster swings at 66% and 33%
++ *   Uther   Stratholme, Scarlet side  rings of light that leave burning holy ground, and one prayer that heals him if it is not broken
++ *
++ * A ring is an invisible creature (NPC_RING) winding up the boss stomp (40059), which the Zelda client draws as a brightening red
++ * ring on the ground around it; the ring itself settles who is inside (ZeldaGhostHit).
++ * Data: content/build_ghosts.py (zelda-sql/039_hero_ghosts.sql, the two looks); spells 40077-40081: build_mastery.py.
++ */
++
++#include "AI/ScriptDevAI/include/sc_common.h"
++#include "Chat/Chat.h"
++#include "Chat/ZeldaCommands.h"
++#include "Config/Config.h"
++#include "Database/DatabaseEnv.h"
++#include "Globals/ObjectMgr.h"
++#include "Log/Log.h"
++#include "Maps/MapPersistentStateMgr.h"
++#include "Movement/MoveSplineInit.h"
++#include "Spells/Spell.h"
++
++#include <cmath>
++#include <mutex>
++#include <unordered_map>
++#include <vector>
++
++namespace
++{
++    uint32 const SPELL_RED_HANDS    = 40077;
++    uint32 const SPELL_GOLD_HANDS   = 40078;
++    uint32 const SPELL_WHIRL        = 40079;
++    uint32 const SPELL_PRAYER       = 40080;
++    uint32 const SPELL_HOLY_GROUND  = 40081;
++    uint32 const SPELL_STOMP        = 40059;        // FAIR_STOMP, the ring
++    uint32 const SPELL_WINDUP_GLOW  = 40058;        // FAIR_WINDUP_GLOW
++    uint32 const SPELL_WINDED       = 40073;        // BOSS_WINDED
++    uint32 const SPELL_GHOST_LOOK   = 22650;        // Ghost Visual: pale blue, see-through, mist at the feet
++    uint32 const KIT_SMASH          = 86;           // SpellVisualKit: the two-handed smash, nothing else
++    uint32 const KIT_ROAR           = 373;          // the roar of an enrage
++    uint32 const KIT_HOLY_CAST      = 165;          // Consecration's cast
++    uint32 const KIT_HEALED         = 228;          // Lay on Hands' light
++
++    uint32 const NPC_GHOST          = 191010;       // this and the hero's number, 1 to 8
++    uint32 const NPC_RING           = 191020;
++    uint32 const TEXT_FIRST         = 191010;       // his gossip text: this and his number; + 10 once the hero has his card
++    uint32 const CARD_HEROES        = 64;           // the heroes' cards: this and his number
++    uint32 const RING_MS            = 1600;         // the stomp's own wind-up
++    uint32 const WAIT_AFTER_BOSS_MS = 5000;
++
++    enum Hero { HERO_DUROTAN = 1, HERO_GROM, HERO_ORGRIM, HERO_UTHER, HERO_MOGRAINE, HERO_LOTHAR, HERO_ILLIDAN, HERO_MEDIVH };
++
++    struct GhostHero
++    {
++        uint32 hero;
++        uint32 map;
++        uint32 boss;                                // the dungeon's last boss, as its spawn is called
++        uint32 hands;                               // his weapon's light
++        float ring;                                 // his rings' combat reach: they are 6 yards wider
++        std::vector<char const*> life;              // told when he rises
++        char const* fight;
++        char const* again;                          // the hero has his card already
++        char const* lost;
++        char const* beaten;
++        char const* card;
++    };
++
++    std::vector<GhostHero> const s_heroes =
++    {
++        { HERO_GROM, 429, 11492, SPELL_RED_HANDS, 0.0f,
++          { "Ha! I smell battle. It woke me up.",
++            "I was Grom, chieftain of the Warsong clan. My axe sang, and whole armies ran away from its song.",
++            "Long ago I drank the blood of a demon. For years my anger was not my own.",
++            "At the end I fought that demon and killed him. I died that day, and my people were free.",
++            "Now show me your anger, warrior. Talk to me when you are ready!" },
++          "Good! Hold nothing back!",
++          "You again! My axe has missed you.",
++          "You fell like a warrior. Stand up and try again!",
++          "Ha ha! Enough! That was a fight worth waking up for.",
++          "Take my card, and remember me when you fight." },
++        { HERO_UTHER, 329, 10812, SPELL_GOLD_HANDS, 2.0f,
++          { "Peace, warrior. The evil in this hall is gone, thanks to you.",
++            "I am Uther. I was the first paladin of the Silver Hand.",
++            "I taught a young prince everything I knew. One day he came back and took my life.",
++            "I am not angry any more. I only want to know if somebody strong still protects the weak.",
++            "Talk to me when you are ready, and I will test you." },
++          "May the Light judge us both!",
++          "Welcome back, friend. Shall we train once more?",
++          "Rest a moment, then try again. The Light is patient.",
++          "Enough. You are strong, and you fight with a good heart.",
++          "Take my card. The world is in good hands." },
++    };
++
++    GhostHero const* HeroOf(uint32 entry)
++    {
++        for (GhostHero const& h : s_heroes)
++            if (NPC_GHOST + h.hero == entry)
++                return &h;
++        return nullptr;
++    }
++
++    struct BossSpawn { uint32 guid; float x, y, z, o; };
++    std::unordered_map<uint32, BossSpawn> s_bosses;         // by the hero's number
++
++    struct Visit { ObjectGuid ghost; uint32 wait = 0; bool done = false; };
++    std::mutex s_visitsLock;
++    std::unordered_map<uint64, Visit> s_visits;             // by dungeon copy and hero: who has risen there
++
++    uint64 VisitKey(Map const* map, uint32 hero) { return (uint64(map->GetInstanceId()) << 8) | hero; }
++
++    bool HeroAlive(Player const* p) { return p && p->IsInWorld() && p->IsAlive() && !p->IsGameMaster(); }
++}
++
++// ------------------------------------------------------------------ a ring on the ground
++struct npc_ghost_ringAI : public ScriptedAI
++{
++    npc_ghost_ringAI(Creature* creature) : ScriptedAI(creature) { Reset(); }
++
++    ObjectGuid m_ghost;
++    uint32 m_hero = 0;
++    uint32 m_time = 0;
++    uint32 m_tick = 0;
++    bool m_cast = false, m_landed = false;
++
++    void Reset() override {}
++    void AttackStart(Unit*) override {}
++    void MoveInLineOfSight(Unit*) override {}
++    void EnterEvadeMode() override {}
++
++    void UpdateAI(uint32 const diff) override
++    {
++        if (!m_ghost)
++            return;
++        Creature* ghost = m_creature->GetMap()->GetCreature(m_ghost);
++        Unit* target = ghost ? ghost->GetVictim() : nullptr;
++        if (!ghost || !ghost->IsAlive() || (!target && !m_landed))
++        {
++            m_creature->ForcedDespawn();
++            return;
++        }
++        if (!m_cast)                                        // one beat after it came, so the client knows it
++        {
++            m_cast = true;
++            if (m_creature->CastSpell(target, SPELL_STOMP, TRIGGERED_NONE) != SPELL_CAST_OK)
++            {
++                sLog.outError("Zelda ghosts: a ring could not be shown, it does nothing");
++                m_creature->ForcedDespawn();                // never a blow without its warning
++            }
++            return;
++        }
++        m_time += diff;
++        float const radius = m_creature->GetCombatReach() + 6.0f;
++        if (!m_landed)
++        {
++            if (m_time < RING_MS)
++                return;
++            m_landed = true;
++            m_time = m_tick = 0;
++            m_creature->InterruptNonMeleeSpells(false);
++            bool const light = m_hero == HERO_UTHER;
++            if (light)
++                m_creature->CastSpell(m_creature, SPELL_HOLY_GROUND, TRIGGERED_OLD_TRIGGERED);
++            else
++                ZeldaGroundShake(m_creature);
++            for (Player* hero : Inside(radius))
++                ZeldaGhostHit(ghost, hero, light ? SPELL_HOLY_GROUND : SPELL_STOMP, light ? 0.6f : 0.8f,
++                              light ? SPELL_SCHOOL_MASK_HOLY : SPELL_SCHOOL_MASK_NORMAL, false, !light, true);
++            if (!light)
++                m_creature->ForcedDespawn(1500);
++            return;
++        }
++        if (m_hero != HERO_UTHER)
++            return;
++        if (m_time >= 8000)
++        {
++            m_creature->ForcedDespawn();
++            return;
++        }
++        if ((m_tick += diff) < 1000)
++            return;
++        m_tick = 0;
++        for (Player* hero : Inside(radius - 0.5f))
++            ZeldaGhostHit(ghost, hero, SPELL_HOLY_GROUND, 0.11f, SPELL_SCHOOL_MASK_HOLY, false, false, false);
++    }
++
++    std::vector<Player*> Inside(float radius) const
++    {
++        std::vector<Player*> in;
++        for (auto const& ref : m_creature->GetMap()->GetPlayers())
++        {
++            Player* p = ref.getSource();
++            if (!HeroAlive(p))
++                continue;
++            float const dx = p->GetPositionX() - m_creature->GetPositionX(), dy = p->GetPositionY() - m_creature->GetPositionY();
++            if (dx * dx + dy * dy <= radius * radius && std::fabs(p->GetPositionZ() - m_creature->GetPositionZ()) < 6.0f)
++                in.push_back(p);
++        }
++        return in;
++    }
++};
++
++// ------------------------------------------------------------------ the ghosts
++struct npc_hero_ghostAI : public ScriptedAI
++{
++    npc_hero_ghostAI(Creature* creature) : ScriptedAI(creature), m_def(HeroOf(creature->GetEntry()))
++    {
++        Reset();
++    }
++
++    enum Mode { MODE_TELLS, MODE_WAITS, MODE_FIGHTS, MODE_BEATEN };
++    enum Step { STEP_NONE, STEP_AIM, STEP_FLY, STEP_WHIRL_UP, STEP_WHIRL, STEP_CALL, STEP_PRAY };
++
++    GhostHero const* m_def;
++    Mode m_mode = MODE_TELLS;
++    uint32 m_clock = 1500;                                  // until the next line
++    uint32 m_line = 0;
++    ObjectGuid m_challenger;
++    bool m_test = false;                                    // called by .zghost: no card
++
++    Step m_step = STEP_NONE;
++    uint32 m_time = 0, m_tick = 0;
++    uint32 m_next = 6000;                                   // until the next move of his own
++    uint32 m_rings = 0;
++    uint32 m_fury = 0;
++    uint32 m_hurt = 0;
++    bool m_prayed = false, m_whirlNext = false;
++    float m_x = 0, m_y = 0, m_z = 0;
++    std::vector<ObjectGuid> m_ringGuids;
++
++    Player* Challenger() const { return m_creature->GetMap()->GetPlayer(m_challenger); }
++    void Say(char const* text) { m_creature->MonsterSay(text, LANG_UNIVERSAL); }
++
++    void Look()
++    {
++        if (!m_creature->HasAura(SPELL_GHOST_LOOK))
++            m_creature->CastSpell(m_creature, SPELL_GHOST_LOOK, TRIGGERED_OLD_TRIGGERED);
++        if (m_def && !m_creature->HasAura(m_def->hands))
++            m_creature->CastSpell(m_creature, m_def->hands, TRIGGERED_OLD_TRIGGERED);
++    }
++
++    void Peace()
++    {
++        m_creature->setFaction(35);
++        m_creature->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
++    }
++
++    void Reset() override
++    {
++        StepOver(false);
++        for (; m_fury; --m_fury)
++            m_creature->ApplyAttackTimePercentMod(BASE_ATTACK, 20.0f, false);
++        m_next = 6000;
++        m_hurt = 0;
++        m_prayed = m_whirlNext = false;
++        SetCombatMovement(true);
++    }
++
++    void ClearRings()
++    {
++        for (ObjectGuid const& guid : m_ringGuids)
++            if (Creature* ring = m_creature->GetMap()->GetCreature(guid))
++                ring->ForcedDespawn();
++        m_ringGuids.clear();
++    }
++
++    void StartFight(Player* player)
++    {
++        if (!m_def || m_mode == MODE_FIGHTS || m_mode == MODE_BEATEN || !HeroAlive(player))
++            return;
++        m_mode = MODE_FIGHTS;
++        m_challenger = player->GetObjectGuid();
++        Reset();
++        m_creature->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
++        m_creature->setFaction(14);
++        m_creature->SetHealth(m_creature->GetMaxHealth());
++        Say(m_def->fight);
++        m_creature->PlaySpellVisual(KIT_ROAR);
++        AttackStart(player);
++    }
++
++    void EnterEvadeMode() override
++    {
++        if (m_mode == MODE_BEATEN)
++            return;
++        ClearRings();
++        if (m_mode == MODE_FIGHTS)
++            m_mode = MODE_WAITS;
++        ScriptedAI::EnterEvadeMode();
++        Peace();
++        Look();
++    }
++
++    void JustReachedHome() override { Look(); }
++
++    void KilledUnit(Unit* victim) override
++    {
++        if (m_def && victim->IsPlayer())
++            Say(m_def->lost);
++    }
++
++    void DamageTaken(Unit* /*dealer*/, uint32& damage, DamageEffectType /*type*/, SpellEntry const* /*spell*/) override
++    {
++        if (m_mode != MODE_FIGHTS)
++        {
++            damage = 0;
++            return;
++        }
++        m_hurt += damage;
++        if (damage < m_creature->GetHealth())
++            return;
++        damage = m_creature->GetHealth() > 1 ? m_creature->GetHealth() - 1 : 0;     // a ghost does not die again
++        m_mode = MODE_BEATEN;
++        m_clock = 0;
++        m_line = 0;
++    }
++
++    // he gives up: the fight is over for everyone, and he stays a moment longer
++    void Beaten(uint32 diff)
++    {
++        if (m_line == 0)
++        {
++            m_line = 1;
++            ClearRings();
++            Reset();
++            m_creature->InterruptNonMeleeSpells(false);
++            m_creature->RemoveAllAuras();
++            m_creature->CombatStop(true);
++            m_creature->GetMotionMaster()->Clear(false, true);
++            m_creature->GetMotionMaster()->MoveIdle();
++            m_creature->StopMoving();
++            m_creature->setFaction(35);
++            m_creature->RemoveFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
++            Look();
++            m_clock = 1500;
++            if (Player* hero = Challenger())
++                m_creature->SetFacingToObject(hero);
++            return;
++        }
++        if (m_clock > diff)
++        {
++            m_clock -= diff;
++            return;
++        }
++        Player* hero = Challenger();
++        switch (m_line++)
++        {
++            case 1:
++                if (hero)
++                    m_creature->SetFacingToObject(hero);
++                m_creature->HandleEmote(EMOTE_ONESHOT_BOW);
++                Say(m_def->beaten);
++                m_clock = 4000;
++                break;
++            case 2:
++                m_clock = 7000;
++                if (m_test && hero)
++                    ChatHandler(hero).SendSysMessage("This was a test, so there is no card.");
++                else if (HeroAlive(hero) && !ZeldaHasCard(hero, CARD_HEROES + m_def->hero))
++                {
++                    Say(m_def->card);
++                    ZeldaCardFromGhost(hero, m_creature, CARD_HEROES + m_def->hero);
++                }
++                break;
++            default:
++            {
++                std::lock_guard<std::mutex> lock(s_visitsLock);
++                s_visits[VisitKey(m_creature->GetMap(), m_def->hero)].done = !m_test;
++                m_creature->ForcedDespawn(500);
++                m_clock = 60000;
++                break;
++            }
++        }
++    }
++
++    // ---------------------------------------------------------------- his own moves
++    void Ring(float x, float y, float z)
++    {
++        Creature* ring = m_creature->SummonCreature(NPC_RING, x, y, z, 0.0f, TEMPSPAWN_TIMED_DESPAWN, 15000);
++        if (!ring)
++            return;
++        ring->SetFloatValue(UNIT_FIELD_COMBATREACH, m_def->ring);
++        ring->setFaction(14);
++        if (npc_ghost_ringAI* ai = dynamic_cast<npc_ghost_ringAI*>(ring->AI()))
++        {
++            ai->m_ghost = m_creature->GetObjectGuid();
++            ai->m_hero = m_def->hero;
++        }
++        m_ringGuids.push_back(ring->GetObjectGuid());
++        if (m_ringGuids.size() > 12)
++            m_ringGuids.erase(m_ringGuids.begin());
++    }
++
++    void Stand()
++    {
++        SetCombatMovement(false);
++        m_creature->GetMotionMaster()->Clear(false, true);
++        m_creature->GetMotionMaster()->MoveIdle();
++        m_creature->StopMoving();
++    }
++
++    void Chase()
++    {
++        SetCombatMovement(true);
++        if (Unit* victim = m_creature->GetVictim())
++        {
++            m_creature->GetMotionMaster()->Clear(false, true);
++            m_creature->GetMotionMaster()->MoveChase(victim);
++        }
++    }
++
++    void Begin(Step step, uint32 holdMs)
++    {
++        m_step = step;
++        m_time = m_tick = 0;
++        ZeldaBossHold(m_creature, holdMs);                  // no string and no side steps meanwhile
++    }
++
++    // whatever he was doing is over; winded: he has to catch his breath, the hero's opening
++    void StepOver(bool winded)
++    {
++        Step const was = m_step;
++        m_step = STEP_NONE;
++        if (was == STEP_NONE)
++            return;
++        m_creature->RemoveAurasDueToSpell(SPELL_WHIRL);
++        m_creature->RemoveAurasDueToSpell(SPELL_PRAYER);
++        m_creature->RemoveAurasDueToSpell(SPELL_WINDUP_GLOW);
++        m_creature->SetSpeedRate(MOVE_RUN, m_creature->GetCreatureInfo()->SpeedRun);
++        m_creature->setAttackTimer(BASE_ATTACK, std::max<uint32>(m_creature->getAttackTimer(BASE_ATTACK), 1200));
++        if (m_mode != MODE_FIGHTS)
++            return;
++        Chase();
++        if (winded)
++            ZeldaPutAura(m_creature, m_creature, SPELL_WINDED, 2500);
++        ZeldaBossHold(m_creature, winded ? 3000 : 1200);
++        uint32 const base = m_def->hero == HERO_GROM ? 11000 - 1500 * m_fury : 12000;
++        m_next = base + urand(0, 3000);
++    }
++
++    bool StartMove(Player* hero)
++    {
++        float const d = m_creature->GetDistance(hero);
++        switch (m_def->hero)
++        {
++            case HERO_GROM:
++            {
++                if (m_whirlNext && d < 12.0f)
++                {
++                    m_whirlNext = false;
++                    Begin(STEP_WHIRL_UP, 8000);
++                    Stand();
++                    m_creature->MonsterYell("Taste my axe!", LANG_UNIVERSAL);
++                    ZeldaPutAura(m_creature, m_creature, SPELL_WHIRL, 5000);
++                    return true;
++                }
++                if (d > 28.0f || !m_creature->IsWithinLOSInMap(hero))
++                    return false;
++                m_whirlNext = true;
++                Begin(STEP_AIM, 4000);
++                Stand();
++                m_creature->SetFacingToObject(hero);
++                m_x = hero->GetPositionX(); m_y = hero->GetPositionY(); m_z = hero->GetPositionZ();
++                hero->UpdateGroundPositionZ(m_x, m_y, m_z);
++                Ring(m_x, m_y, m_z);
++                m_creature->CastSpell(m_creature, SPELL_WINDUP_GLOW, TRIGGERED_OLD_TRIGGERED);
++                m_creature->HandleEmote(EMOTE_ONESHOT_BATTLEROAR);
++                return true;
++            }
++            case HERO_UTHER:
++            {
++                float const health = m_creature->GetHealthPercent();
++                if (!m_prayed && health <= 40.0f)
++                {
++                    m_prayed = true;
++                    Begin(STEP_PRAY, 7000);
++                    Stand();
++                    m_hurt = 0;
++                    Say("Light, give me strength!");
++                    ZeldaPutAura(m_creature, m_creature, SPELL_PRAYER, 4200);
++                    ChatHandler(hero).PSendSysMessage("ZCAST:%s;%s;%u", m_creature->GetName(), "Prayer", 4000u);
++                    hero->GetSession()->SendAreaTriggerMessage("|cffffd040%s is healing himself - hit him hard to stop it!|r", m_creature->GetName());
++                    return true;
++                }
++                Begin(STEP_CALL, 5000);
++                Stand();
++                m_creature->SetFacingToObject(hero);
++                m_creature->PlaySpellVisual(KIT_HOLY_CAST);
++                m_rings = health > 60.0f ? 1 : health > 30.0f ? 2 : 3;
++                m_tick = 900;                               // the first one at once
++                return true;
++            }
++            default:
++                return false;
++        }
++    }
++
++    // through the air onto the ring, in a high arc
++    void Leap()
++    {
++        float const sx = m_creature->GetPositionX(), sy = m_creature->GetPositionY(), sz = m_creature->GetPositionZ();
++        float dx = m_x - sx, dy = m_y - sy;
++        float const d = std::max(0.1f, std::sqrt(dx * dx + dy * dy));
++        float const share = d > 3.0f ? (d - 1.5f) / d : 0.3f;     // he lands just before the middle of the ring
++        dx *= share; dy *= share;
++        float ez = m_z;
++        m_creature->UpdateAllowedPositionZ(sx + dx, sy + dy, ez);
++        if (std::fabs(ez - m_z) > 3.0f)
++            ez = m_z;
++        Movement::PointsArray path;
++        path.push_back(G3D::Vector3(sx, sy, sz));
++        float length = 0.0f;
++        for (int i = 1; i <= 8; ++i)
++        {
++            float const t = float(i) / 8.0f;
++            G3D::Vector3 const p(sx + dx * t, sy + dy * t, sz + (ez - sz) * t + 4.0f * (2.5f + d * 0.08f) * t * (1.0f - t));
++            length += (p - path.back()).length();
++            path.push_back(p);
++        }
++        Movement::MoveSplineInit init(*m_creature);
++        init.MovebyPath(path);
++        init.SetFly();
++        init.SetVelocity(length / 0.5f);
++        init.Launch();
++        m_creature->PlaySpellVisual(KIT_SMASH);
++    }
++
++    void StepOn(uint32 diff, Player* hero)
++    {
++        m_time += diff;
++        m_tick += diff;
++        m_creature->setAttackTimer(BASE_ATTACK, std::max<uint32>(m_creature->getAttackTimer(BASE_ATTACK), 800));
++        switch (m_step)
++        {
++            case STEP_AIM:
++                if (m_time >= 1150)
++                {
++                    Leap();
++                    m_step = STEP_FLY;
++                    m_time = 0;
++                }
++                break;
++            case STEP_FLY:
++                if (m_time >= 900)
++                    StepOver(false);
++                break;
++            case STEP_WHIRL_UP:                             // one second on the spot, then he comes
++                if (m_time >= 1000)
++                {
++                    m_step = STEP_WHIRL;
++                    m_time = m_tick = 0;
++                    Chase();
++                    m_creature->SetSpeedRate(MOVE_RUN, 0.85f);
++                }
++                break;
++            case STEP_WHIRL:
++                if (m_tick >= 600)
++                {
++                    m_tick = 0;
++                    for (auto const& ref : m_creature->GetMap()->GetPlayers())
++                        if (Player* p = ref.getSource())
++                            if (HeroAlive(p) && m_creature->IsWithinCombatDistInMap(p, 2.5f))
++                                ZeldaGhostHit(m_creature, p, SPELL_WHIRL, 0.3f, SPELL_SCHOOL_MASK_NORMAL, true, false, true);
++                }
++                if (m_time >= 3800)
++                    StepOver(true);
++                break;
++            case STEP_CALL:
++                if (m_rings && m_tick >= 900)
++                {
++                    m_tick = 0;
++                    --m_rings;
++                    float x = hero->GetPositionX(), y = hero->GetPositionY(), z = hero->GetPositionZ();
++                    hero->UpdateGroundPositionZ(x, y, z);
++                    Ring(x, y, z);
++                }
++                else if (!m_rings && m_tick >= 1000)
++                    StepOver(false);
++                break;
++            case STEP_PRAY:
++            {
++                uint32 const need = m_creature->GetMaxHealth() / 25;        // 4% of his health in four seconds
++                if (m_hurt >= need || !m_creature->HasAura(SPELL_PRAYER))
++                {
++                    ChatHandler(hero).PSendSysMessage("ZCAST:%s;;0", m_creature->GetName());
++                    hero->GetSession()->SendAreaTriggerMessage("|cff66ccffYou broke the prayer - strike now!|r");
++                    StepOver(true);
++                }
++                else if (m_time >= 4000)
++                {
++                    ChatHandler(hero).PSendSysMessage("ZCAST:%s;;0", m_creature->GetName());
++                    m_creature->SetHealth(std::min(m_creature->GetMaxHealth(), m_creature->GetHealth() + m_creature->GetMaxHealth() / 5));
++                    m_creature->PlaySpellVisual(KIT_HEALED);
++                    StepOver(false);
++                }
++                break;
++            }
++            default:
++                break;
++        }
++    }
++
++    void Fury()
++    {
++        if (m_def->hero != HERO_GROM || m_fury >= 2 || m_creature->GetHealthPercent() > (m_fury ? 33.0f : 66.0f))
++            return;
++        ++m_fury;
++        m_creature->ApplyAttackTimePercentMod(BASE_ATTACK, 20.0f, true);
++        m_creature->PlaySpellVisual(KIT_ROAR);
++        m_creature->MonsterYell(m_fury == 1 ? "My blood is boiling!" : "For the Warsong!", LANG_UNIVERSAL);
++    }
++
++    void UpdateAI(uint32 const diff) override
++    {
++        if (!m_def)
++            return;
++        if (m_mode == MODE_BEATEN)
++            return Beaten(diff);
++        if (m_mode == MODE_TELLS)
++        {
++            if (m_clock > diff)
++            {
++                m_clock -= diff;
++                return;
++            }
++            Look();
++            if (Player* hero = Challenger())
++                if (HeroAlive(hero) && m_creature->IsWithinDistInMap(hero, 60.0f))
++                    m_creature->SetFacingToObject(hero);
++            bool const again = m_line == 0 && Challenger() && !m_test && ZeldaHasCard(Challenger(), CARD_HEROES + m_def->hero);
++            if (again)
++                m_line = m_def->life.size();
++            Say(again ? m_def->again : m_def->life[m_line]);
++            m_creature->HandleEmote(EMOTE_ONESHOT_TALK);
++            m_clock = 5500;
++            if (++m_line >= m_def->life.size())
++                m_mode = MODE_WAITS;
++            return;
++        }
++        if (m_mode != MODE_FIGHTS)
++            return;
++        if (!m_creature->SelectHostileTarget() || !m_creature->GetVictim())
++            return;
++        float hx, hy, hz;
++        m_creature->GetRespawnCoord(hx, hy, hz);
++        if (m_creature->GetDistance(hx, hy, hz) > 60.0f)
++            return EnterEvadeMode();
++        Player* hero = m_creature->GetVictim()->IsPlayer() ? static_cast<Player*>(m_creature->GetVictim()) : Challenger();
++        if (!HeroAlive(hero))
++            return;
++        // staggered or winded: whatever he had begun is broken off
++        if (m_creature->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL))
++        {
++            if (m_step == STEP_PRAY)
++                m_creature->RemoveAurasDueToSpell(SPELL_PRAYER);     // the next step tells the hero
++            else if (m_step != STEP_NONE && m_step != STEP_FLY)
++                StepOver(false);
++        }
++        if (m_step != STEP_NONE)
++            return StepOn(diff, hero);
++        Fury();
++        m_next = m_next > diff ? m_next - diff : 0;
++        if (!m_next && ZeldaBossFree(m_creature))
++        {
++            if (StartMove(hero))
++                return;
++            m_next = 1000;
++        }
++        DoMeleeAttackIfReady();
++    }
++};
++
++UnitAI* GetAI_npc_hero_ghost(Creature* creature) { return new npc_hero_ghostAI(creature); }
++UnitAI* GetAI_npc_ghost_ring(Creature* creature) { return new npc_ghost_ringAI(creature); }
++
++static bool GossipHello_npc_hero_ghost(Player* player, Creature* creature)
++{
++    GhostHero const* def = HeroOf(creature->GetEntry());
++    if (!def)
++        return false;
++    player->ADD_GOSSIP_ITEM(GOSSIP_ICON_BATTLE, "I am ready. Fight me!", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
++    player->ADD_GOSSIP_ITEM(GOSSIP_ICON_CHAT, "Tell me about your life.", GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
++    player->SEND_GOSSIP_MENU(TEXT_FIRST + def->hero + (ZeldaHasCard(player, CARD_HEROES + def->hero) ? 10 : 0), creature->GetObjectGuid());
++    return true;
++}
++
++static bool GossipSelect_npc_hero_ghost(Player* player, Creature* creature, uint32 /*sender*/, uint32 action)
++{
++    player->CLOSE_GOSSIP_MENU();
++    npc_hero_ghostAI* ai = dynamic_cast<npc_hero_ghostAI*>(creature->AI());
++    if (!ai || ai->m_mode == npc_hero_ghostAI::MODE_BEATEN)
++        return true;
++    if (action == GOSSIP_ACTION_INFO_DEF + 1)
++        ai->StartFight(player);
++    else if (ai->m_mode == npc_hero_ghostAI::MODE_WAITS)
++    {
++        ai->m_mode = npc_hero_ghostAI::MODE_TELLS;
++        ai->m_line = 1;
++        ai->m_clock = 300;
++    }
++    return true;
++}
++
++static Creature* Raise(Player* player, GhostHero const& def, float x, float y, float z, float o, bool test)
++{
++    Creature* ghost = player->SummonCreature(NPC_GHOST + def.hero, x, y, z, o, TEMPSPAWN_MANUAL_DESPAWN, 0);
++    if (!ghost)
++        return nullptr;
++    ghost->SelectLevel(std::min<uint32>(62, std::max<uint32>(56, player->GetLevel() + 1)));
++    if (!ghost->GetMap()->IsDungeon())                      // a test in the open: the same health as in the dungeon
++        ghost->SetMaxHealth(uint32(ghost->GetMaxHealth() * 0.65f));
++    ghost->SetHealth(ghost->GetMaxHealth());
++    ghost->setFaction(35);
++    if (npc_hero_ghostAI* ai = dynamic_cast<npc_hero_ghostAI*>(ghost->AI()))
++    {
++        ai->m_challenger = player->GetObjectGuid();
++        ai->m_test = test;
++        ai->Look();
++    }
++    sLog.outString("Zelda ghosts: %s rises for %s, level %u, %u health%s", ghost->GetName(), player->GetName(), ghost->GetLevel(), ghost->GetMaxHealth(), test ? " (test)" : "");
++    return ghost;
++}
++
++void ZeldaLoadGhosts()
++{
++    s_bosses.clear();
++    for (GhostHero const& def : s_heroes)
++        if (auto result = WorldDatabase.PQuery("SELECT `guid`, `position_x`, `position_y`, `position_z`, `orientation` FROM `creature` WHERE `id` = '%u' AND `map` = '%u' LIMIT 1", def.boss, def.map))
++        {
++            Field* f = result->Fetch();
++            s_bosses[def.hero] = { f[0].GetUInt32(), f[1].GetFloat(), f[2].GetFloat(), f[3].GetFloat(), f[4].GetFloat() };
++        }
++    sLog.outString(">> Zelda: %u heroes' ghosts wait behind the last bosses", uint32(s_bosses.size()));
++}
++
++void ZeldaGhostsUpdate(Player* player, uint32 diff)
++{
++    static bool const on = sConfig.GetBoolDefault("Zelda.HeroGhosts", true);
++    if (!on || !HeroAlive(player) || player->IsBeingTeleported() || !player->GetMap()->IsDungeon() || player->IsInCombat())
++        return;
++    Map* map = player->GetMap();
++    for (GhostHero const& def : s_heroes)
++    {
++        if (def.map != map->GetId())
++            continue;
++        auto const spot = s_bosses.find(def.hero);
++        if (spot == s_bosses.end() || player->GetDistance(spot->second.x, spot->second.y, spot->second.z) > 70.0f)
++            continue;
++        uint64 const key = VisitKey(map, def.hero);
++        {
++            std::lock_guard<std::mutex> lock(s_visitsLock);
++            Visit& visit = s_visits[key];
++            if (visit.done || (visit.ghost && map->GetCreature(visit.ghost)))
++                continue;
++            Creature* boss = map->GetCreature(spot->second.guid);
++            bool const dead = boss ? !boss->IsAlive() : map->GetPersistentState()->GetCreatureRespawnTime(spot->second.guid) > time(nullptr);
++            if (!dead)
++            {
++                visit.wait = 0;
++                continue;
++            }
++            if ((visit.wait += diff) < WAIT_AFTER_BOSS_MS)
++                continue;
++            visit.wait = 0;
++        }
++        if (Creature* ghost = Raise(player, def, spot->second.x, spot->second.y, spot->second.z, spot->second.o, false))
++        {
++            std::lock_guard<std::mutex> lock(s_visitsLock);
++            s_visits[key].ghost = ghost->GetObjectGuid();
++            player->GetSession()->SendAreaTriggerMessage("|cff8cb9ffA ghost rises where the last enemy fell...|r");
++        }
++    }
++}
++
++// TEST, goes out again after it: ".zghost grom", ".zghost uther", ".zghost off"
++bool ChatHandler::HandleZeldaGhostCommand(char* args)
++{
++    Player* player = m_session->GetPlayer();
++    std::string const who = args ? args : "";
++    static std::unordered_map<uint32, ObjectGuid> s_tests;
++    ObjectGuid& last = s_tests[player->GetGUIDLow()];
++    if (Creature* old = last ? player->GetMap()->GetCreature(last) : nullptr)
++        old->ForcedDespawn();
++    last.Clear();
++    uint32 const hero = who.find("grom") == 0 ? HERO_GROM : who.find("uther") == 0 ? HERO_UTHER : 0;
++    GhostHero const* def = hero ? HeroOf(NPC_GHOST + hero) : nullptr;
++    if (!def)
++    {
++        SendSysMessage("Type .zghost grom, .zghost uther or .zghost off.");
++        return true;
++    }
++    float x, y, z;
++    player->GetClosePoint(x, y, z, 1.0f, 8.0f, 0.0f);
++    if (Creature* ghost = Raise(player, *def, x, y, z, player->GetOrientation() + M_PI_F, true))
++        last = ghost->GetObjectGuid();
++    return true;
++}
++
++void AddSC_zelda_ghosts()
++{
++    Script* pNewScript = new Script;
++    pNewScript->Name = "npc_hero_ghost";
++    pNewScript->GetAI = &GetAI_npc_hero_ghost;
++    pNewScript->pGossipHello = &GossipHello_npc_hero_ghost;
++    pNewScript->pGossipSelect = &GossipSelect_npc_hero_ghost;
++    pNewScript->RegisterSelf();
++
++    pNewScript = new Script;
++    pNewScript->Name = "npc_ghost_ring";
++    pNewScript->GetAI = &GetAI_npc_ghost_ring;
++    pNewScript->RegisterSelf();
++}
 diff --git a/src/game/AI/ScriptDevAI/system/ScriptLoader.cpp b/src/game/AI/ScriptDevAI/system/ScriptLoader.cpp
-index d4e75252f..5bbe70c5e 100644
+index d4e75252f..691d4c79f 100644
 --- a/src/game/AI/ScriptDevAI/system/ScriptLoader.cpp
 +++ b/src/game/AI/ScriptDevAI/system/ScriptLoader.cpp
-@@ -26,6 +26,7 @@ extern void AddSC_npc_professions();
+@@ -26,6 +26,8 @@ extern void AddSC_npc_professions();
  extern void AddSC_npcs_special();
  extern void AddSC_spell_scripts();
  extern void AddSC_world_map_scripts();
 +extern void AddSC_zelda_companions();
++extern void AddSC_zelda_ghosts();
  extern void AddSC_war_effort();
  extern void AddSC_scourge_invasion();
  extern void AddSC_lunar_festival();
-@@ -231,6 +232,7 @@ void AddScripts()
+@@ -231,6 +233,8 @@ void AddScripts()
      AddSC_npcs_special();
      AddSC_spell_scripts();
      AddSC_world_map_scripts();
 +    AddSC_zelda_companions();
++    AddSC_zelda_ghosts();
      AddSC_war_effort();
      AddSC_scourge_invasion();
      AddSC_lunar_festival();
@@ -2164,10 +2986,10 @@ index a52867619..810d9d3f2 100644
      // end battleground or set respawn timer
      if (winner)
 diff --git a/src/game/Chat/Chat.cpp b/src/game/Chat/Chat.cpp
-index ffa25ba3d..ae3e842db 100644
+index ffa25ba3d..c0c5160a2 100644
 --- a/src/game/Chat/Chat.cpp
 +++ b/src/game/Chat/Chat.cpp
-@@ -962,6 +962,32 @@ ChatCommand* ChatHandler::getCommandTable()
+@@ -962,6 +962,33 @@ ChatCommand* ChatHandler::getCommandTable()
          { "revive",         SEC_ADMINISTRATOR,  true,  &ChatHandler::HandleReviveCommand,              "", nullptr },
          { "dismount",       SEC_PLAYER,         false, &ChatHandler::HandleDismountCommand,            "", nullptr },
          { "gps",            SEC_MODERATOR,      false, &ChatHandler::HandleGPSCommand,                 "", nullptr },
@@ -2197,14 +3019,15 @@ index ffa25ba3d..ae3e842db 100644
 +        { "zprof",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaProfessionCommand,     "", nullptr },
 +        { "zshop",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaShopCommand,           "", nullptr },
 +        { "zcard",          SEC_PLAYER,         false, &ChatHandler::HandleZeldaCardCommand,           "", nullptr },
++        { "zghost",         SEC_PLAYER,         false, &ChatHandler::HandleZeldaGhostCommand,          "", nullptr },   // TEST
          { "guid",           SEC_GAMEMASTER,     false, &ChatHandler::HandleGUIDCommand,                "", nullptr },
          { "help",           SEC_PLAYER,         true,  &ChatHandler::HandleHelpCommand,                "", nullptr },
          { "itemmove",       SEC_GAMEMASTER,     false, &ChatHandler::HandleItemMoveCommand,            "", nullptr },
 diff --git a/src/game/Chat/Chat.h b/src/game/Chat/Chat.h
-index 00fde0a85..bb8716152 100644
+index 00fde0a85..4d13de55b 100644
 --- a/src/game/Chat/Chat.h
 +++ b/src/game/Chat/Chat.h
-@@ -679,6 +679,33 @@ class ChatHandler
+@@ -679,6 +679,34 @@ class ChatHandler
          bool HandleAnnounceCommand(char* args);
          bool HandleNotifyCommand(char* args);
          bool HandleGPSCommand(char* args);
@@ -2235,6 +3058,7 @@ index 00fde0a85..bb8716152 100644
 +        bool HandleZeldaProfessionCommand(char* args);
 +        bool HandleZeldaShopCommand(char* args);
 +        bool HandleZeldaCardCommand(char* args);
++        bool HandleZeldaGhostCommand(char* args);   // TEST
          bool HandleTaxiCheatCommand(char* args);
          bool HandleWhispersCommand(char* args);
          bool HandleWhisperRestrictionCommand(char* args);
@@ -2281,10 +3105,10 @@ index b94694c8b..f94526838 100644
              if (flagged)                            // Already flagged
 diff --git a/src/game/Chat/ZeldaCards.cpp b/src/game/Chat/ZeldaCards.cpp
 new file mode 100644
-index 000000000..17d2a255d
+index 000000000..c28f9d121
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCards.cpp
-@@ -0,0 +1,850 @@
+@@ -0,0 +1,862 @@
 +/*
 + * Zelda of Warcraft: the Darkmoon cards and Moon Battle (user, 2026-12-27). Professor Thaddeus Paleo keeps the hero's cards,
 + * not the bags: his window (ZeldaHUD/cards.lua) shows all 72 with hints for the missing ones, the hero's deck, and who to
@@ -2664,7 +3488,7 @@ index 000000000..17d2a255d
 +}
 +
 +// the card flies up out of its chest, turning, its face to the hero (content/build_card_models.py); then it goes by itself
-+static void CardFlies(Player* player, GameObject* chest, uint32 card)
++static void CardFlies(Player* player, WorldObject* chest, uint32 card)
 +{
 +    Map* map = chest->GetMap();
 +    GameObject* fly = GameObject::CreateGameObject(CARD_FLYING);
@@ -2899,6 +3723,18 @@ index 000000000..17d2a255d
 +bool ZeldaCardBought(Player* player, uint32 card)
 +{
 +    return player && NewCard(player, card);
++}
++
++bool ZeldaCardFromGhost(Player* player, WorldObject* from, uint32 card)
++{
++    if (!On() || !player || !from || !GiveCard(player, card))
++        return false;
++    CardState& state = CardsOf(player);
++    CardFlies(player, from, card);
++    state.opening = card;                                   // the window comes when the card stands in the air (ZeldaCardsUpdate)
++    state.openingFor = CARD_UP_MS;
++    state.openingFrom.Clear();
++    return true;
 +}
 +
 +bool ZeldaCardsHello(Player* player, Creature* who)
@@ -3137,10 +3973,10 @@ index 000000000..17d2a255d
 +}
 diff --git a/src/game/Chat/ZeldaCommands.cpp b/src/game/Chat/ZeldaCommands.cpp
 new file mode 100644
-index 000000000..bba07b42f
+index 000000000..12b73f8fa
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.cpp
-@@ -0,0 +1,11336 @@
+@@ -0,0 +1,11430 @@
 +/*
 + * Zelda of Warcraft: Ocarina of Time style combat moves for players, driven by chat commands that
 + * the client sends from key bindings (any 1.12 client + the ZeldaControls addon, or Benilla).
@@ -5197,6 +6033,7 @@ index 000000000..bba07b42f
 +
 +    ZeldaProfessionUpdate(player);              // the trainer at work for him
 +    ZeldaCardsUpdate(player, diff);             // the hidden card chests
++    ZeldaGhostsUpdate(player, diff);            // the heroes' ghosts behind the last bosses
 +    ZeldaRaidDisarmUpdate(player, state);       // a raid boss throws his weapon away (disarm, stage 3)
 +    ZeldaDaggerUpdate(player, state);           // dagger mode (disarm, stage 1)
 +    // the dagger's stats count while it is the weapon (Zelda.DaggerStatsAlways: with a sword in hand too)
@@ -8608,6 +9445,8 @@ index 000000000..bba07b42f
 +        CreatureInfo const* info = creature->GetCreatureInfo();
 +        if (creature->GetEntry() == 639)                // Edwin VanCleef: a boss wherever he stands
 +            return Threat::Boss;
++        if (creature->GetEntry() > 191010 && creature->GetEntry() <= 191018)     // a hero's ghost
++            return Threat::Boss;
 +        if (creature->IsWorldBoss() || info->Rank == CREATURE_ELITE_WORLDBOSS)
 +            return Threat::Boss;
 +        if (info->Rank == CREATURE_ELITE_ELITE || info->Rank == CREATURE_ELITE_RAREELITE)
@@ -8888,6 +9727,42 @@ index 000000000..bba07b42f
 +    }
 +}
 +
++// a boss busy with a move of his own (the heroes' ghosts): no string, no footwork until then
++namespace
++{
++    std::mutex s_holdsLock;
++    std::unordered_map<uint64, uint32> s_holds;
++}
++
++void ZeldaBossHold(Creature* boss, uint32 ms)
++{
++    std::lock_guard<std::mutex> lock(s_holdsLock);
++    if (s_holds.size() > 200)
++        s_holds.clear();
++    s_holds[boss->GetObjectGuid().GetRawValue()] = WorldTimer::getMSTime() + ms;
++}
++
++static uint32 ZeldaBossHeld(Unit const* boss)
++{
++    std::lock_guard<std::mutex> lock(s_holdsLock);
++    auto const found = s_holds.find(boss->GetObjectGuid().GetRawValue());
++    uint32 const now = WorldTimer::getMSTime();
++    return found != s_holds.end() && found->second > now ? found->second - now : 0;
++}
++
++bool ZeldaBossFree(Creature* boss)
++{
++    {
++        std::lock_guard<std::mutex> lock(s_stringsLock);
++        if (s_strings.count(boss->GetObjectGuid().GetRawValue()))
++            return false;
++    }
++    return !ZeldaBossHeld(boss) && !boss->IsNonMeleeSpellCasted(false) && !ZeldaStepping(boss) && !boss->HasAura(40063 /* FLURRY_RUSH_HOLD */) &&
++           !boss->HasAura(40067 /* COUNTER_GUARD */) && !boss->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL);
++}
++
++void ZeldaPutAura(Unit* target, Unit* caster, uint32 spellId, int32 ms) { ZeldaForceAura(target, caster, spellId, ms); }
++
 +static void ZeldaEnemyMechanics(Player* player, ZeldaState& state)
 +{
 +    static bool const on = sConfig.GetBoolDefault("Zelda.HeavyBlows", true);
@@ -8970,6 +9845,11 @@ index 000000000..bba07b42f
 +            itr->second = now + urand(between.first, between.second);
 +        if (now < itr->second)
 +            continue;
++        if (uint32 const held = ZeldaBossHeld(c))       // a move of his own first
++        {
++            itr->second = now + held;
++            continue;
++        }
 +        if (c->IsNonMeleeSpellCasted(false) || c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL))
 +        {
 +            itr->second = now + (step ? 200 : 1000);
@@ -9962,7 +10842,7 @@ index 000000000..bba07b42f
 +// held in a pose, or busy with something of its own
 +static bool ZeldaFootworkBusy(Creature* c)
 +{
-+    if (c->IsNonMeleeSpellCasted(true) || c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL | UNIT_STAT_ROOT))
++    if (c->IsNonMeleeSpellCasted(true) || c->hasUnitState(UNIT_STAT_CAN_NOT_REACT_OR_LOST_CONTROL | UNIT_STAT_ROOT) || ZeldaBossHeld(c))
 +        return true;
 +    for (uint32 aura : { 40066u /* ENEMY_GUARD */, 40067u /* COUNTER_GUARD */, 40069u /* STAGGER_DOWN */, 40063u /* FLURRY_RUSH_HOLD */, HEAVY_STAGGER, BOSS_WINDED,
 +                         FAIR_WINDUP_GLOW })
@@ -10655,7 +11535,7 @@ index 000000000..bba07b42f
 +{
 +    if (spellId == FAIR_STOMP)
 +    {
-+        if (caster)
++        if (caster && caster->GetEntry() != 191020)     // a ghost's ring settles itself (zelda_ghosts.cpp)
 +        {
 +            ZeldaStompLands(caster);
 +            ZeldaStringEnds(caster, true);
@@ -10789,22 +11669,72 @@ index 000000000..bba07b42f
 +// (STOMP_REACH past the boss's combat reach, the ring the Zelda client draws) takes the blow and is knocked
 +// down - unless he is rolling (the roll's invulnerable moment) or in the air (a jump, a side jump, a backflip).
 +// A raised shield does not stop a stomp.
++void ZeldaGroundShake(Unit* at)
++{
++    WorldPacket data(SMSG_SPELL_GO, 32);
++    data << at->GetPackGUID();
++    data << at->GetPackGUID();
++    data << uint32(STOMP_LANDING_VISUAL);
++    data << uint16(0x0100 | 0x0001);                   // CAST_FLAG_UNKNOWN9 | CAST_FLAG_HIDDEN_COMBATLOG
++    data << uint8(0);                                  // hit targets
++    data << uint8(0);                                  // missed targets
++    data << uint16(0);                                 // TARGET_FLAG_SELF
++    at->SendMessageToSet(data, false);
++}
++
++ZeldaHit ZeldaGhostHit(Creature* boss, Player* hero, uint32 spellId, float part, uint32 schoolMask, bool shieldStops, bool knockdown, bool tell)
++{
++    if (!boss || !hero || !hero->IsAlive() || !boss->CanAttack(hero))
++        return ZeldaHit::Dodged;
++    ZeldaState snapshot;
++    {
++        std::lock_guard<std::mutex> guard(s_statesLock);
++        auto itr = s_states.find(hero->GetGUIDLow());
++        if (itr != s_states.end())
++            snapshot = itr->second;
++    }
++    WorldSession* session = hero->GetSession();
++    bool const airborne = !shieldStops && hero->m_movementInfo.HasMovementFlag(MovementFlags(MOVEFLAG_JUMPING | MOVEFLAG_FALLINGFAR));
++    if (WorldTimer::getMSTime() < snapshot.invulnerableUntil || airborne)
++    {
++        if (tell)
++        {
++            Unit::SendSpellMiss(boss, hero, spellId, SPELL_MISS_DODGE);
++            session->SendAreaTriggerMessage(airborne ? "|cff66ff66Jumped clear!|r" : "|cff66ff66Dodged!|r");
++        }
++        return ZeldaHit::Dodged;
++    }
++    if (shieldStops && snapshot.shield && hero->HasInArc(boss, M_PI_F * 2.0f / 3.0f))
++    {
++        Unit::SendSpellMiss(boss, hero, spellId, SPELL_MISS_BLOCK);
++        ZeldaShieldBlocked(hero);
++        hero->HandleEmoteCommand(EMOTE_ONESHOT_PARRYSHIELD);
++        GuardRage(hero);
++        session->SendAreaTriggerMessage("|cff66ccffBlocked!|r");
++        return ZeldaHit::Blocked;
++    }
++    SpellSchoolMask const mask = SpellSchoolMask(schoolMask);
++    CurveHitScope const curve;
++    uint32 const damage = ToldBlow(boss, hero, part, mask);
++    SpellNonMeleeDamage info(boss, hero, spellId, GetFirstSchoolInMask(mask));
++    uint32 absorb = 0;
++    int32 resist = 0;
++    hero->CalculateDamageAbsorbAndResist(boss, mask, SPELL_DIRECT_DAMAGE, damage, &absorb, &resist, false, false);
++    info.absorb = absorb;
++    info.damage = damage > absorb ? damage - absorb : 0;
++    Unit::SendSpellNonMeleeDamageLog(&info);
++    Unit::DealSpellDamage(boss, &info, true, false);
++    if (knockdown && hero->IsAlive())
++        boss->CastSpell(hero, HEAVY_KNOCKDOWN, TRIGGERED_OLD_TRIGGERED);
++    return ZeldaHit::Landed;
++}
++
 +static void ZeldaStompLands(Unit* caster)
 +{
 +    caster->RemoveAurasDueToSpell(FAIR_WINDUP_GLOW);
 +    for (WeaponAttackType att : { BASE_ATTACK, OFF_ATTACK })
 +        caster->setAttackTimer(att, std::max<uint32>(caster->getAttackTimer(att), 1200));
-+    {
-+        WorldPacket data(SMSG_SPELL_GO, 32);
-+        data << caster->GetPackGUID();
-+        data << caster->GetPackGUID();
-+        data << uint32(STOMP_LANDING_VISUAL);
-+        data << uint16(0x0100 | 0x0001);               // CAST_FLAG_UNKNOWN9 | CAST_FLAG_HIDDEN_COMBATLOG
-+        data << uint8(0);                              // hit targets
-+        data << uint8(0);                              // missed targets
-+        data << uint16(0);                             // TARGET_FLAG_SELF
-+        caster->SendMessageToSet(data, false);
-+    }
++    ZeldaGroundShake(caster);
 +    float const radius = caster->GetCombatReach() + STOMP_REACH;
 +    std::vector<Player*> heroes;
 +    for (auto const& ref : caster->GetMap()->GetPlayers())
@@ -14479,10 +15409,10 @@ index 000000000..bba07b42f
 +}
 diff --git a/src/game/Chat/ZeldaCommands.h b/src/game/Chat/ZeldaCommands.h
 new file mode 100644
-index 000000000..593334bc2
+index 000000000..c3bfa53c2
 --- /dev/null
 +++ b/src/game/Chat/ZeldaCommands.h
-@@ -0,0 +1,437 @@
+@@ -0,0 +1,449 @@
 +#ifndef ZELDA_COMMANDS_H
 +#define ZELDA_COMMANDS_H
 +
@@ -14806,6 +15736,18 @@ index 000000000..593334bc2
 +uint32 ZeldaCardOfItem(uint32 item);                     // the card a vendor's thing stands for, 0 for everything else
 +bool ZeldaHasCard(Player* player, uint32 card);
 +bool ZeldaCardBought(Player* player, uint32 card);       // into the collection; false: he has it
++bool ZeldaCardFromGhost(Player* player, WorldObject* from, uint32 card);     // it flies up out of him, then the card's window
++
++// The ghosts of the eight heroes (zelda_ghosts.cpp), with what they need of the boss fights (ZeldaCommands.cpp)
++void ZeldaLoadGhosts();
++void ZeldaGhostsUpdate(Player* player, uint32 diff);
++void ZeldaBossHold(Creature* boss, uint32 ms);           // no string and no footwork for that long: a move of his own
++bool ZeldaBossFree(Creature* boss);                      // in no string, casting nothing, standing, not held in a pose
++void ZeldaPutAura(Unit* target, Unit* caster, uint32 spellId, int32 ms);
++void ZeldaGroundShake(Unit* at);                         // the jump attack's landing: dust and a shake
++enum class ZeldaHit { Landed, Dodged, Blocked };
++// a told blow for `part` of the boss's heavy blow; tell: "Dodged!" on the screen
++ZeldaHit ZeldaGhostHit(Creature* boss, Player* hero, uint32 spellId, float part, uint32 schoolMask, bool shieldStops, bool knockdown, bool tell);
 +
 +// Zelda of Warcraft: whether heroes regain health on their own (Zelda.NaturalHealthRegen, 0)
 +bool ZeldaNaturalHealthRegen();
@@ -18830,7 +19772,7 @@ index 903a916e1..cd94fd3ab 100644
                  trigger_spell_id = 12721;
                  break;
 diff --git a/src/game/World/World.cpp b/src/game/World/World.cpp
-index e344c52c1..4f20df675 100644
+index e344c52c1..67c49e9d2 100644
 --- a/src/game/World/World.cpp
 +++ b/src/game/World/World.cpp
 @@ -21,6 +21,7 @@
@@ -18860,7 +19802,7 @@ index e344c52c1..4f20df675 100644
      ///- Loading strings. Getting no records means core load has to be canceled because no error message can be output.
      sLog.outString("Loading MaNGOS strings...");
      if (!sObjectMgr.LoadMangosStrings())
-@@ -1100,6 +1104,16 @@ void World::SetInitialWorldSettings()
+@@ -1100,6 +1104,17 @@ void World::SetInitialWorldSettings()
      sLog.outString("Loading Quests...");
      sObjectMgr.LoadQuests();                                // must be loaded after DBCs, creature_template, item_template, gameobject tables
  
@@ -18872,12 +19814,13 @@ index e344c52c1..4f20df675 100644
 +    ZeldaLoadAuctionShop();
 +    ZeldaLoadRecipes();
 +    ZeldaLoadCards();
++    ZeldaLoadGhosts();
 +    ZeldaLoadDungeonClears();
 +
      sLog.outString("Loading Quests Relations...");
      sObjectMgr.LoadQuestRelations();                        // must be after quest load
      sLog.outString(">>> Quests Relations loaded");
-@@ -1442,6 +1456,8 @@ void World::SetInitialWorldSettings()
+@@ -1442,6 +1457,8 @@ void World::SetInitialWorldSettings()
      PlayerbotMgr::SetInitialWorldSettings();
  #endif
  
@@ -18886,7 +19829,7 @@ index e344c52c1..4f20df675 100644
  #ifdef ENABLE_PLAYERBOTS
      sPlayerbotAIConfig.Initialize();
  #ifndef BUILD_AHBOT
-@@ -2173,7 +2189,12 @@ void World::UpdateSessions(uint32 diff)
+@@ -2173,7 +2190,12 @@ void World::UpdateSessions(uint32 diff)
              delete pSession;
          }
          else
