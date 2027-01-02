@@ -2826,3 +2826,7 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Mane: sheets half as high, four small emitters instead of five tall ones. Flame sheets: v kept inside .035-.985, or the picture wraps and draws a thin line at the tips.
   - render_steed_model.py: new views "behind" (the player's camera, with Galahad) and "sit".
   - To install after his OK: patch-Z with the new DarkmoonSteed.m2/.blp files only. The reins stay in his bag for the second test.
+
+## 2027-01-01 (21:42) - Dreadsteed with the moon tail INSTALLED for his second test (user: "install"; server and game closed, files read back)
+  - Only patch-Z.MPQ changed: 696f3053, 316 files (backup .before-moontail 3f8f4813): new DarkmoonSteed.m2, new DarkmoonSteedTail.blp. The reins stay in his bag.
+  - AFTER THE TEST: take the reins back as written in the entry of 2026-12-31 (Zelda.TakeBack and Zelda.Gifts in mangosd.conf), then build the 8 championship games.
