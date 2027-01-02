@@ -2836,3 +2836,16 @@ installed on the PC with models in `E:\.ollama` (unused).
   - Reins: mangosd.conf 5cdef9c7 (backup .before-takeback 9fc3eaea): the test gift is out of Zelda.Gifts, Zelda.TakeBack = "Galahad:9372 Galahad:191700" takes them at his next login, once.
     The championship must give item 191700 itself (StoreNewItem), not through Zelda.Gifts; TakeBack will not take it a second time.
   - NEXT: the 8 championship games (players and decks in tools/moon_battle/champions.lua, a lost game starts again from player 1, prize 191700).
+
+## 2027-01-01 (23:35) - Moon Battle CHAMPIONSHIP INSTALLED (server and game closed, files read back)
+  - User (23:30), after the picture of the page: "add it to the test list, what is next?".
+  - Server: ZeldaCards.cpp. New table zelda_card_champion (classiccharacters: place, lost_day, lost_to, times, horse). Foes 31-38. Hidden line H, commands ".zcard champ" (enter) and ".zcard party" (fireworks; also gives
+    the horse when it waits). To enter: a win against foes 1, 2 and 3, the Faire open, no lost game on this in-game day, 1 gold (20 once the horse is won). A lost game: place 0, lost_day. An even game is played again.
+  - The prize: horse 2 = won and waiting, 1 = given. Closing the winner's page starts the fireworks; Silas (14823) runs to the hero and gives item 191700 after 8 seconds (bags full: mail). If that never happened, the professor
+    starts it at the next talk. Fireworks are the "Firework, Show" objects with custom animation 0 (sound 8569); crowd 8571 and 8572. NOT SEEN IN THE GAME YET: the fireworks, Silas running, the crowd.
+  - Borrowed cards: a trial (state.trial), free, any day, nothing kept, no horse.
+  - Addon: cards.lua has the Championship page, cardchampions.lua is new (players, decks, words; tools/moon_battle/champions.lua reads it). Closed in the middle: the game waits (kept) until the client is restarted.
+    media/card_steed.tga (tools/mount_render/prize_picture.py) is on the PC only, it is in .gitignore.
+  - Selina's deck changed to 66796768 / careless 0.9: she was easier than Burth. tools/moon_battle/test_championship.lua plays whole championships through the real window code.
+  - mangosd.exe 168586d3 (backup mangosd.before-champion.exe 96878f9e); cards.lua 334570d8, cardchampions.lua 3d2f0854, ZeldaHUD.toc 3417f23a, card_steed.tga 6d50486e (old ones in Claude outputs\backups\ZeldaHUD-before-champion).
+  - NEXT: the 8 hero fights in the end-game dungeons (places approved), then the trinket for all 72 cards.
